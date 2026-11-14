@@ -11,7 +11,9 @@ const populatedTransfers = (filter) => Transfer.find(filter)
   .sort({ createdAt: -1 });
 
 const kitchenFilter = (godownId) => ({ $or: [{ fromGodownId: godownId }, { toGodownId: godownId }] });
-export const listTransfers = (actor) => populatedTransfers(isKitchenRole(actor.role) ? kitchenFilter(actor.godownId) : {});
+// viewedKitchenId: a super admin viewing as one kitchen sees the transfers it sends or receives.
+export const listTransfers = (actor, viewedKitchenId = null) =>
+  populatedTransfers(isKitchenRole(actor.role) ? kitchenFilter(actor.godownId) : viewedKitchenId ? kitchenFilter(viewedKitchenId) : {});
 export const incomingTransfers = (actor) => populatedTransfers({ toGodownId: actor.godownId, status: "pending" });
 export const transferHistory = (actor) => populatedTransfers(kitchenFilter(actor.godownId));
 

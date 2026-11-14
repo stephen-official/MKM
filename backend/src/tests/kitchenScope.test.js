@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { startDb, clearDb, stopDb } from "./helpers/db.js";
 import { createGodown, createUser } from "./helpers/auth.js";
-import { consumption, insertRaw, seedCatalog, stockRequest, stockRow } from "./helpers/fixtures.js";
+import { consumption, insertRaw, seedCatalog, stockRequest, stockRow, transfer } from "./helpers/fixtures.js";
 import { UsageCorrection, CORRECTION_KINDS } from "../models/UsageCorrectionModel.js";
 import { StockItem } from "../models/InventoryModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
@@ -98,4 +98,18 @@ test("viewing as one kitchen narrows usage records, requests and corrections", a
     assert.equal(one.status, 200, path);
     assert.deepEqual(places(one.body), ["South Kitchen"], path);
   }
+});
+
+test("viewing as one kitchen shows the transfers it sends or receives, and not others", async () => {
+  const east = await createGodown("East Kitchen");
+  await transfer(north, south, {});
+  await transfer(south, north, {});
+  await transfer(north, east, {});
+  const list = async (kitchen) => {
+    const call = request(app).get("/api/transfers").set("Authorization", `Bearer ${superAdmin.token}`);
+    return (kitchen ? call.set("X-Kitchen-Id", String(kitchen._id)) : call).then((r) => r.body.length);
+  };
+  assert.equal(await list(), 3);
+  assert.equal(await list(south), 2);
+  assert.equal(await list(east), 1);
 });

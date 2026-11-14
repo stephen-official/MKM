@@ -29,7 +29,7 @@ transferRoutes.post("/user-transfers/:id/accept", authorize(["user"]), asyncRout
 }, legacyErrorPolicy({ status: 400, field: "error" })));
 
 transferRoutes.get("/transfers", authorize(["admin", "user"]), asyncRoute(async (req, res) => {
-   res.json(await listTransfers(req.user));
+   res.json(await listTransfers(req.user, req.kitchenScope?.id));
 }, legacyErrorPolicy({ status: 500, field: "error" })));
 
 transferRoutes.post("/transfers", authorize(["admin", "user"]), requireAvailableProducts(bodyItemIds), asyncRoute(async (req, res) => {

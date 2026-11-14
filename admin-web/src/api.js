@@ -89,7 +89,7 @@ export const logout = async () => {
 
 // The kitchen a super admin is viewing as (see kitchenScope.js); the server ignores it for anyone else.
 api.interceptors.request.use((config) => {
-  Object.entries(kitchenHeaders()).forEach(([name, value]) => config.headers.set(name, value));
+  Object.entries(kitchenHeaders()).forEach(([name, value]) => { if (!config.headers.has(name)) config.headers.set(name, value); }); // a call may set its own (the transfer form names its own source kitchen)
   return config;
 });
 

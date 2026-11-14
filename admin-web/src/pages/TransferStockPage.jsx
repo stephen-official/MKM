@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
+import { ALL_KITCHENS, useKitchenRefetch } from "../kitchenScope.js";
 import XLSX from "xlsx-js-style";
 import { ArrowRightLeft, Search, FileSpreadsheet, X } from "lucide-react";
 import { useToast } from "../useToast.js";
@@ -81,7 +82,7 @@ export const TransferStockPage = () => {
     }
     setStockLoading(true);
     try {
-      const res = await api.get("/godown-stocks");
+      const res = await api.get("/godown-stocks", { headers: { "X-Kitchen-Id": ALL_KITCHENS } }); // the form picks its own source kitchen
       if (current !== stockRequest.current) return;
       setStockItems((res.data || []).filter((s) => idOf(s.godownId) === godownId));
     } catch (error) {
@@ -94,6 +95,7 @@ export const TransferStockPage = () => {
   }, [showToast]);
 
   useEffect(() => { loadTransfers(); loadReferenceData(); }, [loadTransfers, loadReferenceData]);
+  useKitchenRefetch(loadTransfers);
   useEffect(() => { loadGodownStock(form.fromGodownId); }, [loadGodownStock, form.fromGodownId]);
 
   const currentSelectedItem = useMemo(
