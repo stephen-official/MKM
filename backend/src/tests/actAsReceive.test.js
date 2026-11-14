@@ -6,6 +6,7 @@ import { createGodown, createUser } from "./helpers/auth.js";
 import { StockGroup, StockItem, Unit } from "../models/InventoryModels.js";
 import { GodownStock } from "../models/FlowModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
+import { DeliveryTicket } from "../models/DeliveryTicketModel.js";
 import { Supplier } from "../models/SupplierModel.js";
 
 // A super admin receives a delivery for a kitchen through the kitchen's own receiving code (Store › Orders).
@@ -65,4 +66,24 @@ test("without naming the kitchen, or for a kitchen that is not on the order, not
   assert.ok(wrong.status >= 400 && wrong.status < 500, `got ${wrong.status}`);
   assert.equal(await stockOf(ctx.kitchenA), 0);
   assert.equal(await stockOf(ctx.kitchenB), 0);
+});
+
+test("a super admin reports a problem for the kitchen, with a voice note: a ticket is raised for that kitchen and nothing enters its stock yet", async () => {
+  const acting = actingFor(ctx.kitchenA);
+  const goods = await acting("post", `/${ctx.order._id}/photos`).attach("photo", jpeg, { filename: "goods.jpg", contentType: "image/jpeg" });
+  const voice = await acting("post", `/${ctx.order._id}/voice-notes`).attach("audio", Buffer.alloc(64, 2), { filename: "note.webm", contentType: "audio/webm" });
+  assert.equal(voice.status, 201, JSON.stringify(voice.body));
+  const body = { items: [{
+    stockItemId: ctx.rice._id, photos: { goods: goods.body.url },
+    problem: { reason: "short", receivedQtyBaseUnit: 6, note: "Two bags torn", voiceNoteUrl: voice.body.url }, expiryDate: "2030-01-31"
+  }] };
+  const res = await acting("post", `/${ctx.order._id}/receive`).set("Idempotency-Key", "admin-problem-1").send(body);
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  const ticket = await DeliveryTicket.findOne({ orderId: ctx.order._id }).lean();
+  assert.equal(String(ticket.godownId), String(ctx.kitchenA._id));
+  assert.equal(String(ticket.raisedBy), String(ctx.root.user._id), "the ticket names the admin as the one who raised it");
+  assert.equal(ticket.reason, "short");
+  assert.equal(ticket.receivedQtyBaseUnit, 6);
+  assert.equal(ticket.voiceNoteUrl, voice.body.url);
+  assert.equal(await stockOf(ctx.kitchenA), 0, "nothing enters stock until the problem is settled");
 });

@@ -24,3 +24,11 @@
 .rv-spin { animation: rv-turn 1s linear infinite; }
 @keyframes rv-turn { to { transform: rotate(360deg); } }
 @media (max-width: 480px) { .rv-row { grid-template-columns: 1fr; } }
+.rv-problem-toggle { justify-self: start; display: inline-flex; gap: 8px; align-items: center; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(255,255,255,.55); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.rv-problem-toggle.is-on { background: var(--tint-rose); }
+.rv-problem { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--tint-rose); }
+.rv-problem textarea, .rv-problem input { width: 100%; }
+.rv-record { justify-self: start; display: inline-flex; gap: 8px; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(255,255,255,.7); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.rv-record.is-recording { color: #b3261e; }
+.rv-voice { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.rv-voice audio { max-width: 100%; height: 34px; }

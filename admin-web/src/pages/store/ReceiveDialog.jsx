@@ -1,11 +1,11 @@
-import { useRef, useState } from "react";
-import { Camera, Check, Loader2, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, Camera, Check, Loader2, Mic, RotateCcw, Square, Trash2 } from "lucide-react";
 import { api } from "../../api.js";
 import { actAs } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { todayInBusinessTz } from "../../businessTime.js";
 import { Banner, Button, DateField, Modal } from "../../components/ui/index.jsx";
-import { EXPIRY_CHIPS, STORAGE_OPTIONS, adminExpiryFor, emptyReceipt, expiryFromChip, receiptKeyOf, receiptPayload, receiptProblems, receiptReady } from "./receiving.js";
+import { EXPIRY_CHIPS, PROBLEM_REASONS, STORAGE_OPTIONS, adminExpiryFor, emptyProblem, emptyReceipt, expiryFromChip, expiryNeeded, receiptKeyOf, receiptPayload, receiptProblems, receiptReady, usableQty } from "./receiving.js";
 import "./receive.css";
 
 const BASE = "/procurement/collaborative-purchase-orders";
@@ -52,11 +52,79 @@ function Chips({ options, value, onPick, label }) {
   );
 }
 
+const canRecord = () => typeof window !== "undefined" && Boolean(window.MediaRecorder && navigator.mediaDevices?.getUserMedia);
+const recordingType = () => ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((type) => window.MediaRecorder?.isTypeSupported?.(type)) || "";
+
+/** Tap to record, tap to stop; the note uploads straight away (for the named kitchen). Hidden where the browser cannot record. */
+function VoiceNote({ orderId, kitchenId, url, onChange }) {
+  const { showToast } = useToast();
+  const [state, setState] = useState("idle"); // idle | recording | uploading
+  const [seconds, setSeconds] = useState(0);
+  const recorder = useRef(null);
+  useEffect(() => {
+    if (state !== "recording") return undefined;
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, [state]);
+  useEffect(() => () => { try { recorder.current?.stream?.getTracks().forEach((track) => track.stop()); } catch { /* nothing to stop */ } }, []);
+  if (!canRecord()) return null;
+
+  const start = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = recordingType();
+      const media = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+      const chunks = [];
+      media.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data); };
+      media.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        setState("uploading");
+        try {
+          const blob = new Blob(chunks, { type: media.mimeType || type || "audio/webm" });
+          const body = new FormData();
+          body.append("audio", blob, `note.${blob.type.includes("mp4") ? "m4a" : "webm"}`);
+          const { data } = await api.post(`${BASE}/${orderId}/voice-notes`, body, { headers: { ...actAs(kitchenId).headers, "Content-Type": "multipart/form-data" } });
+          onChange(data.url);
+        } catch (error) {
+          showToast(errorText(error, "Voice note did not upload. Try again."), "error");
+        } finally {
+          setState("idle");
+        }
+      };
+      recorder.current = media;
+      media.start();
+      setSeconds(0);
+      setState("recording");
+      // Stops by itself after two minutes so a forgotten recording does not grow.
+      setTimeout(() => { if (media.state === "recording") media.stop(); }, 120_000);
+    } catch {
+      showToast("Could not use the microphone. Allow it in the browser and try again.", "error");
+    }
+  };
+
+  if (url) return (
+    <div className="rv-voice">
+      <audio controls src={url} preload="none" />
+      <button type="button" className="rv-revert" onClick={() => onChange("")} aria-label="Remove voice note"><Trash2 size={14} aria-hidden="true" /> Remove</button>
+    </div>
+  );
+  return (
+    <button type="button" className={`rv-record${state === "recording" ? " is-recording" : ""}`} disabled={state === "uploading"} onClick={state === "recording" ? () => recorder.current?.stop() : start}>
+      {state === "uploading" ? <><Loader2 size={16} className="rv-spin" /> Uploading…</>
+        : state === "recording" ? <><Square size={16} /> Stop ({seconds}s)</>
+          : <><Mic size={16} /> Record a voice note (optional)</>}
+    </button>
+  );
+}
+
 function ItemCard({ order, kitchenId, line, form, today, onChange }) {
   const { showToast } = useToast();
   const [uploading, setUploading] = useState({});
   const product = line.stockItemId || {};
   const problems = receiptProblems(line, form, today);
+  const problem = form.problem;
+  const needsExpiry = problem ? usableQty(problem) > 0 && expiryNeeded(line) : expiryNeeded(line);
+  const unit = product.unitId?.symbol || "units";
   const adminExpiry = adminExpiryFor(order, line);
   const chip = EXPIRY_CHIPS.find((candidate) => expiryFromChip(candidate.key, today) === form.expiryDate)?.key || "";
 
@@ -78,14 +146,37 @@ function ItemCard({ order, kitchenId, line, form, today, onChange }) {
     <article className={`kg-row rv-item${problems.length === 0 ? " is-ready" : ""}`}>
       <header className="rv-item__head">
         <div><strong>{product.name || "Item"}</strong><span>{amountText(line)}</span></div>
-        <span className={`rv-state${problems.length === 0 ? " is-ready" : ""}`}>{problems.length === 0 ? <><Check size={13} aria-hidden="true" /> Ready</> : `${problems.length} to do`}</span>
+        <span className={`rv-state${problems.length === 0 ? " is-ready" : ""}`}>{problems.length === 0 ? <><Check size={13} aria-hidden="true" /> {problem ? "Problem ready to save" : "Ready"}</> : `${problems.length} to do`}</span>
       </header>
       <div className="rv-photos">
         <PhotoButton label="Photo of goods" url={form.photos.goods} busy={uploading.goods} onPick={(file) => upload("goods", file)} />
-        <PhotoButton label="Photo of label" url={form.photos.label} busy={uploading.label} onPick={(file) => upload("label", file)} />
+        <PhotoButton label={problem ? "Photo of label (optional)" : "Photo of label"} url={form.photos.label} busy={uploading.label} onPick={(file) => upload("label", file)} />
       </div>
+      <button type="button" className={`rv-problem-toggle${problem ? " is-on" : ""}`} aria-pressed={Boolean(problem)} onClick={() => onChange({ problem: problem ? null : emptyProblem() })}>
+        <AlertTriangle size={16} aria-hidden="true" /> {problem ? "Problem with this item: tap to cancel" : "Problem with this item?"}
+      </button>
+      {problem && (
+        <div className="rv-problem">
+          <div className="rv-field">
+            <span className="rv-label">What went wrong</span>
+            <Chips label={`Problem with ${product.name}`} options={PROBLEM_REASONS} value={problem.reason} onPick={(key) => onChange({ problem: { ...problem, reason: key } })} />
+          </div>
+          <div className="rv-field">
+            <span className="rv-label">Usable amount that arrived ({unit})</span>
+            <input type="text" inputMode="decimal" value={problem.receivedQty} placeholder="0" aria-label={`Usable amount of ${product.name} that arrived`}
+              onChange={(event) => /^\d*(\.\d{0,3})?$/.test(event.target.value) && onChange({ problem: { ...problem, receivedQty: event.target.value } })} />
+            <small className="rv-note">Ordered: {amountText(line)}. Enter 0 if none of it can be used.</small>
+          </div>
+          <div className="rv-field">
+            <span className="rv-label">Note (optional)</span>
+            <textarea rows={2} value={problem.note} maxLength={500} placeholder="e.g. two bags torn and wet" aria-label={`Note about ${product.name}`} onChange={(event) => onChange({ problem: { ...problem, note: event.target.value } })} />
+          </div>
+          <VoiceNote orderId={order._id} kitchenId={kitchenId} url={problem.voiceNoteUrl} onChange={(url) => onChange({ problem: { ...problem, voiceNoteUrl: url } })} />
+          <p className="rv-note">This goes to Delivery problems (Purchasing › Orders), where you decide what enters stock. The usable part still needs its details below.</p>
+        </div>
+      )}
       <div className="rv-field">
-        <span className="rv-label">Expiry date{expiryNeededText(line)}</span>
+        <span className="rv-label">Expiry date{needsExpiry ? "" : " (optional)"}</span>
         <Chips label={`Expiry for ${product.name}`} options={EXPIRY_CHIPS} value={chip} onPick={(key) => onChange({ expiryDate: expiryFromChip(key, today) })} />
         <DateField value={form.expiryDate} min={today} aria-label={`Expiry date for ${product.name}`} placeholder="Or pick the date from the label" onChange={(event) => onChange({ expiryDate: event.target.value })} />
         {adminExpiry && (form.expiryDate === adminExpiry
@@ -110,7 +201,6 @@ function ItemCard({ order, kitchenId, line, form, today, onChange }) {
     </article>
   );
 }
-const expiryNeededText = (line) => (line?.stockItemId?.expiryRequired === false ? " (optional)" : "");
 
 /* Receive a delivery for a kitchen: the admin does the kitchen's own job (POST /:id/receive), named with X-Act-As-Kitchen,
    so the server runs the kitchen's receiving code and records the admin as the doer. Retry-safe like HungerHunt's
@@ -124,6 +214,7 @@ export function ReceiveDialog({ order, kitchen, lines, onClose, onDone }) {
   const tokenRef = useRef(crypto.randomUUID());
   const savingRef = useRef(false);
   const ready = receiptReady(lines, forms, today);
+  const hasProblems = Object.values(forms).some((form) => form.problem);
   const readyCount = lines.filter((line) => receiptProblems(line, forms[receiptKeyOf(line)], today).length === 0).length;
   /** `change` is a partial form, or a function of the latest form returning one. */
   const update = (line, change) => setForms((previous) => {
@@ -137,7 +228,8 @@ export function ReceiveDialog({ order, kitchen, lines, onClose, onDone }) {
     setBusy(true);
     try {
       await api.post(`${BASE}/${order._id}/receive`, receiptPayload(lines, forms), { headers: { ...actAs(kitchen._id).headers, "Idempotency-Key": tokenRef.current } });
-      showToast(`Received into ${kitchen.name}'s stock`, "success");
+      const raised = Object.values(forms).filter((form) => form.problem).length;
+      showToast(raised ? `Saved. ${raised === 1 ? "1 problem" : `${raised} problems`} raised for ${kitchen.name}` : `Received into ${kitchen.name}'s stock`, "success");
       onDone();
     } catch (error) {
       showToast(errorText(error, "Could not save. Check the connection and try again."), "error");
@@ -153,7 +245,7 @@ export function ReceiveDialog({ order, kitchen, lines, onClose, onDone }) {
     <Modal wide title={`Receive delivery · ${kitchen.name}`} onClose={() => !busy && onClose()} actions={(
       <>
         <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button onClick={submit} disabled={busy || !ready}>{busy ? "Saving…" : "Add to stock"}</Button>
+        <Button onClick={submit} disabled={busy || !ready}>{busy ? "Saving…" : hasProblems ? "Save and raise problems" : "Add to stock"}</Button>
       </>
     )}>
       <Banner variant="info">You are doing this for {kitchen.name}. It is recorded as done by you, and the kitchen will see it.</Banner>

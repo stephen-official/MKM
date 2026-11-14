@@ -1,7 +1,7 @@
 // Pure helpers for receiving a delivery for a kitchen (Store › Orders). Adapted from the kitchen app's
 // client-web/src/features/kitchen/receiving.js so the admin asks for exactly what the server checks:
-// two photos, an expiry date (unless the product says otherwise), storage, and optional dates and batch number.
-// Problem reports (short, damaged...) come in a later step, so they are not here yet.
+// two photos, an expiry date (unless the product says otherwise), storage, and optional dates and batch number;
+// or, for an item with something wrong, a problem report (what went wrong, how much usable arrived, a note, a voice note).
 import { lineDelivery } from "../sharedOrders/sharedOrders.js";
 import { todayInBusinessTz } from "../../businessTime.js";
 
@@ -25,6 +25,13 @@ export const EXPIRY_CHIPS = Object.freeze([
   { key: "3m", label: "3 months", months: 3 },
   { key: "6m", label: "6 months", months: 6 },
   { key: "1y", label: "1 year", months: 12 }
+]);
+export const PROBLEM_REASONS = Object.freeze([
+  { key: "short", label: "Less than ordered" },
+  { key: "excess", label: "More than ordered" },
+  { key: "damaged", label: "Damaged" },
+  { key: "wrong_item", label: "Wrong item" },
+  { key: "expired", label: "Expired" }
 ]);
 export const STORAGE_OPTIONS = Object.freeze([
   { key: "room", label: "Room" },
@@ -53,15 +60,38 @@ export const adminExpiryFor = (order, line) =>
   (order?.expiryByProduct || []).find((entry) => idOf(entry.stockItemId) === productIdOf(line))?.expiryDate || "";
 
 /** A blank form; pass the central store's expiry to start from it. */
-export const emptyReceipt = (expiryDate = "") => ({ photos: { goods: "", label: "" }, expiryDate, mfgDate: "", lotNumber: "", storage: "room" });
+export const emptyReceipt = (expiryDate = "") => ({ photos: { goods: "", label: "" }, expiryDate, mfgDate: "", lotNumber: "", storage: "room", problem: null });
+/** A blank problem report, shown when "Problem with this item?" is tapped. */
+export const emptyProblem = () => ({ reason: "", receivedQty: "", note: "", voiceNoteUrl: "" });
+
+/** Usable quantity typed for a problem item, as a number (0 when blank), or null when it is not a number. */
+export const usableQty = (problem) => {
+  if (!problem) return null;
+  const raw = String(problem.receivedQty ?? "").trim();
+  if (raw === "") return 0;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+};
 
 /** What still stops this product from being received, in plain words. Empty when it is ready. */
 export const receiptProblems = (line, form = emptyReceipt(), todayKey = todayInBusinessTz()) => {
   const problems = [];
+  const problem = form.problem;
   if (!form.photos?.goods) problems.push("Photo of the goods");
-  if (!form.photos?.label) problems.push("Photo of the label");
-  if (!form.expiryDate && expiryNeeded(line)) problems.push("Expiry date");
-  if (form.expiryDate && form.expiryDate < todayKey) problems.push("Expiry date has passed, so it cannot be accepted");
+  if (!problem && !form.photos?.label) problems.push("Photo of the label");
+  if (problem) {
+    const ordered = Number(line?.qtyBaseUnit) || 0;
+    const usable = usableQty(problem);
+    if (!problem.reason) problems.push("What went wrong");
+    if (usable === null) problems.push("How much usable stock arrived");
+    else if (problem.reason === "wrong_item" && usable !== 0) problems.push("Enter 0 usable: a wrong item cannot be added as this product");
+    else if (problem.reason === "short" && usable >= ordered) problems.push(`Less than ${ordered} must have arrived`);
+    else if (problem.reason === "excess" && usable <= ordered) problems.push(`More than ${ordered} must have arrived`);
+    if (usable > 0 && !form.expiryDate && expiryNeeded(line)) problems.push("Expiry date for the usable part");
+  } else {
+    if (!form.expiryDate && expiryNeeded(line)) problems.push("Expiry date");
+    if (form.expiryDate && form.expiryDate < todayKey) problems.push("Expiry date has passed. Mark it as a problem instead");
+  }
   if (form.mfgDate && form.mfgDate > todayKey) problems.push("Manufacture date is in the future");
   return problems;
 };
@@ -80,7 +110,11 @@ export const receiptPayload = (lines, forms) => ({
       expiryDate: form.expiryDate || undefined,
       mfgDate: form.mfgDate || undefined,
       lotNumber: form.lotNumber?.trim() || undefined,
-      storage: form.storage || undefined
+      storage: form.storage || undefined,
+      ...(form.problem ? { problem: {
+        reason: form.problem.reason, receivedQtyBaseUnit: usableQty(form.problem) ?? 0,
+        note: form.problem.note?.trim() || undefined, voiceNoteUrl: form.problem.voiceNoteUrl || undefined
+      } } : {})
     };
   })
 });
