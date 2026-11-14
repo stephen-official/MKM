@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { Search, Plus, Trash2, Download } from "lucide-react";
 import { api } from "../api.js";
+import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
 import {
   PageHeader, Button, Badge, EmptyState, ErrorState, DataTable, Tabs, StatusBadge,
@@ -71,6 +72,7 @@ export const StockDistributionPage = () => {
   }, [showToast]);
 
   useEffect(() => { loadData(); }, [loadData]);
+  useKitchenRefetch(loadData);
 
   const getStockDetails = useCallback((id) => {
     const item = stockItems.find((s) => sameItem(s._id, idOf(id)));

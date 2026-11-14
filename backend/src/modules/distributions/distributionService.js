@@ -41,7 +41,7 @@ export const createDistribution = async ({ input, actor, session }) => {
   return distribution;
 };
 
-export const listDistributionLogs = () => Distribution.find()
+export const listDistributionLogs = (scope = {}) => Distribution.find(scope)
   .populate({ path: "purchaseOrderId", populate: { path: "indentId", select: "indentNo" } })
   .sort({ createdAt: -1 });
 

@@ -2,6 +2,7 @@ import { asyncRoute } from "../shared/httpErrors.js";
 import express from "express";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { Notification } from "../models/FlowModels.js";
 import { StockItem } from "../models/InventoryModels.js";
 import { ProductRequest } from "../models/ProductRequestModel.js";
@@ -67,7 +68,7 @@ productRequestRoutes.get("/me", kitchenOnly, asyncRoute(async (req, res) => {
 productRequestRoutes.get("/", adminOnly, asyncRoute(async (req, res) => {
 
     const status = ["pending", "approved", "rejected"].includes(req.query.status) ? req.query.status : null;
-    const rows = await populated(ProductRequest.find(status ? { status } : {}).sort({ createdAt: -1 }).limit(200)).lean();
+    const rows = await populated(ProductRequest.find({ ...(status ? { status } : {}), ...kitchenFilter(req) }).sort({ createdAt: -1 }).limit(200)).lean();
     res.json(rows.map(shape));
 
 }, catalogErrorPolicy));

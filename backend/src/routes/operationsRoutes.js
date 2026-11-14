@@ -140,9 +140,14 @@ const stocks = await GodownStock.find(filter)
   }, legacyErrorPolicy({ status: 500, field: "error" }))
 );
 // --- 6. NOTIFICATIONS ---
+// payload is untyped, so the stored kitchen id may be an ObjectId or a string: match both.
+const notificationScope = (req) => req.kitchenScope?.all === false
+  ? { "payload.godownId": { $in: [req.kitchenScope.id, new mongoose.Types.ObjectId(req.kitchenScope.id)] } }
+  : {};
+
 operationsRoutes.get("/notifications", authorize(["admin", "user"]), asyncRoute(async (req, res) => {
 
-    const filter = isAdminRole(req.user.role) ? {} : { "payload.godownId": req.user.godownId };
+    const filter = isAdminRole(req.user.role) ? notificationScope(req) : { "payload.godownId": req.user.godownId };
     res.json(await Notification.find(filter).sort({ createdAt: -1 }));
 
 }, legacyErrorPolicy({ status: 500, field: "error" })));

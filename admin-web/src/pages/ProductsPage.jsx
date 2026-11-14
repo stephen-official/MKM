@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Archive, ArchiveRestore, Download, Edit3, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
 import { api } from "../api.js";
+import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
 import { downloadName, formatDateTime } from "../businessTime.js";
 import { useFeatureFlags } from "../features/FeatureFlagsContext.js";
@@ -96,6 +97,7 @@ export function ProductsPage({ view = "products" }) {
   const loadPackNames = useCallback(() => api.get("/products/pack-names").then(({ data: rows }) => setSavedPackNames(rows.filter((r) => !r.builtIn).map((r) => r.name))).catch(() => setSavedPackNames([])), []);
 
   useEffect(() => { loadProducts(); }, [loadProducts]);
+  useKitchenRefetch(loadRequests); // the product list is the same for every kitchen; the requests are not
   useEffect(() => () => tracker.cancel(), [tracker]);
   useEffect(() => {
     loadRequests();

@@ -7,6 +7,9 @@ import { createGodown, createUser } from "./helpers/auth.js";
 import { consumption, insertRaw, seedCatalog, stockRequest, stockRow, supplyRequest, transfer } from "./helpers/fixtures.js";
 import { UsageCorrection, CORRECTION_KINDS } from "../models/UsageCorrectionModel.js";
 import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
+import { ProductRequest } from "../models/ProductRequestModel.js";
+import { Distribution, Notification } from "../models/FlowModels.js";
+import { DeliveryTicket } from "../models/DeliveryTicketModel.js";
 import { StockItem } from "../models/InventoryModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 
@@ -134,4 +137,26 @@ test("viewing as one kitchen shows the shared orders it joined and its supply re
   assert.equal((await get("/api/procurement/collaborative-purchase-orders", south)).body.items.length, 1);
   assert.equal((await get("/api/indent-requests")).body.length, 2);
   assert.equal((await get("/api/indent-requests", south)).body.length, 1);
+});
+
+test("viewing as one kitchen narrows delivery problems, product requests, notifications and distribution logs", async () => {
+  const rice = await StockItem.findOne({ name: "Rice" });
+  const who = () => new mongoose.Types.ObjectId();
+  for (const place of [north, south]) {
+    await insertRaw(DeliveryTicket, [{ godownId: place._id }]);
+    await insertRaw(ProductRequest, [{ godownId: place._id, userId: who(), name: "Salt" }]);
+    await insertRaw(Notification, [{ message: "hi", payload: { godownId: place._id } }]);
+  }
+  await insertRaw(Distribution, [{ allocations: [{ stockItemId: rice._id, godownId: north._id, qtyBaseUnit: 1 }] }]);
+  await insertRaw(Distribution, [{ allocations: [{ stockItemId: rice._id, godownId: south._id, qtyBaseUnit: 1 }] }]);
+  const count = async (path, kitchen) => {
+    const call = request(app).get(path).set("Authorization", `Bearer ${superAdmin.token}`);
+    const res = await (kitchen ? call.set("X-Kitchen-Id", String(kitchen._id)) : call);
+    assert.equal(res.status, 200, path);
+    return res.body.length;
+  };
+  for (const path of ["/api/delivery-tickets?status=all", "/api/product-requests", "/api/notifications", "/api/procurement/distributions/logs"]) {
+    assert.equal(await count(path), 2, `${path} all`);
+    assert.equal(await count(path, south), 1, `${path} one kitchen`);
+  }
 });

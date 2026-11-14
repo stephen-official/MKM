@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
 import { api } from "../../api.js";
+import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal, Tabs } from "../../components/ui/index.jsx";
 import { qtyText, reasonLabel, settleDefaults, settlePayload, shortfallFor, validateSettle } from "./problems.js";
@@ -29,6 +30,7 @@ export function ProblemsPanel() {
     .finally(() => setLoading(false)), []);
   const load = useCallback(() => { setLoading(true); return fetchTickets(status); }, [fetchTickets, status]);
   useEffect(() => { fetchTickets(status); }, [fetchTickets, status]);
+  useKitchenRefetch(load);
 
   const open = (ticket) => { setErrors({}); setSettling({ ticket, form: settleDefaults(ticket) }); };
   const set = (change) => setSettling((previous) => ({ ...previous, form: { ...previous.form, ...change } }));

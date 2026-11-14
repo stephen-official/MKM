@@ -2,6 +2,7 @@ import { asyncRoute, legacyErrorPolicy } from "../shared/httpErrors.js";
 import express from "express";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { notifyKitchen } from "../realtime.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
 import { createDistribution, getDistributionDetails, listDistributionLeftovers, listDistributionLogs, validateDistribution } from "../modules/distributions/distributionService.js";
@@ -24,8 +25,8 @@ distributionRoutes.post("/distributions", adminOnly, asyncRoute(async (req, res)
   }
 }, legacyErrorPolicy({ status: 500, field: "message", message: "Distribution failed", includeError: true, publicMessageOnly: true })));
 
-distributionRoutes.get("/distributions/logs", adminOnly, asyncRoute(async (_req, res) => {
-   res.json(await listDistributionLogs());
+distributionRoutes.get("/distributions/logs", adminOnly, asyncRoute(async (req, res) => {
+   res.json(await listDistributionLogs(kitchenFilter(req, "allocations.godownId")));
 }, legacyErrorPolicy({ status: 500, field: "message", message: "Fetch logs failed", includeError: true })));
 
 distributionRoutes.get("/distributions/:id/details", adminOnly, asyncRoute(async (req, res) => {

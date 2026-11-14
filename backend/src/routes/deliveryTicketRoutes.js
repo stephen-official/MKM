@@ -2,6 +2,7 @@ import express from "express";
 import { notifyKitchen, notifyKitchens } from "../realtime.js";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { DeliveryTicket } from "../models/DeliveryTicketModel.js";
 import { settleDeliveryTicket } from "../modules/delivery-tickets/deliveryTicketSettlementService.js";
 import { asyncRoute, fail } from "../shared/httpErrors.js";
@@ -24,6 +25,7 @@ deliveryTicketRoutes.get("/", adminOnly, route(async (req, res) => {
     const status = String(req.query.status || "open");
     const filter = status === "all" ? {} : { status };
     if (req.query.godownId && mongoose.isValidObjectId(req.query.godownId)) filter.godownId = req.query.godownId;
+    Object.assign(filter, kitchenFilter(req)); // viewing as one kitchen wins over a page filter
     const rows = await populate(DeliveryTicket.find(filter).sort({ status: 1, raisedAt: -1 }).limit(200)).lean();
     return res.json(rows);
 }));
