@@ -3,6 +3,7 @@ import { PackagePlus, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { api } from "../../api";
 import Select from "../ui/Select";
+import { DONE_BY_ADMIN } from "../../features/kitchen/doneByAdmin";
 import "./ProductRequestSheet.css";
 
 // The built-in units (backend/src/catalog/units.js), used until the server's list arrives or when the phone is offline.
@@ -101,6 +102,7 @@ export default function ProductRequestSheet({ onClose }) {
                   <li key={row._id} className="kg-row">
                     <div>
                       <strong>{row.name}</strong>
+                      {row.doneByAdmin && <small>{DONE_BY_ADMIN}</small>}
                       {row.status === "rejected" && row.decisionNote && <small>{row.decisionNote}</small>}
                       {row.status === "approved" && row.product && <small>Listed as {row.product.name}</small>}
                     </div>

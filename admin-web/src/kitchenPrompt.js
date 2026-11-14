@@ -1,3 +1,4 @@
+import { api } from "./api.js";
 import { ALL_KITCHENS, getSelectedKitchen } from "./kitchenScope.js";
 
 /* "Which kitchen is this for?" Copied from HungerHunt's registerSchoolPrompt / SchoolRequiredPrompt.
@@ -14,4 +15,13 @@ export const kitchenForJob = async () => {
   const picked = getSelectedKitchen();
   if (picked !== ALL_KITCHENS) return picked;
   return promptHandler ? promptHandler() : null;
+};
+
+/** Like kitchenForJob, but with the kitchen's name for the popup that follows: { _id, name }, or null if the person backed out. */
+export const jobKitchen = async () => {
+  const kitchenId = await kitchenForJob();
+  if (!kitchenId) return null;
+  let name = "";
+  try { name = ((await api.get("/inventory/godowns")).data || []).find((row) => String(row._id) === kitchenId)?.name || ""; } catch { /* the popup still says "this kitchen" */ }
+  return { _id: kitchenId, name: name || "this kitchen" };
 };

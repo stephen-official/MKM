@@ -5,6 +5,8 @@ import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
 import { downloadName, formatDateTime } from "../businessTime.js";
 import { useFeatureFlags } from "../features/FeatureFlagsContext.js";
+import { jobKitchen } from "../kitchenPrompt.js";
+import { RequestForKitchenDialog } from "./products/RequestForKitchenDialog.jsx";
 import { Badge, Banner, Button, EmptyState, ErrorState, Field, Modal, PageHeader, Select } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import { createRequestTracker } from "./executive/requestTracker.js";
@@ -49,6 +51,7 @@ export function ProductsPage({ view = "products" }) {
   const [units, setUnits] = useState([]);
   const [groups, setGroups] = useState([]);
   const [requests, setRequests] = useState(null);
+  const [askingFor, setAskingFor] = useState(null); // { _id, name }: the kitchen a product is being requested for
   const [editing, setEditing] = useState(null); // { product?, request?, initial }
   const [serverErrors, setServerErrors] = useState({});
   const [busy, setBusy] = useState(false);
@@ -347,7 +350,10 @@ export function ProductsPage({ view = "products" }) {
       <PageHeader
         title={view === "products" ? "Products" : "Kitchen requests"}
         subtitle={view === "products" ? "The master list. Every product a kitchen holds comes from here." : "Products the kitchens asked for that are not listed yet."}
-        actions={view === "products" && (
+        actions={view === "requests" ? canPrice && (
+          // The kitchen chosen in the side menu, else ask "Which kitchen is this for?".
+          <Button size="sm" variant="ghost" onClick={async () => { const kitchen = await jobKitchen(); if (kitchen) setAskingFor(kitchen); }}><Plus size={14} aria-hidden="true" /> Request for a kitchen</Button>
+        ) : view === "products" && (
           <>
             <input ref={importInput} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={importWorkbook} />
             <Button size="sm" variant="ghost" onClick={() => setSheet("export")}><Download size={14} aria-hidden="true" /> Export</Button>
@@ -501,6 +507,7 @@ export function ProductsPage({ view = "products" }) {
           <p className="product-form__hint">The kitchen is told the product is available as this one.</p>
         </Modal>
       )}
+      {askingFor && <RequestForKitchenDialog kitchen={askingFor} units={units} onClose={() => setAskingFor(null)} onDone={() => { setAskingFor(null); loadRequests(); }} />}
       {dialog}
     </div>
   );

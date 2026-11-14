@@ -8,6 +8,7 @@ import { StockItem } from "../models/InventoryModels.js";
 import { ProductRequest } from "../models/ProductRequestModel.js";
 import { io } from "../realtime.js";
 import { isSuperAdmin } from "../utils/roles.js";
+import { adminUserIds, isAdminDoer } from "../utils/doneByAdmin.js";
 import { CatalogError, buildProductUpdate, catalogErrorPolicy } from "../catalog/productService.js";
 
 export const productRequestRoutes = express.Router();
@@ -60,8 +61,9 @@ productRequestRoutes.post("/", kitchenOnly, asyncRoute(async (req, res) => {
 
 productRequestRoutes.get("/me", kitchenOnly, asyncRoute(async (req, res) => {
 
-    const rows = await populated(ProductRequest.find({ godownId: req.user.godownId }).sort({ createdAt: -1 }).limit(100)).lean();
-    res.json(rows.map(shape));
+    const [rows, admins] = await Promise.all([populated(ProductRequest.find({ godownId: req.user.godownId }).sort({ createdAt: -1 }).limit(100)).lean(), adminUserIds()]);
+    // doneByAdmin: an admin asked for it on the kitchen's behalf.
+    res.json(rows.map((row) => ({ ...shape(row), doneByAdmin: isAdminDoer(admins, row.userId) })));
 
 }, catalogErrorPolicy));
 

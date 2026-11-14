@@ -4,7 +4,7 @@ import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { actAs, useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
-import { kitchenForJob } from "../../kitchenPrompt.js";
+import { jobKitchen } from "../../kitchenPrompt.js";
 import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { formatDateTime } from "../../businessTime.js";
 import { Badge, Card, DateField, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
@@ -60,13 +60,10 @@ export const StoreHistory = () => {
   useEffect(() => { load(); }, [load]);
   useKitchenRefetch(load);
 
-  // The kitchen chosen in the side menu, else ask "Which kitchen is this for?" (it backs out to nothing).
+  // The kitchen chosen in the side menu, else ask "Which kitchen is this for?" (backing out does nothing).
   const startUsage = async () => {
-    const kitchenId = await kitchenForJob();
-    if (!kitchenId) return;
-    let name = "";
-    try { name = ((await api.get("/inventory/godowns")).data || []).find((row) => String(row._id) === kitchenId)?.name || ""; } catch { /* the dialog still says "this kitchen" */ }
-    setRecording({ _id: kitchenId, name: name || "this kitchen" });
+    const kitchen = await jobKitchen();
+    if (kitchen) setRecording(kitchen);
   };
 
   /* Accept or reject a transfer for the kitchen it was sent to, as that kitchen's own job (X-Act-As-Kitchen). Accepting

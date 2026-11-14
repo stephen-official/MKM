@@ -4,9 +4,10 @@ const makeStorage = (initial = {}) => {
   const data = new Map(Object.entries(initial));
   return { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
 };
-const load = async (initial) => {
+const load = async (initial, get = () => Promise.reject(new Error("offline"))) => {
   vi.stubGlobal("localStorage", makeStorage(initial));
   vi.resetModules();
+  vi.doMock("./api.js", () => ({ api: { get } }));
   return import("./kitchenPrompt.js");
 };
 
@@ -30,5 +31,14 @@ describe("which kitchen is a job for", () => {
     expect(await prompt.kitchenForJob()).toBeNull();
     prompt.registerKitchenPrompt(() => Promise.resolve(null));
     expect(await prompt.kitchenForJob()).toBeNull();
+  });
+
+  it("names the kitchen for the popup that follows, and still works when the name cannot be fetched", async () => {
+    const named = await load({ adminKitchen: "k1" }, () => Promise.resolve({ data: [{ _id: "k0", name: "Other" }, { _id: "k1", name: "Main Kitchen" }] }));
+    expect(await named.jobKitchen()).toEqual({ _id: "k1", name: "Main Kitchen" });
+    const offline = await load({ adminKitchen: "k1" });
+    expect(await offline.jobKitchen()).toEqual({ _id: "k1", name: "this kitchen" });
+    const backedOut = await load({});
+    expect(await backedOut.jobKitchen()).toBeNull();
   });
 });
