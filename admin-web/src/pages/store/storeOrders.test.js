@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderProgress, ordersIn, viewCounts, viewOf } from "./storeOrders.js";
+import { canAddKitchens, canLeave, kitchensToJoin, orderProgress, ordersIn, viewCounts, viewOf } from "./storeOrders.js";
 
 const now = new Date("2026-10-20T06:00:00Z");
 const line = (extra = {}) => ({ approvedAt: "2026-10-18T00:00:00Z", ...extra });
@@ -35,5 +35,22 @@ describe("store orders", () => {
     expect(ordersIn(orders, "ongoing", now).map((o) => o._id)).toEqual(["soon", "late", "nodate"]);
     expect(ordersIn(orders, "cancelled", now).map((o) => o._id)).toEqual(["new", "old"]);
     expect(viewCounts(orders, now)).toEqual({ ongoing: 3, delivered: 0, cancelled: 2 });
+  });
+
+  it("lets kitchens be added only while the order is open, and only those not on it yet", () => {
+    const order = { status: "open", createdByGodown: { _id: "a" }, contributions: [{ godownId: { _id: "a" } }, { godownId: "b" }] };
+    const kitchens = [{ _id: "c", name: "Zed" }, { _id: "a", name: "A" }, { _id: "b", name: "B" }, { _id: "d", name: "Off", active: false }, { _id: "e", name: "East" }];
+    expect(kitchensToJoin(order, kitchens).map((k) => k._id)).toEqual(["e", "c"]);
+    expect(canAddKitchens(order)).toBe(true);
+    expect(canAddKitchens({ status: "closed" })).toBe(false);
+  });
+
+  it("lets a kitchen leave unless it opened the order, it is closed, or something is approved", () => {
+    const order = { status: "open", createdByGodown: { _id: "a" } };
+    expect(canLeave(order, { godownId: { _id: "b" }, items: [{}] })).toBe(true);
+    expect(canLeave(order, { godownId: { _id: "a" }, items: [{}] })).toBe(false);
+    expect(canLeave(order, { godownId: { _id: "b" }, approvedAt: "x", items: [] })).toBe(false);
+    expect(canLeave(order, { godownId: { _id: "b" }, items: [{ approvedAt: "x" }] })).toBe(false);
+    expect(canLeave({ ...order, status: "closed" }, { godownId: { _id: "b" }, items: [] })).toBe(false);
   });
 });

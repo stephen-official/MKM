@@ -46,3 +46,20 @@ export const viewCounts = (orders = [], now = new Date()) => {
   orders.forEach((order) => { counts[viewOf(order, now)] += 1; });
   return counts;
 };
+
+const idOf = (ref) => String(ref?._id || ref || "");
+
+/** Kitchens may be added to (or taken off) an order only while it is open. */
+export const canAddKitchens = (order) => order?.status === "open";
+
+/** Active kitchens (the central store too) that are not on the order yet. */
+export const kitchensToJoin = (order, kitchens = []) => {
+  const on = new Set((order?.contributions || []).map((share) => idOf(share.godownId)));
+  return kitchens.filter((kitchen) => kitchen.active !== false && !on.has(idOf(kitchen))).sort((a, b) => a.name.localeCompare(b.name));
+};
+
+/** A kitchen can leave an open order unless it opened it or something of its is already approved (the server checks the same). */
+export const canLeave = (order, share) => order?.status === "open"
+  && idOf(share?.godownId) !== idOf(order?.createdByGodown)
+  && !share?.approvedAt
+  && !(share?.items || []).some((line) => line.approvedAt);

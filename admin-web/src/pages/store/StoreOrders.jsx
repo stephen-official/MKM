@@ -2,15 +2,17 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
-import { useKitchenRefetch } from "../../kitchenScope.js";
+import { actAs, getSelectedKitchen, useKitchenRefetch } from "../../kitchenScope.js";
+import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { Badge, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import { StepTracker } from "../planning/PlanningCard.jsx";
 import { allItems, kitchenCount, orderTitle } from "../planning/planning.js";
 import { lineDelivery, lineLabel, shareStage } from "../sharedOrders/sharedOrders.js";
-import { ordersIn, orderProgress, viewCounts } from "./storeOrders.js";
+import { canAddKitchens, canLeave, ordersIn, orderProgress, viewCounts } from "./storeOrders.js";
 import { arrivingLines } from "./receiving.js";
 import { ReceiveDialog } from "./ReceiveDialog.jsx";
+import { JoinOrderDialog } from "./JoinOrderDialog.jsx";
 import "../InventorySetup.css";
 import "../kitchens/kitchens.css";
 import "../planning/planning.css";
@@ -23,7 +25,7 @@ const EMPTY = {
   cancelled: ["Nothing cancelled", "Cancelled orders appear here."]
 };
 
-function OrderCard({ order, now, open, onToggle, onReceive }) {
+function OrderCard({ order, now, open, onToggle, onReceive, onJoin, onLeave }) {
   const bodyId = useId();
   const { step, caption } = orderProgress(order, now);
   const items = allItems(order);
@@ -46,7 +48,10 @@ function OrderCard({ order, now, open, onToggle, onReceive }) {
         <div className="pl-card__body" id={bodyId}>
           {order.status === "cancelled" && order.cancellationReason && <p className="pl-share__note">Why it was cancelled: “{order.cancellationReason}”</p>}
           <section className="kp-section" aria-label="Each kitchen">
-            <div className="kp-section__head"><h3>Each kitchen</h3></div>
+            <div className="kp-section__head">
+              <h3>Each kitchen</h3>
+              {onJoin && canAddKitchens(order) && <button type="button" className="kg-chip" onClick={() => onJoin(order)}>Add a kitchen</button>}
+            </div>
             <ul className="pl-shares">
               {(order.contributions || []).map((share) => {
                 const kitchenId = String(share.godownId?._id || share.godownId);
@@ -57,6 +62,9 @@ function OrderCard({ order, now, open, onToggle, onReceive }) {
                       <strong className="pl-share__name">{share.godownId?.name || "Kitchen"}</strong>
                       <Badge variant={STAGE_VARIANT[stage] || "neutral"}>{stage}</Badge>
                     </div>
+                    {onLeave && canLeave(order, share) && (
+                      <button type="button" className="kg-chip" onClick={() => onLeave(order, share)}>Take off this order</button>
+                    )}
                     {onReceive && arrivingLines(order, share).length > 0 && (
                       <button type="button" className="kg-chip" onClick={() => onReceive(order, share)}>Receive delivery</button>
                     )}
@@ -107,7 +115,9 @@ export const StoreOrders = () => {
   const [open, setOpen] = useState(() => new Set());
   const [now, setNow] = useState(() => new Date());
   const [receiving, setReceiving] = useState(null); // { order, share }: the Receive popup lives here, not in the card (its glass would trap the popup)
+  const [joining, setJoining] = useState(null); // the open order a kitchen is being added to
   const { isSuperAdmin } = useFeatureFlags();
+  const { confirm, dialog } = useConfirm();
   const latest = useRef(0);
 
   const load = useCallback(async () => {
@@ -135,6 +145,21 @@ export const StoreOrders = () => {
 
   const counts = useMemo(() => viewCounts(orders, now), [orders, now]);
   const list = useMemo(() => ordersIn(orders, view, now), [orders, view, now]);
+  // The kitchen leaves the way it would from its own app (DELETE /:id/contributions/me), named with X-Act-As-Kitchen.
+  const leave = async (order, share) => {
+    const kitchenId = String(share.godownId?._id || share.godownId);
+    const name = share.godownId?.name || "this kitchen";
+    const ok = await confirm({ title: `Take ${name} off this order?`, message: `Its items on ${orderTitle(order)} are removed. ${name} can join again while the order is open.`, confirmLabel: "Take off" });
+    if (!ok) return;
+    try {
+      await api.delete(`${BASE}/${order._id}/contributions/me`, actAs(kitchenId));
+      showToast(`${name} taken off the order`, "success");
+      load();
+    } catch (error) {
+      showToast(error?.response?.data?.message || "Could not take the kitchen off. Try again.", "error");
+    }
+  };
+
   const toggle = (id) => setOpen((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   return (
@@ -154,10 +179,12 @@ export const StoreOrders = () => {
           : list.length === 0 ? <EmptyState title={EMPTY[view][0]}>{EMPTY[view][1]}</EmptyState>
           : (
             <ul className="pl-cards" aria-label="Orders">
-              {list.map((order) => <OrderCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)} onReceive={isSuperAdmin ? (target, share) => setReceiving({ order: target, share }) : undefined} />)}
+              {list.map((order) => <OrderCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)} onReceive={isSuperAdmin ? (target, share) => setReceiving({ order: target, share }) : undefined} onJoin={isSuperAdmin ? setJoining : undefined} onLeave={isSuperAdmin ? leave : undefined} />)}
             </ul>
           )}
       </div>
+      {dialog}
+      {joining && <JoinOrderDialog order={joining} defaultKitchenId={getSelectedKitchen()} onClose={() => setJoining(null)} onDone={() => { setJoining(null); load(); }} />}
       {receiving && (
         <ReceiveDialog
           order={receiving.order}
