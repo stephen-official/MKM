@@ -62,7 +62,8 @@ export const WORKSPACE_NAV = [
     label: "Store", path: "/store", icon: Store, section: "Workspace",
     tabs: [
       { label: "Stock", slug: "stock", route: "/store-stock", feature: "godowns" },
-      { label: "Orders", slug: "orders", route: "/store-orders", feature: "indent" }
+      { label: "Orders", slug: "orders", route: "/store-orders", feature: "indent" },
+      { label: "History", slug: "history", route: "/store-history", feature: "consumption" }
     ]
   },
   {
