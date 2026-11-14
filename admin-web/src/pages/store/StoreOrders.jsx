@@ -1,0 +1,154 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { api } from "../../api.js";
+import { useToast } from "../../useToast.js";
+import { useKitchenRefetch } from "../../kitchenScope.js";
+import { Badge, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
+import { StepTracker } from "../planning/PlanningCard.jsx";
+import { allItems, kitchenCount, orderTitle } from "../planning/planning.js";
+import { lineDelivery, lineLabel, shareStage } from "../sharedOrders/sharedOrders.js";
+import { ordersIn, orderProgress, viewCounts } from "./storeOrders.js";
+import "../InventorySetup.css";
+import "../kitchens/kitchens.css";
+import "../planning/planning.css";
+
+const BASE = "/procurement/collaborative-purchase-orders";
+const STAGE_VARIANT = { "Not approved": "neutral", "Needs approval": "warn", "Place order": "warn", "Needs to be dispatched": "warn", "Incomplete dispatch": "warn", Dispatched: "info", "Partly received": "info", "Problem to settle": "alert", Delivered: "success", Cancelled: "neutral" };
+const EMPTY = {
+  ongoing: ["No orders on the way", "Orders that are still being gathered, bought or delivered appear here."],
+  delivered: ["Nothing delivered yet", "Orders that every kitchen has received appear here."],
+  cancelled: ["Nothing cancelled", "Cancelled orders appear here."]
+};
+
+function OrderCard({ order, now, open, onToggle }) {
+  const bodyId = useId();
+  const { step, caption } = orderProgress(order, now);
+  const items = allItems(order);
+  const kitchens = kitchenCount(order);
+  return (
+    <li className={`kg-glass pl-card${order.emergency ? " kg-glass--rose" : ""}${open ? " pl-card--open" : ""}`}>
+      <button type="button" className="pl-card__head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
+        <span className="pl-card__top">
+          <strong className="pl-card__title">{orderTitle(order)}</strong>
+          {order.emergency && <span className="kg-pill kg-pill--expired">Urgent</span>}
+        </span>
+        <small className="pl-card__who">Started by {order.createdByGodown?.name || "a kitchen"}</small>
+        {step === null ? <span className="kg-pill kg-pill--routine">{caption}</span> : <StepTracker step={step} caption={caption} />}
+        <span className="pl-card__foot">
+          <span>{items.length} {items.length === 1 ? "item" : "items"} · {kitchens} {kitchens === 1 ? "kitchen" : "kitchens"}</span>
+          <ChevronDown size={20} className="pl-card__chevron" aria-hidden="true" />
+        </span>
+      </button>
+      {open && (
+        <div className="pl-card__body" id={bodyId}>
+          {order.status === "cancelled" && order.cancellationReason && <p className="pl-share__note">Why it was cancelled: “{order.cancellationReason}”</p>}
+          <section className="kp-section" aria-label="Each kitchen">
+            <div className="kp-section__head"><h3>Each kitchen</h3></div>
+            <ul className="pl-shares">
+              {(order.contributions || []).map((share) => {
+                const kitchenId = String(share.godownId?._id || share.godownId);
+                const stage = shareStage(order, share);
+                return (
+                  <li key={share._id || kitchenId} className="kg-row pl-share">
+                    <div className="pl-share__head">
+                      <strong className="pl-share__name">{share.godownId?.name || "Kitchen"}</strong>
+                      <Badge variant={STAGE_VARIANT[stage] || "neutral"}>{stage}</Badge>
+                    </div>
+                    <ul className="pl-lines">
+                      {(share.items || []).map((line) => (
+                        <li key={`${line.stockItemId?._id || line.stockItemId}:${line.packId || "base"}`}>
+                          <span>{line.stockItemId?.name || "Product"}</span>
+                          <span className="pl-lines__qty">{lineLabel(line)}{order.status === "ordered" ? ` · ${lineDelivery(line, share)}` : ""}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {share.note && <p className="pl-share__note">“{share.note}”</p>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <section className="kp-section" aria-label="All items">
+            <div className="kp-section__head"><h3>All items</h3></div>
+            <ul className="kg-row pl-lines pl-total">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <span>{item.name}</span>
+                  <span className="pl-total__qty">
+                    <strong>{item.total}</strong>
+                    {item.parts.length > 0 && <small>({item.parts.join(" + ")})</small>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* Store › Orders. The shared orders the chosen kitchen (or every kitchen) is part of, from gathering to delivered.
+   The server narrows the list to the kitchen picked in the side menu. Read-only: approving, buying and dispatching
+   stay in Purchasing. An order the picked kitchen joined still shows every kitchen on it. */
+export const StoreOrders = () => {
+  const { showToast } = useToast();
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [view, setView] = useState("ongoing");
+  const [open, setOpen] = useState(() => new Set());
+  const [now, setNow] = useState(() => new Date());
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const mine = ++latest.current;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const { data } = await api.get(BASE, { params: { limit: 100, view: "summary" } });
+      if (mine !== latest.current) return;
+      setOrders(data.items || []);
+      setNow(new Date());
+    } catch (error) {
+      if (mine !== latest.current) return;
+      const message = error?.response?.data?.message || "Could not load orders.";
+      setLoadError(message);
+      showToast(message, "error");
+    } finally {
+      if (mine === latest.current) setLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => { load(); }, [load]);
+  useKitchenRefetch(load);
+  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(timer); }, []);
+
+  const counts = useMemo(() => viewCounts(orders, now), [orders, now]);
+  const list = useMemo(() => ordersIn(orders, view, now), [orders, view, now]);
+  const toggle = (id) => setOpen((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+
+  return (
+    <Card>
+      <div style={{ marginBottom: 12 }}>
+        <h3 style={{ margin: 0, fontSize: 15 }}>Orders</h3>
+        <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Shared orders from gathering to delivery, for the kitchen chosen in the side menu.</p>
+      </div>
+      <Tabs label="Order view" value={view} onChange={setView} items={[
+        { value: "ongoing", label: "Ongoing", count: counts.ongoing },
+        { value: "delivered", label: "Delivered", count: counts.delivered },
+        { value: "cancelled", label: "Cancelled", count: counts.cancelled }
+      ]} />
+      <div style={{ paddingTop: 16 }}>
+        {loadError && !orders.length ? <ErrorState message={loadError} onRetry={load} />
+          : loading && !orders.length ? <LoadingState label="Loading orders…" />
+          : list.length === 0 ? <EmptyState title={EMPTY[view][0]}>{EMPTY[view][1]}</EmptyState>
+          : (
+            <ul className="pl-cards" aria-label="Orders">
+              {list.map((order) => <OrderCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)} />)}
+            </ul>
+          )}
+      </div>
+    </Card>
+  );
+};

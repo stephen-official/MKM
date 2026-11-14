@@ -6,7 +6,7 @@ import {
 } from "./planning.js";
 
 /** Open to join → Needs approval → Ordered → On the way → Delivered, with the current step lit and named underneath. */
-function StepTracker({ step, caption }) {
+export function StepTracker({ step, caption }) {
   return (
     <div className="pl-steps">
       <ol className="pl-steps__track" aria-label={`Status: ${ORDER_STEPS[step]}`}>
