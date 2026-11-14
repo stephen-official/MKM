@@ -17,6 +17,7 @@ import { isSuperAdmin } from "../utils/roles.js";
 import { stockAdjustmentRoutes } from "./stockAdjustmentRoutes.js";
 import { distributionRoutes } from "./distributionRoutes.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 
 export const procurementRoutes = express.Router();
 const adminOnly = authorize(["admin"]);
@@ -237,6 +238,7 @@ procurementRoutes.get("/stock-batches", adminOnly, asyncRoute(async (req, res) =
     const filter = { remainingQtyBaseUnit: { $gt: 0 } };
     if (req.query.godownId) filter.godownId = req.query.godownId;
     if (req.query.stockItemId) filter.stockItemId = req.query.stockItemId;
+    Object.assign(filter, kitchenFilter(req)); // a super admin "viewing as" one kitchen wins over ?godownId
     const batches = await StockBatch.find(filter)
       .populate("godownId", "name")
       .populate({ path: "stockItemId", select: "name unitId", populate: { path: "unitId", select: "symbol" } })

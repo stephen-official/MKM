@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import { Search, Download, Trash2, Check, FileSpreadsheet, Plus } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
+import { ALL_KITCHENS, getSelectedKitchen, useKitchenRefetch } from "../kitchenScope.js";
 import {
   PageHeader, Button, Badge, Banner, EmptyState, ErrorState, LoadingState,
   DataTable, Tabs, SplitView, RailList, RailItem, DetailPanel, Meta, Modal, Field
@@ -55,7 +56,9 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         canSetOpeningBalance ? api.get("/products") : Promise.resolve({ data: [] })
       ]);
       if (requestId !== requestRef.current) return;
-      const godownList = Array.isArray(godRes.data) ? godRes.data : [];
+      // The stock and batches came back narrowed by the server; the kitchen list (master data) is narrowed here.
+      const viewing = getSelectedKitchen();
+      const godownList = (Array.isArray(godRes.data) ? godRes.data : []).filter((g) => viewing === ALL_KITCHENS || g._id === viewing);
       setGodowns(godownList);
       setStocks(Array.isArray(stockRes.data) ? stockRes.data : []);
       setBatches(Array.isArray(batchRes.data) ? batchRes.data : []);
@@ -74,6 +77,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   }, [canSetOpeningBalance, showToast]);
 
   useEffect(() => { loadData(); }, [loadData]);
+  useKitchenRefetch(loadData);
 
   useEffect(() => { setShowAll(false); }, [viewMode, selectedGodownId, lowGodownId, searchQuery]);
 

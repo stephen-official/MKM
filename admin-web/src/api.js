@@ -1,5 +1,6 @@
 import axios from "axios";
 import { isJwtExpired } from "./jwt.js";
+import { clearSelectedKitchen, handleUnknownKitchen, kitchenHeaders } from "./kitchenScope.js";
 
 // VITE_API_URL is set per environment (Vercel / .env); localhost is the dev fallback.
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -35,6 +36,7 @@ export const setStoredRole = (role) => localStorage.setItem(KEYS.role, role);
 export const clearSession = () => {
   applyToken(null);
   Object.values(KEYS).forEach((key) => localStorage.removeItem(key));
+  clearSelectedKitchen(); // the next person to sign in here starts on all kitchens
 };
 
 // Kept for callers that only set or clear the access token.
@@ -85,6 +87,12 @@ export const logout = async () => {
   }
 };
 
+// The kitchen a super admin is viewing as (see kitchenScope.js); the server ignores it for anyone else.
+api.interceptors.request.use((config) => {
+  Object.entries(kitchenHeaders()).forEach(([name, value]) => config.headers.set(name, value));
+  return config;
+});
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -92,6 +100,8 @@ api.interceptors.response.use(
     if (response?.status === 403 && response.data?.code === "FEATURE_DISABLED") {
       window.dispatchEvent(new CustomEvent(FEATURE_DISABLED_EVENT, { detail: response.data }));
     }
+    // A kitchen that no longer exists was remembered: fall back to all kitchens (screens refetch on the change).
+    if (response?.status === 400 && response.data?.code === "UNKNOWN_KITCHEN") handleUnknownKitchen();
     const isAuthCall = config?.url?.startsWith("/auth/");
     if (response?.status !== 401 || !config || config._retried || isAuthCall) throw error;
 

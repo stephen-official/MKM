@@ -9,6 +9,7 @@ import { StockItem, StockGroup, Unit } from "../models/InventoryModels.js";
 import { isAdminRole, isKitchenRole } from "../utils/roles.js";
 import { businessDateOf } from "../executive/params.js";
 import { StockBatch } from "../models/StockBatchModel.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 
 import { transferRoutes } from "./transferRoutes.js";
 import { consumptionRoutes } from "./consumptionRoutes.js";
@@ -105,6 +106,8 @@ operationsRoutes.get(
 
 if (isKitchenRole(req.user.role)) {
   filter = { godownId: req.user.godownId };
+} else {
+  filter = kitchenFilter(req); // a super admin "viewing as" one kitchen
 }
 
 const stocks = await GodownStock.find(filter)

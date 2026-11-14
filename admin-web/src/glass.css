@@ -109,6 +109,11 @@
 .side-menu__top { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 6px 18px; }
 .side-menu__heading { color: var(--muted-2); font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
 .side-menu__close { display: grid; width: 40px; height: 40px; min-height: 0; padding: 0; place-items: center; color: var(--ink-2); background: transparent; border: 0; border-radius: 50%; box-shadow: none; cursor: pointer; }
+.kitchen-pick { display: flex; align-items: center; gap: 12px; margin: 2px 0 6px; padding: 0 6px 0 18px; }
+.kitchen-pick__icon { position: relative; display: grid; flex: 0 0 24px; width: 24px; height: 24px; place-items: center; color: var(--muted-2); }
+.kitchen-pick__control { flex: 1; min-width: 0; }
+.kitchen-pick .custom-select { display: block; min-width: 0; }
+.kitchen-pick .custom-select__trigger { min-height: 40px; padding: 6px 10px 6px 12px; font-size: 13px; }
 .side-menu__section { display: flex; flex-direction: column; gap: 2px; }
 .side-menu__title { margin: 12px 0 4px 18px; color: var(--muted-2); font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
 .side-menu__link { position: relative; display: flex; flex: 1; align-items: center; gap: 12px; min-height: 46px; min-width: 0; padding: 0 12px 0 18px; color: var(--muted-2); border: 1px solid transparent; border-radius: 14px; font-size: 14px; text-decoration: none; -webkit-tap-highlight-color: transparent; }
@@ -134,13 +139,12 @@
 @media (min-width: 1024px) and (hover: hover) {
   .app-header__menu, .side-menu__backdrop, .side-menu__top, .app-nav { display: none; }
   .side-menu { top: 128px; bottom: auto; left: 28px; width: 76px; max-height: calc(100vh - 150px); padding: 8px; border-left: 1px solid var(--glass-border); border-radius: var(--radius-glass); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(170,186,210,.25), 0 0 0 1px var(--glass-outline), var(--glass-shadow); transform: none; visibility: visible; }
-  .side-menu:hover, .side-menu:has(:focus-visible) { width: 232px; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--glass-outline), 0 18px 44px rgba(30, 52, 92, 0.18); }
-  .side-menu:hover .side-menu__link--active::after { content: none; }
+  .side-menu:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"])) { width: 232px; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--glass-outline), 0 18px 44px rgba(30, 52, 92, 0.18); }
   /* Narrow: icons only, a thin rule where a section title would be, and no folded tabs. */
-  .side-menu:not(:hover):not(:has(:focus-visible)) .side-menu__title { height: 1px; margin: 8px 14px; overflow: hidden; color: transparent; background: var(--glass-border); }
-  .side-menu:not(:hover):not(:has(:focus-visible)) :is(.side-menu__fold, .side-menu__children, .side-menu__label) { display: none; }
-  .side-menu:not(:hover):not(:has(:focus-visible)) .side-menu__link { padding-right: 0; }
-  .side-menu:not(:hover):not(:has(:focus-visible)) .side-menu__link--active::after { content: ""; position: absolute; top: 50%; right: 8px; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--blue); }
+  .side-menu:not(:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"]))) .side-menu__title { height: 1px; margin: 8px 14px; overflow: hidden; color: transparent; background: var(--glass-border); }
+  .side-menu:not(:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"]))) :is(.side-menu__fold, .side-menu__children, .side-menu__label, .kitchen-pick__control) { display: none; }
+  .side-menu:not(:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"]))) .side-menu__link { padding-right: 0; }
+  .side-menu:not(:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"]))) .side-menu__link--active::after { content: ""; position: absolute; top: 50%; right: 8px; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--blue); }
 }
 @media (min-width: 1024px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
   .side-menu { transition: width var(--dur-glass) var(--ease-glass), box-shadow var(--dur-glass) var(--ease-glass); }

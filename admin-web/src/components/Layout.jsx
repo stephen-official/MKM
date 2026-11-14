@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import logo from "../mkmLogo.png";
 import { phoneTabs } from "../features/featureNav.js";
+import { KitchenSelector } from "./KitchenSelector.jsx";
 
 /* The shell mirrors the kitchen app (client-web KitchenHeader + KitchenBottomNav): a glass header with the
    brand and Log out. Navigation is the side menu (Anand, 2026-11-14, copied from HungerHunt's layout):
@@ -73,6 +74,7 @@ const SideMenu = ({ sections, pathname, open, onClose }) => {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
+        <KitchenSelector />
         {sections.map((section) => (
           <div className="side-menu__section" key={section.title}>
             <p className="side-menu__title">{section.title}</p>

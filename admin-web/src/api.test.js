@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ post: vi.fn(), apiPost: vi.fn() }));
 
 vi.mock("axios", () => {
-  const api = { defaults: { headers: { common: {} } }, interceptors: { response: { use: vi.fn() } }, post: mocks.apiPost };
+  const api = { defaults: { headers: { common: {} } }, interceptors: { request: { use: vi.fn() }, response: { use: vi.fn() } }, post: mocks.apiPost };
   return { default: { create: () => api, post: mocks.post } };
 });
 
