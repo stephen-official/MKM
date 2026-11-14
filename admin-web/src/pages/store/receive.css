@@ -1,0 +1,26 @@
+.rv-intro { margin: 10px 0 14px; font-size: 13px; color: var(--muted); }
+.rv-items { display: grid; gap: 12px; max-height: 60vh; overflow-y: auto; padding-right: 2px; }
+.rv-item { display: grid; gap: 12px; padding: 14px; }
+.rv-item__head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.rv-item__head div { display: grid; gap: 2px; }
+.rv-item__head span { font-size: 13px; color: var(--muted); }
+.rv-state { font-size: 12px; font-weight: 600; white-space: nowrap; color: var(--muted); }
+.rv-state.is-ready { color: var(--st-ok-fg, #1f7a45); }
+.rv-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rv-photo button { width: 100%; display: grid; place-items: center; gap: 4px; padding: 12px; min-height: 96px; border: 1px dashed var(--glass-border); border-radius: 12px; background: rgba(255,255,255,.5); color: var(--ink-2); font: inherit; cursor: pointer; }
+.rv-photo.is-done button { border-style: solid; }
+.rv-photo img { width: 100%; max-height: 90px; object-fit: cover; border-radius: 8px; }
+.rv-photo strong { font-size: 12px; font-weight: 600; }
+.rv-photo small { font-size: 11px; color: var(--muted); }
+.rv-field { display: grid; gap: 6px; min-width: 0; }
+.rv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rv-label { font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
+.rv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rv-chips button { height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(255,255,255,.55); color: var(--ink-2); font: inherit; font-size: 12px; cursor: pointer; }
+.rv-chips button.is-on { background: var(--blue-deep, #1d4f91); color: #fff; border-color: transparent; }
+.rv-note, .rv-todo { margin: 0; font-size: 12px; color: var(--muted); }
+.rv-revert { justify-self: start; display: inline-flex; gap: 6px; align-items: center; padding: 0; border: 0; background: none; font: inherit; font-size: 12px; color: var(--blue-deep, #1d4f91); cursor: pointer; }
+.rv-count { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.rv-spin { animation: rv-turn 1s linear infinite; }
+@keyframes rv-turn { to { transform: rotate(360deg); } }
+@media (max-width: 480px) { .rv-row { grid-template-columns: 1fr; } }

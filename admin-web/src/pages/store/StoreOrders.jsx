@@ -3,11 +3,14 @@ import { ChevronDown } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
+import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { Badge, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import { StepTracker } from "../planning/PlanningCard.jsx";
 import { allItems, kitchenCount, orderTitle } from "../planning/planning.js";
 import { lineDelivery, lineLabel, shareStage } from "../sharedOrders/sharedOrders.js";
 import { ordersIn, orderProgress, viewCounts } from "./storeOrders.js";
+import { arrivingLines } from "./receiving.js";
+import { ReceiveDialog } from "./ReceiveDialog.jsx";
 import "../InventorySetup.css";
 import "../kitchens/kitchens.css";
 import "../planning/planning.css";
@@ -20,7 +23,7 @@ const EMPTY = {
   cancelled: ["Nothing cancelled", "Cancelled orders appear here."]
 };
 
-function OrderCard({ order, now, open, onToggle }) {
+function OrderCard({ order, now, open, onToggle, onReceive }) {
   const bodyId = useId();
   const { step, caption } = orderProgress(order, now);
   const items = allItems(order);
@@ -54,6 +57,9 @@ function OrderCard({ order, now, open, onToggle }) {
                       <strong className="pl-share__name">{share.godownId?.name || "Kitchen"}</strong>
                       <Badge variant={STAGE_VARIANT[stage] || "neutral"}>{stage}</Badge>
                     </div>
+                    {onReceive && arrivingLines(order, share).length > 0 && (
+                      <button type="button" className="kg-chip" onClick={() => onReceive(order, share)}>Receive delivery</button>
+                    )}
                     <ul className="pl-lines">
                       {(share.items || []).map((line) => (
                         <li key={`${line.stockItemId?._id || line.stockItemId}:${line.packId || "base"}`}>
@@ -90,7 +96,8 @@ function OrderCard({ order, now, open, onToggle }) {
 
 /* Store › Orders. The shared orders the chosen kitchen (or every kitchen) is part of, from gathering to delivered.
    The server narrows the list to the kitchen picked in the side menu. Read-only: approving, buying and dispatching
-   stay in Purchasing. An order the picked kitchen joined still shows every kitchen on it. */
+   stay in Purchasing; a super admin can receive a delivery for a kitchen. An order the picked kitchen joined still shows
+   every kitchen on it. */
 export const StoreOrders = () => {
   const { showToast } = useToast();
   const [orders, setOrders] = useState([]);
@@ -99,6 +106,8 @@ export const StoreOrders = () => {
   const [view, setView] = useState("ongoing");
   const [open, setOpen] = useState(() => new Set());
   const [now, setNow] = useState(() => new Date());
+  const [receiving, setReceiving] = useState(null); // { order, share }: the Receive popup lives here, not in the card (its glass would trap the popup)
+  const { isSuperAdmin } = useFeatureFlags();
   const latest = useRef(0);
 
   const load = useCallback(async () => {
@@ -145,10 +154,19 @@ export const StoreOrders = () => {
           : list.length === 0 ? <EmptyState title={EMPTY[view][0]}>{EMPTY[view][1]}</EmptyState>
           : (
             <ul className="pl-cards" aria-label="Orders">
-              {list.map((order) => <OrderCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)} />)}
+              {list.map((order) => <OrderCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)} onReceive={isSuperAdmin ? (target, share) => setReceiving({ order: target, share }) : undefined} />)}
             </ul>
           )}
       </div>
+      {receiving && (
+        <ReceiveDialog
+          order={receiving.order}
+          kitchen={{ _id: String(receiving.share.godownId?._id || receiving.share.godownId), name: receiving.share.godownId?.name || "the kitchen" }}
+          lines={arrivingLines(receiving.order, receiving.share)}
+          onClose={() => setReceiving(null)}
+          onDone={() => { setReceiving(null); load(); }}
+        />
+      )}
     </Card>
   );
 };
