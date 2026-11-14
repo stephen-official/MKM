@@ -4,6 +4,7 @@ import { toast } from "react-hot-toast";
 import { api } from "../../api";
 import { useKitchenChanges } from "../../liveUpdates";
 import { isPendingTransfer, respondToTransfer } from "./transfersApi";
+import { transferDoneText } from "../../features/kitchen/doneByAdmin";
 import "./KitchenLists.css";
 
 const STATUS_TONE = { accepted: "low", rejected: "expired", pending: "soon" };
@@ -15,7 +16,7 @@ export function TransferCard({ transfer, onRespond }) {
   const status = transfer.status || "pending";
   return <article className={`kg-glass kl-card${transfer.isIncoming && status === "pending" ? " kg-glass--cool" : ""}`}>
     <header className="kl-card__head">
-      <div><p>{transfer.createdAt ? formatDateTime(transfer.createdAt) : "Transfer"}</p><h2>{transfer.fromGodownId?.name || "Kitchen"} <ArrowRight size={14} aria-hidden="true" /> {transfer.toGodownId?.name || "Kitchen"}</h2></div>
+      <div><p>{[transfer.createdAt ? formatDateTime(transfer.createdAt) : "Transfer", transferDoneText(transfer)].filter(Boolean).join(" · ")}</p><h2>{transfer.fromGodownId?.name || "Kitchen"} <ArrowRight size={14} aria-hidden="true" /> {transfer.toGodownId?.name || "Kitchen"}</h2></div>
       <span className={`kg-pill kg-pill--${STATUS_TONE[status] || "routine"}`}>{status}</span>
     </header>
     <ul>{(transfer.items || []).map((item, index) => <li key={item.stockItemId?._id || index}><span>{item.stockItemId?.name || "Unknown item"}</span><strong>{item.qtyBaseUnit} {item.stockItemId?.unitId?.symbol || item.unit || "units"}</strong></li>)}</ul>

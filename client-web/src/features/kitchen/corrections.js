@@ -58,7 +58,7 @@ export const cartFromRecord = (lines = [], products = []) => {
 export const historyEntries = (usage = [], marks = []) => {
   const records = (usage || []).map((row) => ({ ...row, type: "consumption", historyTime: row.createdAt }));
   const closed = (marks || []).map((mark) => ({
-    _id: `none-${mark.date}`, type: "none", date: mark.date, reason: mark.reason, note: mark.note || "", historyTime: mark.createdAt, items: [],
+    _id: `none-${mark.date}`, type: "none", date: mark.date, reason: mark.reason, note: mark.note || "", historyTime: mark.createdAt, items: [], doneByAdmin: Boolean(mark.doneByAdmin),
   }));
   return [...records, ...closed].sort((a, b) => new Date(b.historyTime) - new Date(a.historyTime));
 };

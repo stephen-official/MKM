@@ -11,7 +11,8 @@ import { ROLES, isSuperAdmin } from "../utils/roles.js";
      Usage corrections are left out: an admin edits usage directly, so asking itself for permission makes no sense.
    - the request then runs as that kitchen's own user: role "user", the kitchen's godown, but the admin's own id. The
      existing kitchen code (stock transactions, checks, live updates, price hiding) runs unchanged, and every record it
-     writes names the admin as the doer and the kitchen as the owner. req.actingAs says so for the code that wants to.
+     writes names the admin as the doer and the kitchen as the owner. req.actingAs (and actingAs on req.user) say so for the
+     code that wants to, e.g. an order's history, which then credits the admin side rather than the kitchen.
    - no kitchen named (or "all"): the request is left alone, so a super admin is turned away from a kitchen-only route
      exactly as before (403). The admin console asks "Which kitchen is this for?" itself before it sends the job.
    Mount it after authenticate and featureGate (the gate must see the real super admin, who is never switched off) and
@@ -29,6 +30,6 @@ export const actAsKitchen = async (req, res, next) => {
   const known = mongoose.isValidObjectId(wanted) && await Godown.exists({ _id: wanted, active: { $ne: false } });
   if (!known) return res.status(400).json({ code: "UNKNOWN_KITCHEN", message: "That kitchen does not exist any more, or is switched off." });
   req.actingAs = { adminId: req.user.sub, kitchenId: wanted };
-  req.user = { sub: req.user.sub, role: ROLES.USER, godownId: wanted };
+  req.user = { sub: req.user.sub, role: ROLES.USER, godownId: wanted, actingAs: true };
   return next();
 };

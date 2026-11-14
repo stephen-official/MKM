@@ -210,7 +210,13 @@ const transferSchema = new mongoose.Schema(
 
   acceptedAt: Date,
 
-  rejectedAt: Date
+  rejectedAt: Date,
+
+  // Who answered "no". Older rejections have none.
+  rejectedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User"
+  }
 
 },
 {

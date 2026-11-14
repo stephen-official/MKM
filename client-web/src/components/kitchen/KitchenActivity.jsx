@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { formatDateKey, toLocalDateKey } from "../../utils/date";
 import { CORRECTION_STATUS, NO_USAGE_REASON_LABEL, correctionForDay, correctionForRecord } from "../../features/kitchen/corrections";
 import DateField from "../ui/DateField";
+import { adminTag } from "../../features/kitchen/doneByAdmin";
 import "./KitchenLists.css";
 
 const formatDateTime = (value) => new Intl.DateTimeFormat("en-IN", {
@@ -52,7 +53,7 @@ export default function KitchenActivity({ entries = [], corrections = [], onEdit
               return (
                 <article className="kg-glass kl-card" key={entry._id}>
                   <header className="kl-card__head">
-                    <div><p>No usage · {NO_USAGE_REASON_LABEL[entry.reason] || "Other"}</p><h2><CalendarOff size={15} aria-hidden="true" />{formatDateKey(entry.date)}</h2></div>
+                    <div><p>No usage · {NO_USAGE_REASON_LABEL[entry.reason] || "Other"}{adminTag(entry)}</p><h2><CalendarOff size={15} aria-hidden="true" />{formatDateKey(entry.date)}</h2></div>
                     <span className={`kg-pill kg-pill--${status ? status.tone : "routine"} kl-pill--plain`}>{status ? status.label : "No usage"}</span>
                   </header>
                   {entry.note && <p className="kl-card__note">“{entry.note}”</p>}
@@ -69,7 +70,7 @@ export default function KitchenActivity({ entries = [], corrections = [], onEdit
             return (
             <article className="kg-glass kl-card" key={`${entry.type}-${entry._id}`}>
               <header className="kl-card__head">
-                <div><p>{entry.type === "daily" ? "Daily-use record" : "Stock usage"}{entry.date && toLocalDateKey(entry.historyTime) !== entry.date ? ` · for ${formatDateKey(entry.date)}` : ""}</p><h2>{formatDateTime(entry.historyTime)}</h2></div>
+                <div><p>{entry.type === "daily" ? "Daily-use record" : "Stock usage"}{entry.date && toLocalDateKey(entry.historyTime) !== entry.date ? ` · for ${formatDateKey(entry.date)}` : ""}{adminTag(entry)}</p><h2>{formatDateTime(entry.historyTime)}</h2></div>
                 <span className={`kg-pill kg-pill--${status ? status.tone : "low"} kl-pill--plain`}>{status ? status.label : "Recorded"}</span>
               </header>
               <ul>{(entry.items || []).map((item, index) => <li key={item.stockItemId?._id || index}><span>{itemName(item)}</span><strong>{Number(item.qtyBaseUnit || item.quantity || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 })} {item.stockItemId?.unitId?.symbol || item.unit || "units"}</strong></li>)}</ul>

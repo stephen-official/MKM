@@ -9,7 +9,8 @@ export const orderEvent = (user, action, extra = {}) => ({
   action,
   at: new Date(),
   actorId: user.sub,
-  actorRole: isKitchenRole(user.role) ? "kitchen" : "admin",
+  // A super admin acting for a kitchen (req.user.actingAs) has the kitchen's role for the job, but the history credits the admin side.
+  actorRole: isKitchenRole(user.role) && !user.actingAs ? "kitchen" : "admin",
   godownId: null,
   items: [],
   fromStatus: null,

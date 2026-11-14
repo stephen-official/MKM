@@ -9,6 +9,7 @@ import { io, notifyKitchen } from "../realtime.js";
 import { isKitchenRole } from "../utils/roles.js";
 import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { stripPrices } from "../utils/kitchenSafe.js";
+import { adminUserIds, isAdminDoer } from "../utils/doneByAdmin.js";
 import { deepPopulateItem } from "../modules/operations/operationItemPopulation.js";
 import { emitLowStockAlerts, recordConsumption, applyConsumptionEdit, removeConsumption } from "../modules/consumption/consumptionService.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
@@ -186,11 +187,13 @@ consumptionRoutes.get("/consumptions", authorize(["admin"]), asyncRoute(async (r
 
 consumptionRoutes.get("/consumptions/me", authorize(["user"]), asyncRoute(async (req, res) => {
 
-    const data = await Consumption.find({ userId: req.user.sub })
+    // The kitchen's own records, plus what an admin recorded for this kitchen ("Done by admin"); another kitchen's are never in it.
+    const admins = await adminUserIds();
+    const data = await Consumption.find({ $or: [{ userId: req.user.sub }, { godownId: req.user.godownId, userId: { $in: [...admins] } }] })
       .populate("godownId", "name")
       .populate("userId", "name")
       .populate(deepPopulateItem)
       .sort({ createdAt: -1 });
-    res.json(data);
+    res.json(data.map((row) => ({ ...row.toJSON(), doneByAdmin: isAdminDoer(admins, row.userId) })));
 
 }, legacyErrorPolicy({ status: 500, field: "error" })));

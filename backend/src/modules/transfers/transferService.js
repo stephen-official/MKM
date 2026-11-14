@@ -88,7 +88,7 @@ export const rejectTransfer = async ({ transferId, actor }) => {
   // Conditional on "pending" so a reject cannot overwrite an accept that already moved the stock.
   const rejected = await Transfer.findOneAndUpdate(
     { _id: transfer._id, status: "pending" },
-    { $set: { status: "rejected", rejectedAt: new Date() } },
+    { $set: { status: "rejected", rejectedAt: new Date(), rejectedBy: actor.sub } },
     { new: true },
   );
   if (!rejected) throw fail(409, "Already processed");

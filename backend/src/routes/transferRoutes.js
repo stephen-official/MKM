@@ -5,13 +5,24 @@ import { authorize } from "../middleware/auth.js";
 import { bodyItemIds, requireAvailableProducts } from "../catalog/productService.js";
 import { io, notifyKitchen } from "../realtime.js";
 import { stripPrices } from "../utils/kitchenSafe.js";
+import { adminUserIds, isAdminDoer } from "../utils/doneByAdmin.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
 import { acceptTransfer, createKitchenTransfer, createTransfer, incomingTransfers, listTransfers, rejectTransfer, transferHistory } from "../modules/transfers/transferService.js";
 
 export const transferRoutes = express.Router();
 
+// "Sent by admin" / "Answered by admin": what a kitchen's own transfer lists say about a transfer an admin did for it.
+const withDoers = async (transfers) => {
+  const admins = await adminUserIds();
+  return transfers.map((transfer) => ({
+    ...transfer.toJSON(),
+    createdByAdmin: isAdminDoer(admins, transfer.createdBy),
+    answeredByAdmin: isAdminDoer(admins, transfer.status === "rejected" ? transfer.rejectedBy : transfer.acceptedBy)
+  }));
+};
+
 transferRoutes.get("/user-transfers/incoming", authorize(["user"]), async (req, res) => {
-  res.json(await incomingTransfers(req.user));
+  res.json(await withDoers(await incomingTransfers(req.user)));
 });
 
 transferRoutes.post("/user-transfers/:id/accept", authorize(["user"]), asyncRoute(async (req, res) => {
@@ -50,7 +61,7 @@ transferRoutes.post("/user-transfers/:id/reject", authorize(["user"]), asyncRout
 }, legacyErrorPolicy({ respectStatus: true, unknownMessage: "Internal Server Error" })));
 
 transferRoutes.get("/user-transfers/history", authorize(["user"]), async (req, res) => {
-  res.json(await transferHistory(req.user));
+  res.json(await withDoers(await transferHistory(req.user)));
 });
 
 transferRoutes.post("/user-transfers", authorize(["user"]), requireAvailableProducts(bodyItemIds), asyncRoute(async (req, res) => {

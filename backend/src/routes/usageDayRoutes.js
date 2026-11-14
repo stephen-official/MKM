@@ -7,6 +7,7 @@ import { NoUsageDay } from "../models/NoUsageDayModel.js";
 import { addDays, businessDateOf, isIsoDate } from "../executive/params.js";
 import { notifyKitchen } from "../realtime.js";
 import { LOOKBACK_DAYS, NO_USAGE_REASONS, usageDayStatuses } from "../usage/usageDays.js";
+import { adminUserIds, isAdminDoer } from "../utils/doneByAdmin.js";
 
 /** Day-by-day usage account for a kitchen: which days were recorded, closed on purpose ("no usage"), or missed. */
 export const usageDayRoutes = express.Router();
@@ -21,14 +22,15 @@ usageDayRoutes.get("/", authorize(["user"]), asyncRoute(async (req, res) => {
     if (!godownId) return fail(res, 400, "NO_KITCHEN", "Your account is not linked to a kitchen");
     const today = businessDateOf(Date.now());
     const earliest = addDays(today, -(LOOKBACK_DAYS - 1));
-    const [first, counts, closed, marks] = await Promise.all([
+    const [first, counts, closed, marks, admins] = await Promise.all([
       Consumption.findOne({ godownId }).sort({ date: 1 }).select("date").lean(),
       Consumption.aggregate([
         { $match: { godownId: new mongoose.Types.ObjectId(String(godownId)), date: { $gte: earliest, $lte: today } } },
         { $group: { _id: "$date", entries: { $sum: 1 } } },
       ]),
       NoUsageDay.find({ godownId, date: { $gte: earliest, $lte: today } }).select("date reason note").lean(),
-      NoUsageDay.find({ godownId }).sort({ date: -1 }).select("date reason note createdAt").lean(),
+      NoUsageDay.find({ godownId }).sort({ date: -1 }).select("date reason note createdAt createdBy").lean(),
+      adminUserIds(),
     ]);
     const days = usageDayStatuses({
       today,
@@ -38,7 +40,7 @@ usageDayRoutes.get("/", authorize(["user"]), asyncRoute(async (req, res) => {
     });
     const noteByDate = new Map(closed.map((row) => [row.date, row.note || ""]));
     const withNotes = days.map((day) => (day.status === "none" ? { ...day, note: noteByDate.get(day.date) || "" } : day));
-    return res.json({ today, lookbackDays: LOOKBACK_DAYS, missed: days.filter((day) => day.status === "missed").length, days: withNotes, marks });
+    return res.json({ today, lookbackDays: LOOKBACK_DAYS, missed: days.filter((day) => day.status === "missed").length, days: withNotes, marks: marks.map(({ createdBy, ...mark }) => ({ ...mark, doneByAdmin: isAdminDoer(admins, createdBy) })) });
 
 }, legacyErrorPolicy({ field: "message", code: "USAGE_DAYS_FAILED" })));
 
