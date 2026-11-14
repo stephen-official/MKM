@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BookOpen, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings
+  ArrowLeftRight, BookOpen, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store
 } from "lucide-react";
 
 export const NAV = [
@@ -55,6 +55,13 @@ export const WORKSPACE_NAV = [
     tabs: [
       { label: "Levels", slug: "levels", route: "/godowns", feature: "godowns" },
       { label: "Transfers", slug: "transfers", route: "/transfer-stock", feature: "transfer-stock" }
+    ]
+  },
+  {
+    // Follows the kitchen picked in the side menu (or the central store); Home, Orders and History come later.
+    label: "Store", path: "/store", icon: Store, section: "Workspace",
+    tabs: [
+      { label: "Stock", slug: "stock", route: "/store-stock", feature: "godowns" }
     ]
   },
   {

@@ -95,3 +95,6 @@ export const useKitchenRefetch = (refetch) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kitchen]);
 };
+
+/** Whether a list shows its Kitchen column: only while every kitchen is chosen (HungerHunt's useSchoolColumn). */
+export const useKitchenColumn = () => useSelectedKitchen().kitchen === ALL_KITCHENS;

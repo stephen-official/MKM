@@ -1,0 +1,121 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Search } from "lucide-react";
+import { api } from "../../api.js";
+import { useToast } from "../../useToast.js";
+import { useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
+import { Badge, Card, DataTable, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
+import { stockQuantityLabel } from "../procurementPackaging.js";
+import { daysLeftLabel } from "../godowns/expiring.js";
+import { chipCounts, expiryKey, soonestExpiry, stockHealth, visibleRows } from "./storeStock.js";
+
+const ROW_LIMIT = 100;
+const HEALTH = { out: { label: "Out", variant: "alert" }, low: { label: "Low", variant: "warn" }, ok: { label: "In stock", variant: "success" } };
+
+/* Store › Stock. What the chosen kitchen (or the central store) holds, in the kitchen app's plain words.
+   Both reads come back narrowed by the server for the kitchen picked in the side menu; under "All kitchens" every
+   kitchen is listed and a Kitchen column tells them apart. Read-only: nothing here changes stock. */
+export const StoreStock = () => {
+  const { showToast } = useToast();
+  const showKitchen = useKitchenColumn();
+  const [rows, setRows] = useState([]);
+  const [batches, setBatches] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [showAll, setShowAll] = useState(false);
+  const latest = useRef(0);
+
+  const load = useCallback(async () => {
+    const mine = ++latest.current;
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [stockRes, batchRes] = await Promise.all([api.get("/godown-stocks"), api.get("/procurement/stock-batches")]);
+      if (mine !== latest.current) return;
+      setRows(Array.isArray(stockRes.data) ? stockRes.data : []);
+      setBatches(Array.isArray(batchRes.data) ? batchRes.data : []);
+    } catch (error) {
+      if (mine !== latest.current) return;
+      const message = error?.response?.data?.message || "Could not load stock.";
+      setLoadError(message);
+      showToast(message, "error");
+    } finally {
+      if (mine === latest.current) setLoading(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => { load(); }, [load]);
+  useKitchenRefetch(load);
+
+  const expiry = useMemo(() => soonestExpiry(batches), [batches]);
+  const counts = useMemo(() => chipCounts(rows, expiry), [rows, expiry]);
+  const list = useMemo(() => visibleRows(rows, { query, filter, expiry }), [rows, query, filter, expiry]);
+  const shown = showAll ? list : list.slice(0, ROW_LIMIT);
+  const lead = rows.length && !showKitchen ? rows[0].godownId?.name : "";
+
+  return (
+    <Card>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: 15 }}>Stock{lead ? ` · ${lead}` : ""}</h3>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>
+            {showKitchen ? "Every kitchen together. Pick one in the side menu to see just that kitchen." : "Following the kitchen chosen in the side menu."}
+          </p>
+        </div>
+        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+          <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
+          <input type="search" placeholder="Search items" aria-label="Search items" value={query} onChange={(event) => { setQuery(event.target.value); setShowAll(false); }} style={{ width: 210, paddingLeft: 36 }} />
+        </div>
+      </div>
+      <Tabs label="Stock filter" value={filter} onChange={(next) => { setFilter(next); setShowAll(false); }} items={[
+        { value: "all", label: "All", count: counts.all },
+        { value: "low", label: "Low", count: counts.low },
+        { value: "out", label: "Out", count: counts.out },
+        { value: "expiring", label: "Use first", count: counts.expiring }
+      ]} />
+      <div style={{ paddingTop: 16 }}>
+        {loadError && !rows.length ? <ErrorState message={loadError} onRetry={load} />
+          : loading && !rows.length ? <LoadingState label="Loading stock…" />
+          : list.length === 0 ? <EmptyState title="Nothing to show">{rows.length ? "No item matches this search or filter." : "No stock is recorded here yet."}</EmptyState>
+          : (
+            <>
+              <DataTable className="table--compact">
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    {showKitchen && <th scope="col">Kitchen</th>}
+                    <th scope="col">Group</th>
+                    <th scope="col">In stock</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Use first</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((row) => {
+                    const health = HEALTH[stockHealth(row)];
+                    const days = expiry.get(expiryKey(row));
+                    return (
+                      <tr key={row._id}>
+                        <td><strong>{row.stockItemId?.name || "Unknown item"}</strong></td>
+                        {showKitchen && <td>{row.godownId?.name || ""}</td>}
+                        <td>{row.stockItemId?.stockGroupId?.name || "General"}</td>
+                        <td>{stockQuantityLabel(row.qtyBaseUnit, row.stockItemId, row.stockItemId?.unitId?.symbol || "")}</td>
+                        <td><Badge variant={health.variant}>{health.label}</Badge></td>
+                        <td>{days === undefined ? "—" : <Badge variant={days < 0 ? "alert" : days <= 7 ? "warn" : "neutral"}>{daysLeftLabel(days)}</Badge>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </DataTable>
+              {!showAll && list.length > ROW_LIMIT && (
+                <div style={{ display: "flex", justifyContent: "center", paddingTop: 12 }}>
+                  <button type="button" className="kg-chip" onClick={() => setShowAll(true)}>Show all {list.length} items</button>
+                </div>
+              )}
+            </>
+          )}
+      </div>
+    </Card>
+  );
+};
