@@ -98,3 +98,9 @@ export const useKitchenRefetch = (refetch) => {
 
 /** Whether a list shows its Kitchen column: only while every kitchen is chosen (HungerHunt's useSchoolColumn). */
 export const useKitchenColumn = () => useSelectedKitchen().kitchen === ALL_KITCHENS;
+
+/** "Act as kitchen": the axios config a kitchen job passes so the server runs it as that kitchen (super admin only; the
+    server ignores it for anyone else). Name the kitchen on the call itself, never from the view-as pick, so a job is
+    never done for a kitchen by accident: api.post("/user-transfers", body, actAs(kitchenId)). */
+export const ACT_AS_HEADER = "X-Act-As-Kitchen";
+export const actAs = (kitchenId) => ({ headers: { [ACT_AS_HEADER]: String(kitchenId) } });

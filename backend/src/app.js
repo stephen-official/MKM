@@ -10,6 +10,7 @@ import rateLimit from "express-rate-limit";
 import { env } from "./config/env.js";
 import { authenticate } from "./middleware/auth.js";
 import { kitchenScope } from "./middleware/kitchenScope.js";
+import { actAsKitchen } from "./middleware/actAsKitchen.js";
 import { featureGate } from "./features/featureGate.js";
 import { kitchenPriceFilter } from "./utils/kitchenSafe.js";
 import { featureRoutes } from "./routes/featureRoutes.js";
@@ -159,7 +160,7 @@ export const PROTECTED_MOUNTS = [
 ];
 
 app.use("/api/auth", authLimiter, authRoutes);
-for (const [mountPath, router] of PROTECTED_MOUNTS) app.use(mountPath, authenticate, kitchenScope, featureGate, kitchenPriceFilter, router);
+for (const [mountPath, router] of PROTECTED_MOUNTS) app.use(mountPath, authenticate, kitchenScope, featureGate, actAsKitchen, kitchenPriceFilter, router);
 
 
 // --- 6. ERROR HANDLING ---

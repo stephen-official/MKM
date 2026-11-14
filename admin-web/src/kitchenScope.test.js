@@ -48,4 +48,9 @@ describe("kitchenScope", () => {
     scope.handleUnknownKitchen();
     expect(scope.getSelectedKitchen()).toBe("all");
   });
+
+  it("names the kitchen for a job on the call itself, whatever the view-as pick is", async () => {
+    const scope = await load({ userRole: "super_admin", adminKitchen: "k1" });
+    expect(scope.actAs("k2")).toEqual({ headers: { "X-Act-As-Kitchen": "k2" } });
+  });
 });
