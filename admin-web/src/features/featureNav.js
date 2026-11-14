@@ -1,7 +1,7 @@
 import { NAV, SUPER_NAV, WORKSPACE_NAV, SUPER_WORKSPACE_NAV } from "../components/navItems.js";
 import { isSuperAdmin } from "../roles.js";
 
-const SECTION_ORDER = ["Workspace", "Insights", "Manage"];
+const SECTION_ORDER = ["Workspace", "Super admin"];
 export const NO_ACCESS_PATH = "/no-access";
 
 const enabled = (flags, key) => !flags || flags[key] !== false;
@@ -12,6 +12,8 @@ export const buildSections = ({ flags, role }) => {
     .filter((workspace) => superAdmin || workspace.tabs.some((tab) => enabled(flags, tab.feature)))
     .map((workspace) => ({
       ...workspace,
+      // An admin's side menu lists only the tabs their account may open (the tab strip does the same).
+      tabs: superAdmin ? workspace.tabs : workspace.tabs.filter((tab) => enabled(flags, tab.feature)),
       hiddenFromAdmins: superAdmin && workspace.tabs.every((tab) => !enabled(flags, tab.feature))
     }));
   if (superAdmin) items.push(...SUPER_WORKSPACE_NAV);
@@ -40,4 +42,13 @@ export const isPathAllowed = (path, { flags, role }) => {
 export const firstAllowedPath = ({ flags, role }) => {
   const first = buildSections({ flags, role }).flatMap((s) => s.items).find((item) => !item.hiddenFromAdmins);
   return first ? first.path : NO_ACCESS_PATH;
+};
+
+/* The four tabs kept at the bottom of a phone, in this order. An account that cannot open one simply gets
+   fewer. (Choosing your own four is a later step; there is no Home page until the dashboard exists.) */
+export const PHONE_TAB_PATHS = ["/purchasing", "/stock", "/usage", "/records"];
+
+export const phoneTabs = (sections) => {
+  const items = sections.flatMap((section) => section.items).filter((item) => !item.hiddenFromAdmins);
+  return PHONE_TAB_PATHS.map((path) => items.find((item) => item.path === path)).filter(Boolean);
 };

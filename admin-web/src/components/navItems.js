@@ -74,14 +74,15 @@ export const WORKSPACE_NAV = [
 ];
 
 export const SUPER_WORKSPACE_NAV = [
-  { label: "Executive Report", path: "/executive-report", icon: Gauge, section: "Insights" },
+  { label: "Executive Report", path: "/executive-report", icon: Gauge, section: "Super admin" },
   {
-    label: "Administration", path: "/administration", icon: Settings, section: "Manage", superOnly: true,
+    // `flat`: the side menu lists these tabs directly (Users, Feature visibility…) instead of folding them under one entry.
+    label: "Administration", path: "/administration", icon: Settings, section: "Super admin", superOnly: true, flat: true,
     tabs: [
-      { label: "Users", slug: "users", route: "/users" },
-      { label: "Feature visibility", slug: "features", route: "/feature-visibility" },
-      { label: "Report schedules", slug: "schedules", route: "/report-schedules" }
+      { label: "Users", slug: "users", route: "/users", icon: Users },
+      { label: "Feature visibility", slug: "features", route: "/feature-visibility", icon: ToggleRight },
+      { label: "Report schedules", slug: "schedules", route: "/report-schedules", icon: CalendarClock }
     ]
   },
-  { label: "Settings", path: "/settings", icon: SlidersHorizontal, section: "Manage" }
+  { label: "Settings", path: "/settings", icon: SlidersHorizontal, section: "Super admin" }
 ];

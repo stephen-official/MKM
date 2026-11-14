@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSections, disabledFeatureForPath, firstAllowedPath, isPathAllowed } from "./featureNav.js";
+import { buildSections, phoneTabs, disabledFeatureForPath, firstAllowedPath, isPathAllowed } from "./featureNav.js";
 
 const all = { products: true, inventory: true, indent: true, "purchase-orders": true, "stock-distribution": true, godowns: true,
   "transfer-stock": true, requests: true, consumption: true, reports: true, "product-ledger": true };
@@ -16,10 +16,13 @@ describe("featureNav", () => {
     const sections = buildSections({ flags: { ...all, reports: false }, role: "super_admin" });
     const reports = sections.flatMap((s) => s.items).find((i) => i.path === "/records");
     expect(reports.hiddenFromAdmins).toBe(false);
-    expect(sections.at(-2).title).toBe("Insights");
-    expect(sections.at(-2).items.map((i) => i.path)).toEqual(["/executive-report"]);
-    expect(sections.at(-1).title).toBe("Manage");
-    expect(sections.at(-1).items.map((i) => i.path)).toEqual(["/administration", "/settings"]);
+    expect(sections.map((s) => s.title)).toEqual(["Workspace", "Super admin"]);
+    expect(sections.at(-1).items.map((i) => i.path)).toEqual(["/executive-report", "/administration", "/settings"]);
+  });
+  it("an admin's menu lists only the tabs their account may open", () => {
+    const sections = buildSections({ flags: { ...all, "stock-distribution": false }, role: "admin" });
+    const purchasing = sections[0].items.find((i) => i.path === "/purchasing");
+    expect(purchasing.tabs.map((t) => t.slug)).toEqual(["planning", "orders"]);
   });
   it("Settings is for super-admins only", () => {
     expect(isPathAllowed("/settings", { flags: all, role: "super_admin" })).toBe(true);
@@ -43,5 +46,11 @@ describe("featureNav", () => {
     expect(firstAllowedPath({ flags: { ...all, products: false, inventory: false }, role: "admin" })).toBe("/purchasing");
     expect(firstAllowedPath({ flags: Object.fromEntries(Object.keys(all).map((k) => [k, false])), role: "admin" })).toBe("/no-access");
     expect(firstAllowedPath({ flags: null, role: "admin" })).toBe("/catalog");
+  });
+  it("a phone keeps four fixed tabs, fewer when the account cannot open them", () => {
+    expect(phoneTabs(buildSections({ flags: all, role: "admin" })).map((i) => i.path)).toEqual(["/purchasing", "/stock", "/usage", "/records"]);
+    const noUsage = { ...all, requests: false, consumption: false };
+    expect(phoneTabs(buildSections({ flags: noUsage, role: "admin" })).map((i) => i.path)).toEqual(["/purchasing", "/stock", "/records"]);
+    expect(phoneTabs(buildSections({ flags: noUsage, role: "super_admin" })).map((i) => i.path)).toEqual(["/purchasing", "/stock", "/records"]);
   });
 });

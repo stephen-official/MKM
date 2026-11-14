@@ -136,12 +136,13 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ---- layout shell ------------------------------------------------------- 
    Header on top, one scrolling main area under it (pages size their panes to it), the nav floating
-   over everything (glass.css .app-nav): a pill at the bottom of a phone, a sidebar on a laptop. */
+   over everything (glass.css): four tabs in a pill at the bottom of a phone, the side menu (drawer, or icon rail on a laptop). */
 
 .layout { display: flex; flex-direction: column; height: 100svh; overflow: hidden; }
 .layout-main { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: var(--page-bottom-space); }
-@media (min-width: 1024px) {
-  .layout-main { padding-left: 232px; padding-bottom: 0; }
+/* With the slim icon rail (a mouse is present) the page keeps clear of the 76px rail; the widened rail overlays it. */
+@media (min-width: 1024px) and (hover: hover) {
+  .layout-main { padding-left: 132px; padding-bottom: 0; }
 }
 
 .skip-link {
