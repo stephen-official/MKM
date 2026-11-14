@@ -61,6 +61,7 @@ export const WORKSPACE_NAV = [
     // Follows the kitchen picked in the side menu (or the central store); Home, Orders and History come later.
     label: "Store", path: "/store", icon: Store, section: "Workspace",
     tabs: [
+      { label: "Home", slug: "home", route: "/store-home", feature: "godowns" },
       { label: "Stock", slug: "stock", route: "/store-stock", feature: "godowns" },
       { label: "Orders", slug: "orders", route: "/store-orders", feature: "indent" },
       { label: "History", slug: "history", route: "/store-history", feature: "consumption" }
