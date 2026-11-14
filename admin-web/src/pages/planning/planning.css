@@ -29,10 +29,10 @@
 .pl-steps__caption--0 { color: var(--blue-deep); }
 .pl-steps__caption--1 { color: var(--st-soon-fg); }
 
-.pl-shares { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.pl-shares { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 700px) { .pl-shares { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); } }
-.pl-share { display: grid; align-content: start; gap: 8px; padding: 12px 14px; }
-.pl-share__name { font-weight: 500; }
+.pl-share { display: grid; align-content: start; gap: 8px; padding: 12px 14px; min-width: 0; }
+.pl-share__name { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 .pl-share__note { margin: 0; color: var(--muted-2); font-size: 12px; font-style: italic; }
 .pl-lines { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .pl-lines li { display: flex; justify-content: space-between; gap: 12px; }

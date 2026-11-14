@@ -19,9 +19,13 @@ export const transferEntries = (transfers = []) => transfers
   .map((transfer) => ({
     id: transfer._id, when: transfer.createdAt, status: transfer.status || "pending",
     from: transfer.fromGodownId?.name || "Kitchen", to: transfer.toGodownId?.name || "Kitchen",
+    fromId: String(transfer.fromGodownId?._id || transfer.fromGodownId || ""), toId: String(transfer.toGodownId?._id || transfer.toGodownId || ""),
     items: (transfer.items || []).map(lineOf)
   }))
   .sort((a, b) => time(b.when) - time(a.when));
+
+/** A transfer waiting for an answer from the kitchen it was sent to. */
+export const isWaiting = (entry) => entry?.status === "pending";
 
 /** Entries on one business day (when it was recorded, in Indian time) and matching a search of item and kitchen names.
  *  While searching, a card lists only the items that match, and cards with no match are left out. */

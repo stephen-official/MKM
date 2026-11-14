@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterEntries, transferEntries, usageEntries } from "./storeHistory.js";
+import { filterEntries, isWaiting, transferEntries, usageEntries } from "./storeHistory.js";
 
 const item = (name, qty, symbol = "kg") => ({ stockItemId: { name, unitId: { symbol } }, qtyBaseUnit: qty });
 
@@ -16,6 +16,9 @@ describe("store history", () => {
   it("lists transfers from → to with their status", () => {
     const [entry] = transferEntries([{ _id: "t", createdAt: "2026-10-01T05:00:00Z", status: "accepted", fromGodownId: { name: "North" }, toGodownId: { name: "South" }, items: [item("Dal", 4)] }]);
     expect(entry).toMatchObject({ from: "North", to: "South", status: "accepted", items: [{ name: "Dal", qty: "4 kg" }] });
+    const [withIds] = transferEntries([{ _id: "t2", status: "pending", fromGodownId: { _id: "k1", name: "North" }, toGodownId: "k2", items: [] }]);
+    expect(withIds).toMatchObject({ fromId: "k1", toId: "k2" });
+    expect([isWaiting(withIds), isWaiting(entry)]).toEqual([true, false]);
   });
 
   it("filters by Indian business day and by search, trimming cards to the matching items", () => {

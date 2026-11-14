@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
-import { useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
+import { actAs, useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
+import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { kitchenForJob } from "../../kitchenPrompt.js";
 import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { formatDateTime } from "../../businessTime.js";
 import { Badge, Card, DateField, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
-import { filterEntries, transferEntries, usageEntries } from "./storeHistory.js";
+import { filterEntries, isWaiting, transferEntries, usageEntries } from "./storeHistory.js";
 import { UsageDialog } from "./UsageDialog.jsx";
 import "../planning/planning.css";
 
@@ -33,6 +34,9 @@ export const StoreHistory = () => {
   const [limit, setLimit] = useState(PAGE);
   const [recording, setRecording] = useState(null); // { _id, name }: the kitchen a usage job is being done for
   const { isSuperAdmin } = useFeatureFlags();
+  const { confirm, dialog } = useConfirm();
+  const answering = useRef(new Map()); // one retry-safe key per transfer being accepted (see respond)
+  const [answeringId, setAnsweringId] = useState("");
   const latest = useRef(0);
 
   const load = useCallback(async () => {
@@ -63,6 +67,35 @@ export const StoreHistory = () => {
     let name = "";
     try { name = ((await api.get("/inventory/godowns")).data || []).find((row) => String(row._id) === kitchenId)?.name || ""; } catch { /* the dialog still says "this kitchen" */ }
     setRecording({ _id: kitchenId, name: name || "this kitchen" });
+  };
+
+  /* Accept or reject a transfer for the kitchen it was sent to, as that kitchen's own job (X-Act-As-Kitchen). Accepting
+     moves stock in one transaction, so it carries a key: a repeated request answers with the first result, never moves
+     stock twice. The key is kept per transfer and replaced only after a refusal (4xx), since anything else may have landed
+     (the same pattern as HungerHunt's Receive). */
+  const respond = async (entry, action) => {
+    if (answeringId) return;
+    const lines = entry.items.map((item) => `${item.name} ${item.qty}`).join(", ");
+    const ok = await confirm(action === "accept"
+      ? { title: `Accept for ${entry.to}?`, message: `${lines} moves from ${entry.from} into ${entry.to}'s stock now. This cannot be undone.`, confirmLabel: "Accept" }
+      : { title: `Reject for ${entry.to}?`, message: `Nothing moves. ${entry.from} keeps the stock.`, confirmLabel: "Reject" });
+    if (!ok) return;
+    const keyId = `${entry.id}:${action}`;
+    if (!answering.current.has(keyId)) answering.current.set(keyId, crypto.randomUUID());
+    setAnsweringId(entry.id);
+    try {
+      const config = actAs(entry.toId);
+      await api.post(`/user-transfers/${entry.id}/${action}`, {}, { headers: { ...config.headers, "Idempotency-Key": answering.current.get(keyId) } });
+      answering.current.delete(keyId);
+      showToast(action === "accept" ? `Accepted for ${entry.to}` : `Rejected for ${entry.to}`, "success");
+      load();
+    } catch (error) {
+      showToast(error?.response?.data?.message || error?.response?.data?.error || "Could not save. Check the connection and try again.", "error");
+      if (error?.response?.status >= 400 && error.response.status < 500) answering.current.delete(keyId);
+      load();
+    } finally {
+      setAnsweringId("");
+    }
   };
 
   const list = useMemo(() => filterEntries(data[view], { query, date }), [data, view, query, date]);
@@ -117,6 +150,12 @@ export const StoreHistory = () => {
                         <li key={`${item.name}:${index}`}><span>{item.name}</span><span className="pl-lines__qty">{item.qty}</span></li>
                       ))}
                     </ul>
+                    {view === "transfers" && isSuperAdmin && isWaiting(entry) && (
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <button type="button" className="kg-chip" disabled={Boolean(answeringId)} onClick={() => respond(entry, "accept")} title={`Accept for ${entry.to}`}>Accept</button>
+                        <button type="button" className="kg-chip" disabled={Boolean(answeringId)} onClick={() => respond(entry, "reject")}>Reject</button>
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -128,6 +167,7 @@ export const StoreHistory = () => {
             </>
           )}
       </div>
+      {dialog}
       {recording && <UsageDialog kitchen={recording} onClose={() => setRecording(null)} onDone={() => { setRecording(null); load(); }} />}
     </Card>
   );
