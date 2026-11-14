@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { api } from "../../api.js";
+import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { Button, EmptyState, ErrorState, PageHeader } from "../../components/ui/index.jsx";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
@@ -53,6 +54,7 @@ export function PlanningPage({ superAdmin = false }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useKitchenRefetch(load);
   useEffect(() => {
     api.get("/inventory/stock-items")
       .then((res) => setProducts((res.data || []).filter((p) => !p.archived).map((p) => ({ ...p, stockGroup: p.stockGroupId?.name || "" }))))

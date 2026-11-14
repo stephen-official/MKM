@@ -3,6 +3,7 @@ import express from "express";
 import { notifyKitchen } from "../realtime.js";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { GodownStock, IndentRequest } from "../models/FlowModels.js";
 import { isKitchenRole } from "../utils/roles.js";
 import { bodyItemIds, requireAvailableProducts } from "../catalog/productService.js";
@@ -67,9 +68,9 @@ router.get("/me", authorize(["user"]), asyncRoute(async (req, res) => {
 
 }, legacyErrorPolicy({ status: 500, field: "message", message: "Failed to fetch supply requests" })));
 
-router.get("/", authorize(["admin"]), asyncRoute(async (_req, res) => {
+router.get("/", authorize(["admin"]), asyncRoute(async (req, res) => {
 
-    const requests = await IndentRequest.find()
+    const requests = await IndentRequest.find(kitchenFilter(req))
       .populate("userId", "name")
       .populate("godownId", "name")
       .populate({

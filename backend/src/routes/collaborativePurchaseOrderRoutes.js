@@ -2,6 +2,7 @@ import express from "express";
 import { notifyKitchen, notifyKitchens } from "../realtime.js";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { bodyItemIds, requireAvailableProducts } from "../catalog/productService.js";
 import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
 import { asyncRoute, fail, forwardError } from "../shared/httpErrors.js";
@@ -34,7 +35,7 @@ export { closeExpiredOrders } from "../modules/collaborative-orders/orderLifecyc
 
 collaborativePurchaseOrderRoutes.get("/", everyone, route(async (req, res) => {
     await closeExpiredOrders();
-    const { orders, includeHistory, ...pagination } = await getOrderPage(req.query);
+    const { orders, includeHistory, ...pagination } = await getOrderPage(req.query, kitchenFilter(req, "contributions.godownId"));
     return res.json({ items: orders.map((order) => presentOrder(order, req.user, { includeHistory })), ...pagination });
 }));
 

@@ -19,8 +19,10 @@ export const normalizeOrderListParams = ({ status, page, limit, view } = {}) => 
 
 export const getOrderDetails = (id) => requireOrderById(id);
 
-export const getOrderPage = async (query) => {
+// scope: extra filter, e.g. a super admin viewing as one kitchen sees the orders that kitchen joined.
+export const getOrderPage = async (query, scope = {}) => {
   const params = normalizeOrderListParams(query);
+  params.filter = { ...params.filter, ...scope };
   const { orders, total } = await listOrders(params);
   return {
     orders,

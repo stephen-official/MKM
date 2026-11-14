@@ -4,8 +4,9 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { startDb, clearDb, stopDb } from "./helpers/db.js";
 import { createGodown, createUser } from "./helpers/auth.js";
-import { consumption, insertRaw, seedCatalog, stockRequest, stockRow, transfer } from "./helpers/fixtures.js";
+import { consumption, insertRaw, seedCatalog, stockRequest, stockRow, supplyRequest, transfer } from "./helpers/fixtures.js";
 import { UsageCorrection, CORRECTION_KINDS } from "../models/UsageCorrectionModel.js";
+import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
 import { StockItem } from "../models/InventoryModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 
@@ -112,4 +113,25 @@ test("viewing as one kitchen shows the transfers it sends or receives, and not o
   assert.equal(await list(), 3);
   assert.equal(await list(south), 2);
   assert.equal(await list(east), 1);
+});
+
+test("viewing as one kitchen shows the shared orders it joined and its supply requests", async () => {
+  const rice = await StockItem.findOne({ name: "Rice" });
+  const order = (orderNo, kitchens) => insertRaw(CollaborativePurchaseOrder, [{
+    orderNo, createdBy: new mongoose.Types.ObjectId(), createdByGodown: kitchens[0]._id,
+    contributions: kitchens.map((place) => ({ godownId: place._id, userId: new mongoose.Types.ObjectId(), items: [{ stockItemId: rice._id, qtyBaseUnit: 1 }] }))
+  }]);
+  await order("CPO-1", [north, south]);
+  await order("CPO-2", [north]);
+  await supplyRequest(north, {});
+  await supplyRequest(south, {});
+  const get = (path, kitchen) => {
+    const call = request(app).get(path).set("Authorization", `Bearer ${superAdmin.token}`);
+    return kitchen ? call.set("X-Kitchen-Id", String(kitchen._id)) : call;
+  };
+  assert.equal((await get("/api/procurement/collaborative-purchase-orders")).body.items.length, 2);
+  assert.equal((await get("/api/procurement/collaborative-purchase-orders", north)).body.items.length, 2);
+  assert.equal((await get("/api/procurement/collaborative-purchase-orders", south)).body.items.length, 1);
+  assert.equal((await get("/api/indent-requests")).body.length, 2);
+  assert.equal((await get("/api/indent-requests", south)).body.length, 1);
 });

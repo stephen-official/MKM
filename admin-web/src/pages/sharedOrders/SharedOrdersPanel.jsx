@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Ban, CheckCircle2, Pencil, Save, ShoppingCart, Truck } from "lucide-react";
 import { api } from "../../api.js";
+import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import {
   Badge, Banner, Button, Card, DateField, DetailPanel, EmptyState, ErrorState, Field, Meta, Modal, RailItem, RailList, Select, SplitView
@@ -64,6 +65,7 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
   }, [run]);
 
   useEffect(() => { run(fetchList()); }, [run]);
+  useKitchenRefetch(load);
   useEffect(() => { api.get("/suppliers").then((res) => setSuppliers(res.data || [])).catch(() => setSuppliers([])); }, []);
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(timer); }, []);
 
