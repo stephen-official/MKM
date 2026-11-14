@@ -7,6 +7,7 @@ import { Consumption } from "../models/FlowModels.js";
 import { NoUsageDay } from "../models/NoUsageDayModel.js";
 import { io, notifyKitchen } from "../realtime.js";
 import { isKitchenRole } from "../utils/roles.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { stripPrices } from "../utils/kitchenSafe.js";
 import { deepPopulateItem } from "../modules/operations/operationItemPopulation.js";
 import { emitLowStockAlerts, recordConsumption, applyConsumptionEdit, removeConsumption } from "../modules/consumption/consumptionService.js";
@@ -168,9 +169,9 @@ consumptionRoutes.delete(
 );
 
 
-consumptionRoutes.get("/consumptions", authorize(["admin"]), asyncRoute(async (_req, res) => {
+consumptionRoutes.get("/consumptions", authorize(["admin"]), asyncRoute(async (req, res) => {
 
-    const consumptions = await Consumption.find()
+    const consumptions = await Consumption.find(kitchenFilter(req))
       .populate("godownId", "name")
       .populate("userId", "name")
       .populate(deepPopulateItem)

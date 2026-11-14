@@ -2,6 +2,7 @@ import { asyncRoute, legacyErrorPolicy } from "../shared/httpErrors.js";
 import express from "express";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { bodyItemIds, requireAvailableProducts } from "../catalog/productService.js";
 import { io, notifyKitchen } from "../realtime.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
@@ -12,7 +13,7 @@ export const stockRequestRoutes = express.Router();
 // --- 4. REQUESTS (WORKFLOW) ---
 stockRequestRoutes.get("/requests", authorize(["admin", "user"]), asyncRoute(async (req, res) => {
 
-    const requests = await listStockRequests(req.user);
+    const requests = await listStockRequests(req.user, kitchenFilter(req));
     res.json(requests);
 
 }, legacyErrorPolicy({ status: 500, field: "error" })));

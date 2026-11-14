@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { api } from "../../api.js";
+import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { formatDateTime } from "../../businessTime.js";
 import { Button, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
@@ -62,6 +63,7 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
     }
   }, [onCount]);
   useEffect(() => { load(); }, [load]);
+  useKitchenRefetch(load);
 
   const approve = async (row) => {
     const { title } = describeCorrection(row);

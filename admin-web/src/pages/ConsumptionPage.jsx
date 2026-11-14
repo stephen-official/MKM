@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileSpreadsheet, Search } from "lucide-react";
 import { api } from "../api.js";
+import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
 import {
   Button,
@@ -54,11 +55,12 @@ export const ConsumptionPage = () => {
   const [view, setView] = useState("records");
   const [openCorrections, setOpenCorrections] = useState(0);
   // The tab label counts open corrections from the first paint; the panel keeps it current once opened.
-  useEffect(() => {
+  const loadOpenCorrections = useCallback(() => {
     api.get("/usage-corrections", { params: { status: "pending" } })
       .then((res) => setOpenCorrections((res.data || []).length))
       .catch(() => {});
   }, []);
+  useEffect(() => { loadOpenCorrections(); }, [loadOpenCorrections]);
 
   const load = useCallback(async (isCancelled = () => false) => {
     setLoading(true);
@@ -88,6 +90,7 @@ export const ConsumptionPage = () => {
       cancelled = true;
     };
   }, [load]);
+  useKitchenRefetch(() => { load(); loadOpenCorrections(); });
 
   const processedRows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

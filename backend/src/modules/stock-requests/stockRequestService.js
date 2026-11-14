@@ -6,8 +6,8 @@ import { isAdminRole } from "../../utils/roles.js";
 import { deepPopulateItem } from "../operations/operationItemPopulation.js";
 import { priceLines } from "../consumption/consumptionValuation.js";
 
-export const listStockRequests = async (actor) => {
-    const filter = isAdminRole(actor.role) ? {} : { userId: actor.sub };
+export const listStockRequests = async (actor, scope = {}) => {
+    const filter = isAdminRole(actor.role) ? { ...scope } : { userId: actor.sub };
     const requests = await Request.find(filter)
       .populate("godownId", "name")
       .populate("userId", "name")

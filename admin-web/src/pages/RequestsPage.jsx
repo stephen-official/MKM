@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import XLSX from "xlsx-js-style";
 import { CheckCircle, FileSpreadsheet, Search, XCircle } from "lucide-react";
 import { api } from "../api.js";
+import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
 import {
   Banner, Button, DataTable, DetailPanel, EmptyState, ErrorState, Field, LoadingState, Meta, PageHeader,
@@ -107,6 +108,7 @@ export const RequestsPage = () => {
   }, [showToast]);
 
   useEffect(() => { load(); }, [load]);
+  useKitchenRefetch(load);
 
   const rows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

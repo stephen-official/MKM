@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { isSuperAdmin } from "./roles.js";
 
 /* "View as kitchen": which kitchen (or the central store) a super admin is looking at.
    Copied from HungerHunt's schoolContext.js. The pick is remembered per browser and travels on every request as
@@ -65,7 +66,7 @@ export const kitchenHeaders = () => {
   } catch {
     // Storage blocked: no stored role, so no header.
   }
-  return role === "super_admin" ? { "X-Kitchen-Id": getSelectedKitchen() } : {};
+  return isSuperAdmin(role) ? { "X-Kitchen-Id": getSelectedKitchen() } : {};
 };
 
 /** The server said that kitchen is gone (400 UNKNOWN_KITCHEN): fall back to all kitchens. */

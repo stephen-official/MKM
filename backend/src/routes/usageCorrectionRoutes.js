@@ -2,6 +2,7 @@ import { asyncRoute, typedErrorPolicy, publicMessage } from "../shared/httpError
 import express from "express";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { kitchenFilter } from "../middleware/kitchenScope.js";
 import { Consumption, GodownStock, Notification } from "../models/FlowModels.js";
 import { NoUsageDay } from "../models/NoUsageDayModel.js";
 import { CORRECTION_KINDS, UsageCorrection } from "../models/UsageCorrectionModel.js";
@@ -174,7 +175,7 @@ usageCorrectionRoutes.delete("/:id", kitchenOnly, asyncRoute(async (req, res) =>
 usageCorrectionRoutes.get("/", adminOnly, asyncRoute(async (req, res) => {
 
     const status = ["pending", "approved", "rejected"].includes(req.query.status) ? req.query.status : null;
-    const rows = await populated(UsageCorrection.find(status ? { status } : {}).sort({ createdAt: -1 }).limit(200)).lean();
+    const rows = await populated(UsageCorrection.find({ ...(status ? { status } : {}), ...kitchenFilter(req) }).sort({ createdAt: -1 }).limit(200)).lean();
     return res.json(rows.map(shape));
 
 }, errorPolicy));

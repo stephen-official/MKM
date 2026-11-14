@@ -4,7 +4,9 @@ import mongoose from "mongoose";
 import request from "supertest";
 import { startDb, clearDb, stopDb } from "./helpers/db.js";
 import { createGodown, createUser } from "./helpers/auth.js";
-import { seedCatalog, stockRow } from "./helpers/fixtures.js";
+import { consumption, insertRaw, seedCatalog, stockRequest, stockRow } from "./helpers/fixtures.js";
+import { UsageCorrection, CORRECTION_KINDS } from "../models/UsageCorrectionModel.js";
+import { StockItem } from "../models/InventoryModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 
 let app;
@@ -76,4 +78,24 @@ test("the header is ignored for an admin and for a kitchen user", async () => {
   assert.deepEqual(kitchensIn(asCook.body), ["North Kitchen"]);
   // Not even validated for them: a bad value is not an error.
   assert.equal((await stocks(admin, "not-an-id")).status, 200);
+});
+
+test("viewing as one kitchen narrows usage records, requests and corrections", async () => {
+  const rice = await StockItem.findOne({ name: "Rice" });
+  for (const place of [north, south]) {
+    await consumption(place, { date: "2026-10-01", createdAt: new Date(), lines: [[rice, 1]] });
+    await stockRequest(place, { createdAt: new Date() });
+    await insertRaw(UsageCorrection, [{ godownId: place._id, userId: new mongoose.Types.ObjectId(), kind: CORRECTION_KINDS[0], date: "2026-10-01" }]);
+  }
+  const get = (path, kitchen) => {
+    const call = request(app).get(path).set("Authorization", `Bearer ${superAdmin.token}`);
+    return kitchen ? call.set("X-Kitchen-Id", String(kitchen._id)) : call;
+  };
+  const places = (body) => body.map((row) => (row.godownId?.name ?? row.kitchen?.name)).sort();
+  for (const path of ["/api/consumptions", "/api/requests", "/api/usage-corrections"]) {
+    assert.equal((await get(path)).body.length, 2, `${path} shows both kitchens`);
+    const one = await get(path, south);
+    assert.equal(one.status, 200, path);
+    assert.deepEqual(places(one.body), ["South Kitchen"], path);
+  }
 });
