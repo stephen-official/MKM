@@ -4,6 +4,7 @@ import { ChevronDown, LogOut, Menu, X } from "lucide-react";
 import logo from "../mkmLogo.png";
 import { phoneTabs } from "../features/featureNav.js";
 import { KitchenSelector } from "./KitchenSelector.jsx";
+import { KitchenRequiredPrompt } from "./KitchenRequiredPrompt.jsx";
 
 /* The shell mirrors the kitchen app (client-web KitchenHeader + KitchenBottomNav): a glass header with the
    brand and Log out. Navigation is the side menu (Anand, 2026-11-14, copied from HungerHunt's layout):
@@ -173,6 +174,7 @@ export const Layout = ({ onLogout, sections, children }) => {
       <main id="admin-main" className="layout-main" tabIndex="-1">
         {children}
       </main>
+      <KitchenRequiredPrompt />
     </div>
   );
 };

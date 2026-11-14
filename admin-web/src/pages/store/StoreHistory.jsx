@@ -3,9 +3,12 @@ import { ArrowRight, Search } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
+import { kitchenForJob } from "../../kitchenPrompt.js";
+import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { formatDateTime } from "../../businessTime.js";
 import { Badge, Card, DateField, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import { filterEntries, transferEntries, usageEntries } from "./storeHistory.js";
+import { UsageDialog } from "./UsageDialog.jsx";
 import "../planning/planning.css";
 
 const PAGE = 50;
@@ -28,6 +31,8 @@ export const StoreHistory = () => {
   const [query, setQuery] = useState("");
   const [date, setDate] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [recording, setRecording] = useState(null); // { _id, name }: the kitchen a usage job is being done for
+  const { isSuperAdmin } = useFeatureFlags();
   const latest = useRef(0);
 
   const load = useCallback(async () => {
@@ -51,6 +56,15 @@ export const StoreHistory = () => {
   useEffect(() => { load(); }, [load]);
   useKitchenRefetch(load);
 
+  // The kitchen chosen in the side menu, else ask "Which kitchen is this for?" (it backs out to nothing).
+  const startUsage = async () => {
+    const kitchenId = await kitchenForJob();
+    if (!kitchenId) return;
+    let name = "";
+    try { name = ((await api.get("/inventory/godowns")).data || []).find((row) => String(row._id) === kitchenId)?.name || ""; } catch { /* the dialog still says "this kitchen" */ }
+    setRecording({ _id: kitchenId, name: name || "this kitchen" });
+  };
+
   const list = useMemo(() => filterEntries(data[view], { query, date }), [data, view, query, date]);
   const shown = list.slice(0, limit);
   const reset = (change) => (...args) => { change(...args); setLimit(PAGE); };
@@ -67,6 +81,7 @@ export const StoreHistory = () => {
             <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
             <input type="search" placeholder="Search items or kitchens" aria-label="Search items or kitchens" value={query} onChange={(event) => reset(setQuery)(event.target.value)} style={{ width: 210, paddingLeft: 36 }} />
           </div>
+          {isSuperAdmin && <button type="button" className="kg-chip" onClick={startUsage}>Record usage</button>}
           <DateField aria-label="Filter by date" placeholder="Filter by date" value={date} onChange={(event) => reset(setDate)(event.target.value)} />
           {date && <button type="button" className="kg-chip" onClick={() => reset(setDate)("")}>Clear</button>}
         </div>
@@ -113,6 +128,7 @@ export const StoreHistory = () => {
             </>
           )}
       </div>
+      {recording && <UsageDialog kitchen={recording} onClose={() => setRecording(null)} onDone={() => { setRecording(null); load(); }} />}
     </Card>
   );
 };
