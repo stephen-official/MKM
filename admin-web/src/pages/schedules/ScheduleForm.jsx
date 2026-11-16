@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Button, Field, Modal, Select } from "../../components/ui/index.jsx";
+import { Button, DangerZone, Field, Modal, Select } from "../../components/ui/index.jsx";
 import { EMPTY_SCHEDULE, buildSchedulePayload, isRemovedKitchen } from "./scheduleText.js";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const FIELD_KEYS = ["name", "godownId", "rangePreset", "cadence", "dayOfWeek", "dayOfMonth", "time", "format", "recipients", "active"];
 
-export function ScheduleForm({ title, initial, kitchens, busy, serverErrors = {}, onCancel, onSubmit }) {
+export function ScheduleForm({ title, initial, kitchens, busy, serverErrors = {}, onDelete = null, onCancel, onSubmit }) {
   // Only the editable fields are kept, so server-managed ones (_id, version, nextRunAt, ...) are never sent back.
   const [form, setForm] = useState(() => ({
     name: initial.name,
@@ -92,6 +92,11 @@ export function ScheduleForm({ title, initial, kitchens, busy, serverErrors = {}
           {err("recipients")}
         </Field>
         <label className="checkbox"><input type="checkbox" checked={form.active} onChange={(e) => set({ active: e.target.checked })} /> Active</label>
+        {onDelete && (
+          <DangerZone title="Delete this schedule" action="Delete schedule" onAction={onDelete} disabled={busy}>
+            It stops sending. Its past run history is kept.
+          </DangerZone>
+        )}
       </form>
     </Modal>
   );

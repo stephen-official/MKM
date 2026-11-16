@@ -278,7 +278,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   } else {
     body = (
       <>
-        <DataTable className="table--compact">
+        <DataTable cards className="table--compact">
           <thead>
             <tr>
               <th scope="col">#</th>

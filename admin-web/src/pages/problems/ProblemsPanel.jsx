@@ -3,7 +3,7 @@ import { CheckCircle2, ExternalLink } from "lucide-react";
 import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal, Tabs } from "../../components/ui/index.jsx";
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, LoadingState, Modal, Tabs } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
 import { ListToolbar } from "../../components/ListToolbar.jsx";
 import { useListFilters } from "../../components/useListFilters.js";
@@ -117,7 +117,7 @@ export function ProblemsPanel() {
           : list.length === 0 && tickets.length > 0 ? <EmptyState title="No problems match">Try a different search or fewer filters.</EmptyState>
           : tickets.length === 0 ? <EmptyState title={status === "open" ? "No open problems" : "Nothing settled yet"}>{status === "open" ? "Kitchens have not reported any delivery problems." : "Settled problems will be listed here."}</EmptyState>
           : (
-            <table className="table">
+            <DataTable cards>
               <thead><tr><th scope="col">Kitchen</th><th scope="col">Item</th><th scope="col">What went wrong</th><th scope="col">Ordered</th><th scope="col">Usable arrived</th><th scope="col">Raised</th><th scope="col" style={{ textAlign: "right" }}>{status === "open" ? "Action" : "Outcome"}</th></tr></thead>
               <tbody>
                 {list.map((row) => (
@@ -144,7 +144,7 @@ export function ProblemsPanel() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           )}
       </Card>
 

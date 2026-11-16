@@ -66,7 +66,7 @@ export function ClosingTimeDialog({ order, now, busy, onSave, onClose }) {
         </div>
 
         <div className="pl-editor__actions">
-          <Button type="button" variant="danger" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={busy || !picked || unchanged}>{busy ? "Saving…" : "Save closing time"}</Button>
         </div>
       </form>

@@ -15,13 +15,14 @@ import { useListFilters } from "../../components/useListFilters.js";
 import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { kitchenNamesOf, matchesSearch } from "../store/storeOrders.js";
 import { lineLabel } from "../sharedOrders/sharedOrders.js";
-import { allItems, orderTitle, planningOrders } from "./planning.js";
+import { allItems, kitchenCount, orderTitle, planningOrders } from "./planning.js";
 import "../InventorySetup.css";
 import "../kitchens/kitchens.css";
 import "./planning.css";
 
 // What each ticked filter reads from an order.
 const ORDER_FACETS = { kitchen: kitchenNamesOf, status: (order) => (order.status === "open" ? "Open to join" : "Needs approval"), urgent: (order) => (order.emergency ? "Urgent" : "") };
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const BASE = "/procurement/collaborative-purchase-orders";
 // The standard Export: one row per kitchen and item on each order being gathered.
 const exportRows = (orders) => orders.flatMap((order) => (order.contributions || []).flatMap((share) => (share.items || []).map((line) => ({ order, share, line }))));
@@ -88,8 +89,8 @@ export function PlanningPage({ superAdmin = false }) {
   const closeNow = async (order) => {
     if (busy) return;
     const ok = await confirm({
-      title: "Close this order now?",
-      message: "No kitchen will be able to join it or change its items. This cannot be undone.",
+      title: `Close ${orderTitle(order)} now?`,
+      message: `It has ${plural(kitchenCount(order), "kitchen")} and ${plural(allItems(order).length, "item")}. No kitchen will be able to join it or change its items. This cannot be undone.`,
       confirmLabel: "Close now",
     });
     if (!ok) return;

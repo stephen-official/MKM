@@ -85,7 +85,7 @@ export function JoinOrderDialog({ order, defaultKitchenId, onClose, onDone }) {
         )}
         <p className={kitchen && rows.length > 0 && !ready ? "pl-error" : "kp-hint"}>{hint}</p>
         <div className="pl-editor__actions">
-          <Button type="button" variant="danger" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={busy || !ready}>{busy ? "Adding…" : "Add to order"}</Button>
         </div>
       </form>

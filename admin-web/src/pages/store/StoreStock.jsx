@@ -109,7 +109,7 @@ export const StoreStock = () => {
           : list.length === 0 ? <EmptyState title="Nothing to show">{rows.length ? "No item matches this search or filter." : "No stock is recorded here yet."}</EmptyState>
           : (
             <>
-              <DataTable className="table--compact">
+              <DataTable cards className="table--compact">
                 <thead>
                   <tr>
                     <th scope="col">Item</th>

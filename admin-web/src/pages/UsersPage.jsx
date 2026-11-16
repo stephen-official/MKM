@@ -124,7 +124,7 @@ export function UsersPage() {
     body = <EmptyState title={filters.filtered ? "No one matches" : tab === "off" ? "No one is switched off" : "No users here yet"}>{filters.filtered ? "Try a different search or fewer filters." : tab === "off" ? "Anyone you switch off appears here." : "Use Add user to add someone."}</EmptyState>;
   } else {
     body = (
-      <DataTable className="table--compact">
+      <DataTable cards className="table--compact">
         <thead>
           <tr>
             <th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Role</th><th scope="col">Kitchen</th><th scope="col">Status</th>

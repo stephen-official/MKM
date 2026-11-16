@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Archive, ArchiveRestore, Download, Edit3, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
+import { ArchiveRestore, Download, Edit3, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
 import { api } from "../api.js";
 import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
@@ -178,13 +178,15 @@ export function ProductsPage({ view = "products" }) {
       confirmLabel: "Archive",
       variant: "danger"
     });
-    if (!ok) return;
+    if (!ok) return false;
     try {
       await api.post(`/products/${product._id}/archive`);
       showToast(`${product.name} archived.`, "success");
       loadProducts();
+      return true;
     } catch (error) {
       showToast(errorOf(error, "Could not archive."), "error");
+      return false;
     }
   };
 
@@ -271,14 +273,9 @@ export function ProductsPage({ view = "products" }) {
               </dl>
               <div className="product-card__actions">
                 <Button size="sm" variant="ghost" onClick={() => openEditor({ product: p, initial: formFromProduct(p) })} aria-label={`Edit ${p.name}`}><Edit3 size={14} aria-hidden="true" /> Edit</Button>
-                {canPrice && (p.archived ? (
+                {canPrice && p.archived && (
                   <Button size="sm" variant="ghost" onClick={() => restore(p)} aria-label={`Restore ${p.name}`}><ArchiveRestore size={14} aria-hidden="true" /> Restore</Button>
-                ) : (
-                  <Button size="sm" variant="ghost" disabled={p.kitchensHolding > 0} onClick={() => archive(p)}
-                    title={p.kitchensHolding > 0 ? "A product cannot be archived while any kitchen holds it." : undefined} aria-label={`Archive ${p.name}`}>
-                    <Archive size={14} aria-hidden="true" /> Archive
-                  </Button>
-                ))}
+                )}
               </div>
             </div>
           </li>
@@ -443,6 +440,10 @@ export function ProductsPage({ view = "products" }) {
           )}
           onCancel={() => setEditing(null)}
           onSubmit={save}
+          dangerZone={canPrice && editing.product && !editing.product.archived ? {
+            blockedBecause: editing.product.kitchensHolding > 0 ? `${editing.product.kitchensHolding} ${editing.product.kitchensHolding === 1 ? "kitchen still holds" : "kitchens still hold"} it. A product cannot be archived while any kitchen holds it.` : "",
+            onArchive: async () => { if (await archive(editing.product)) setEditing(null); }
+          } : null}
         />
       )}
 

@@ -447,6 +447,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   .modal { max-height: 92svh; padding: 22px 18px; border-radius: var(--radius-glass) var(--radius-glass) 0 0; }
   .modal-actions { flex-wrap: wrap; }
   .modal-actions > * { flex: 1 1 140px; }
+  /* A long form scrolls inside the sheet; its buttons stay in view at the bottom (the sheet's padding is 22px 18px). */
+  .modal-actions, .modal .pl-editor__actions { position: sticky; bottom: -22px; z-index: 2; margin: 18px -18px -22px; padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to top, rgba(255,255,255,.98) 72%, rgba(255,255,255,0)); }
+  .modal .pl-editor__actions > * { flex: 1 1 140px; }
   .toast-wrap { right: 12px; left: 12px; }
   .toast { width: 100%; min-width: 0; max-width: none; }
 }
@@ -604,3 +607,24 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .alert-strip--issues .alert-strip__item { margin-left: auto; color: var(--st-expired-fg); }
 @media (max-width: 520px) { .alert-strip { border-radius: 22px; } .alert-strip--issues .alert-strip__item { margin-left: 0; } }
 .alert-strip--issues > span { flex: 1 1 200px; min-width: 0; }
+
+/* DataTable `cards` (components/ui DataTable): on a phone every row is a labelled card instead of a sideways scroll. */
+@media (max-width: 640px) {
+  .table--cards, .table--cards tbody, .table--cards tr, .table--cards td, .table--cards th[scope="row"] { display: block; width: 100%; }
+  .table--cards thead { display: none; }
+  .table--cards tbody tr { margin: 0 0 10px; padding: 6px 4px; background: rgba(255,255,255,.55); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 0 0 1px var(--glass-outline); }
+  .table--cards tbody tr:last-child { margin-bottom: 0; }
+  .table--cards td, .table--cards th[scope="row"] { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 6px 12px; text-align: left; border: 0; background: none; }
+  .table--cards td::before, .table--cards th[scope="row"]::before { content: attr(data-label); color: var(--muted-2); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+  .table--cards [data-label=""]::before { content: none; }
+  .table--cards [data-label=""] { grid-template-columns: 1fr; }
+  .table--cards td[colspan] { display: block; padding: 0 8px 8px; }
+  .table--cards tbody tr:hover { background: rgba(255,255,255,.55); }
+  .table-wrap:has(.table--cards) { overflow-x: visible; background: transparent; border: 0; box-shadow: none; }
+}
+
+/* DangerZone (components/ui): the archive / delete block at the foot of an Edit popup. */
+.danger-zone { display: grid; gap: 8px; justify-items: start; margin-top: 18px; padding: 14px 16px; background: var(--tint-rose); border: 1px solid var(--glass-border); border-radius: 18px; box-shadow: 0 0 0 1px var(--st-expired-line); }
+.danger-zone h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--st-expired-fg); }
+.danger-zone p { margin: 0; font-size: 13px; color: var(--ink-2); }
+.danger-zone .danger-zone__why { font-weight: 500; color: var(--st-expired-fg); }

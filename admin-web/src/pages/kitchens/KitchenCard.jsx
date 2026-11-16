@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, ChevronDown, Edit3, ImagePlus, Trash2, Users, X } from "lucide-react";
+import { Check, ChevronDown, Edit3, ImagePlus, Users, X } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
+import { DangerZone } from "../../components/ui/index.jsx";
 import { phoneInput } from "./kitchenUsers.js";
 
 const errorOf = (error, fallback) => error?.response?.data?.message || fallback;
@@ -88,7 +89,6 @@ export function KitchenCard({ kitchen, users, canManageUsers, open, onToggle, on
               {!editing && (
                 <span className="kp-section__actions">
                   <button type="button" className="kg-chip kp-icon kp-chip--edit" onClick={startEdit} aria-label={`Edit ${kitchen.name}`} title="Edit"><Edit3 size={16} aria-hidden="true" /></button>
-                  <button type="button" className="kg-chip kp-icon kp-chip--danger" onClick={remove} aria-label={`Delete ${kitchen.name}`} title="Delete kitchen"><Trash2 size={16} aria-hidden="true" /></button>
                 </span>
               )}
             </div>
@@ -123,6 +123,12 @@ export function KitchenCard({ kitchen, users, canManageUsers, open, onToggle, on
                     </span>
                   </div>
                 </div>
+                {!kitchen.isCentralStore && (
+                  <DangerZone title="Delete this kitchen" action="Delete kitchen" onAction={remove} disabled={saving}
+                    blockedBecause={users.length > 0 ? `${users.length} ${users.length === 1 ? "person signs" : "people sign"} in here. Move or switch them off on the Users page first; a kitchen with users cannot be deleted.` : ""}>
+                    Only a kitchen with no users, stock, usage, orders or requests can be deleted. This cannot be undone.
+                  </DangerZone>
+                )}
                 <div className="kp-form-actions">
                   <button type="button" className="kg-chip kp-icon kp-chip--cancel" disabled={saving} onClick={cancel} aria-label="Cancel" title="Cancel"><X size={18} aria-hidden="true" /></button>
                   <button type="submit" className="kg-chip kp-icon kp-chip--save" disabled={saving || !name.trim()} aria-label="Save" title="Save"><Check size={18} aria-hidden="true" /></button>

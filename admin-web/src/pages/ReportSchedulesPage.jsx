@@ -132,7 +132,6 @@ export function ReportSchedulesPage() {
                       <Button size="sm" variant="ghost" onClick={() => { setServerErrors({}); setEditing(s); }}>Edit</Button>
                       <Button size="sm" variant="ghost" onClick={() => runNow(s)} disabled={!s.active || runningId !== null}>{runningId === s._id ? "Queuing…" : "Run now"}</Button>
                       <Button size="sm" variant="ghost" onClick={() => openHistory(s)}>History</Button>
-                      <Button size="sm" variant="danger" onClick={() => setDeleting(s)}>Delete</Button>
                       </div>
                     </td>
                   </tr>
@@ -144,7 +143,7 @@ export function ReportSchedulesPage() {
       )}
       {editing && (
         <ScheduleForm key={`${editing._id || "new"}:${editing.version ?? 0}`} title={editing._id ? `Edit ${editing.name}` : "New schedule"} initial={editing} kitchens={kitchens}
-          busy={busy} serverErrors={serverErrors} onCancel={() => setEditing(null)} onSubmit={save} />
+          busy={busy} serverErrors={serverErrors} onCancel={() => setEditing(null)} onSubmit={save} onDelete={editing._id ? () => { setDeleting(editing); setEditing(null); } : null} />
       )}
       {deleting && (
         <ConfirmDialog title="Delete schedule?" message={`“${deleting.name}” will stop sending. Past run history is kept.`}

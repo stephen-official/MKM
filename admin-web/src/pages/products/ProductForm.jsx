@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Camera, Loader2, Lock, Plus, Trash2, X } from "lucide-react";
 import { api } from "../../api.js";
-import { Button, Field, Modal, Select } from "../../components/ui/index.jsx";
+import { Button, DangerZone, Field, Modal, Select } from "../../components/ui/index.jsx";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { ALLERGENS, ALLERGEN_ANSWERS, PRODUCT_FORMS, PRODUCT_KINDS, STORAGE_OPTIONS, VEG_MARKS, toggleAllergen } from "./foodSafety.js";
 import { PACK_TYPES, capitalizeFirst, formatPrice, hasMoreDetails, isPresetPackName, newPack, unitPriceFromPack, validateProductForm } from "./productForm.js";
@@ -35,7 +35,7 @@ const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || 
  * `knownPackNames` are pack names already saved on products; `onPackTypeRemoved` runs after one is deleted everywhere.
  * Groups are added and (when empty) deleted right here; `onGroupsChanged()` reloads `groups` and resolves when done.
  */
-export function ProductForm({ title, initial, units, groups, onGroupsChanged, canPrice, knownPackNames = [], onPackTypeRemoved, busy, serverErrors = {}, notice, submitLabel = "Save product", onCancel, onSubmit }) {
+export function ProductForm({ title, initial, units, groups, onGroupsChanged, canPrice, knownPackNames = [], onPackTypeRemoved, busy, serverErrors = {}, notice, submitLabel = "Save product", dangerZone = null, onCancel, onSubmit }) {
   const [form, setForm] = useState(initial);
   const [localErrors, setLocalErrors] = useState({});
   const [uploading, setUploading] = useState(false);
@@ -367,6 +367,11 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
               </label>
             </div>
           </details>
+          {dangerZone && (
+            <DangerZone title="Archive this product" action="Archive product" blockedBecause={dangerZone.blockedBecause} onAction={dangerZone.onArchive}>
+              It disappears from ordering and kitchens but stays in past records. You can restore it later.
+            </DangerZone>
+          )}
         </form>
       </Modal>
       {/* After the form, so a confirm box sits above it. */}

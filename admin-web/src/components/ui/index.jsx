@@ -338,14 +338,38 @@ export function ConfirmDialog({ title, message, confirmLabel = "Confirm", varian
   );
 }
 
-export function DataTable({ className, children, ...rest }) {
+/* `cards`: on a phone each row becomes a labelled card (the column headings label every value) instead of a sideways scroll.
+   The labels are copied from the header cells after each render, so a page only adds `cards`. A heading that is
+   screen-reader-only (an actions column) gives no label; a cell spanning the row (an opened detail) shows as it is. */
+export function DataTable({ className, children, cards = false, ...rest }) {
+  const table = useRef(null);
+  useEffect(() => {
+    if (!cards || !table.current) return;
+    const heads = [...table.current.querySelectorAll("thead th")].map((th) => (th.querySelector(".sr-only") && !th.textContent.replace(th.querySelector(".sr-only").textContent, "").trim() ? "" : th.textContent.trim()));
+    table.current.querySelectorAll("tbody tr").forEach((row) => {
+      [...row.children].forEach((cell, index) => { if (!cell.hasAttribute("colspan")) cell.setAttribute("data-label", heads[index] ?? ""); });
+    });
+  });
   return (
     <div className="table-wrap">
-      <table className={cx("table", className)} {...rest}>{children}</table>
+      <table ref={table} className={cx("table", cards && "table--cards", className)} {...rest}>{children}</table>
     </div>
   );
 }
 
+
+/* The foot of an Edit popup for the one thing that is hard to undo (archive, delete). It says what will happen; when the action
+   is not allowed right now, `blockedBecause` says why in words and the button is off (never a silent grey button). */
+export function DangerZone({ title, children, action, onAction, blockedBecause = "", disabled = false }) {
+  return (
+    <section className="danger-zone" aria-label={title}>
+      <h3>{title}</h3>
+      <p>{children}</p>
+      {blockedBecause && <p className="danger-zone__why" role="note">{blockedBecause}</p>}
+      <Button type="button" size="sm" variant="danger" disabled={disabled || Boolean(blockedBecause)} onClick={onAction}>{action}</Button>
+    </section>
+  );
+}
 
 /* ---- tabs ---------------------------------------------------------------
    One tab/segmented control for every page. `items` are { value, label, icon?,

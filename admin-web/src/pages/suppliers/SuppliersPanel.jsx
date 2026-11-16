@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
-import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
 import { ListToolbar } from "../../components/ListToolbar.jsx";
 import { useListFilters } from "../../components/useListFilters.js";
@@ -102,7 +102,7 @@ export function SuppliersPanel() {
         ) : list.length === 0 ? (
           <EmptyState title="No suppliers match">Try a different search or fewer filters.</EmptyState>
         ) : (
-          <table className="table">
+          <DataTable cards>
             <thead><tr><th scope="col">Name</th><th scope="col">FSSAI licence</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col" style={{ textAlign: "right" }}>Actions</th></tr></thead>
             <tbody>
               {list.map((supplier) => (
@@ -115,7 +115,7 @@ export function SuppliersPanel() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </DataTable>
         )}
       </Card>
 

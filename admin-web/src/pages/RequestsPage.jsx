@@ -109,11 +109,12 @@ export const RequestsPage = () => {
 
   const decide = async (action) => {
     const approve = action === "approve";
+    const count = (active.items || []).length;
     const ok = await confirm({
       title: approve ? "Approve this request?" : "Reject this request?",
       message: approve
-        ? `The requested quantities will be deducted from ${active.godownId?.name || "the kitchen"}'s stock and recorded as consumption. This cannot be undone.`
-        : "The kitchen will be told this request was rejected. This cannot be undone.",
+        ? `${count} ${count === 1 ? "item" : "items"} will be deducted from ${active.godownId?.name || "the kitchen"}'s stock and recorded as consumption. This cannot be undone.`
+        : `The request for ${count} ${count === 1 ? "item" : "items"} is rejected and ${active.godownId?.name || "the kitchen"} is told. This cannot be undone.`,
       confirmLabel: approve ? "Approve" : "Reject",
       variant: approve ? "primary" : "danger"
     });
