@@ -6,6 +6,7 @@ import { actAs, getSelectedKitchen, useKitchenRefetch } from "../../kitchenScope
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { Badge, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
+import TableExport from "../../components/TableExport.jsx";
 import { StepTracker } from "../planning/PlanningCard.jsx";
 import { allItems, kitchenCount, orderTitle } from "../planning/planning.js";
 import { lineDelivery, lineLabel, shareStage } from "../sharedOrders/sharedOrders.js";
@@ -24,6 +25,20 @@ const EMPTY = {
   delivered: ["Nothing delivered yet", "Orders that every kitchen has received appear here."],
   cancelled: ["Nothing cancelled", "Cancelled orders appear here."]
 };
+
+// One row per kitchen and item on each order, as the cards list them.
+const exportRows = (orders, now) => orders.flatMap((order) => (order.contributions || []).flatMap((share) =>
+  (share.items || []).map((line) => ({ order, share, line, caption: orderProgress(order, now).caption }))));
+const EXPORT_COLUMNS = [
+  { label: "Order", value: ({ order }) => orderTitle(order) },
+  { label: "Started by", value: ({ order }) => order.createdByGodown?.name || "" },
+  { label: "Progress", value: ({ caption }) => caption },
+  { label: "Kitchen", value: ({ share }) => share.godownId?.name || "Kitchen" },
+  { label: "Kitchen's stage", value: ({ order, share }) => shareStage(order, share) },
+  { label: "Item", value: ({ line }) => line.stockItemId?.name || "Product" },
+  { label: "Quantity", value: ({ line }) => lineLabel(line) }
+];
+const VIEW_LABELS = { ongoing: "Ongoing", delivered: "Delivered", cancelled: "Cancelled" };
 
 function OrderCard({ order, now, open, onToggle, onReceive, onJoin, onLeave }) {
   const bodyId = useId();
@@ -164,9 +179,13 @@ export const StoreOrders = () => {
 
   return (
     <Card>
-      <div style={{ marginBottom: 12 }}>
-        <h3 style={{ margin: 0, fontSize: 15 }}>Orders</h3>
-        <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Shared orders from gathering to delivery, for the kitchen chosen in the side menu.</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+        <div>
+          <h3 style={{ margin: 0, fontSize: 15 }}>Orders</h3>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Shared orders from gathering to delivery, for the kitchen chosen in the side menu.</p>
+        </div>
+        <TableExport name="Orders" columns={EXPORT_COLUMNS} rows={exportRows(list, now)} disabled={loading && !orders.length}
+          filters={[{ label: "Show", value: VIEW_LABELS[view] }]} />
       </div>
       <Tabs label="Order view" value={view} onChange={setView} items={[
         { value: "ongoing", label: "Ongoing", count: counts.ongoing },

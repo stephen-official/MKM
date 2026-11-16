@@ -4,12 +4,14 @@ import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
 import { Badge, Card, DataTable, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
+import TableExport from "../../components/TableExport.jsx";
 import { stockQuantityLabel } from "../procurementPackaging.js";
 import { daysLeftLabel } from "../godowns/expiring.js";
 import { chipCounts, expiryKey, soonestExpiry, stockHealth, visibleRows } from "./storeStock.js";
 
 const ROW_LIMIT = 100;
 const HEALTH = { out: { label: "Out", variant: "alert" }, low: { label: "Low", variant: "warn" }, ok: { label: "In stock", variant: "success" } };
+const FILTER_LABELS = { all: "", low: "Low", out: "Out", expiring: "Use first" };
 
 /* Store › Stock. What the chosen kitchen (or the central store) holds, in the kitchen app's plain words.
    Both reads come back narrowed by the server for the kitchen picked in the side menu; under "All kitchens" every
@@ -53,6 +55,15 @@ export const StoreStock = () => {
   const list = useMemo(() => visibleRows(rows, { query, filter, expiry }), [rows, query, filter, expiry]);
   const shown = showAll ? list : list.slice(0, ROW_LIMIT);
   const lead = rows.length && !showKitchen ? rows[0].godownId?.name : "";
+  // The Export file: every row the search and chip leave (not only the first 100 on screen), in the table's own columns.
+  const exportColumns = [
+    { label: "Item", value: (row) => row.stockItemId?.name || "Unknown item" },
+    ...(showKitchen ? [{ label: "Kitchen", value: (row) => row.godownId?.name || "" }] : []),
+    { label: "Group", value: (row) => row.stockItemId?.stockGroupId?.name || "General" },
+    { label: "In stock", value: (row) => stockQuantityLabel(row.qtyBaseUnit, row.stockItemId, row.stockItemId?.unitId?.symbol || "") },
+    { label: "Status", value: (row) => HEALTH[stockHealth(row)].label },
+    { label: "Use first", value: (row) => { const days = expiry.get(expiryKey(row)); return days === undefined ? "" : daysLeftLabel(days); } }
+  ];
 
   return (
     <Card>
@@ -63,9 +74,13 @@ export const StoreStock = () => {
             {showKitchen ? "Every kitchen together. Pick one in the side menu to see just that kitchen." : "Following the kitchen chosen in the side menu."}
           </p>
         </div>
-        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-          <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
-          <input type="search" placeholder="Search items" aria-label="Search items" value={query} onChange={(event) => { setQuery(event.target.value); setShowAll(false); }} style={{ width: 210, paddingLeft: 36 }} />
+        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+            <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
+            <input type="search" placeholder="Search items" aria-label="Search items" value={query} onChange={(event) => { setQuery(event.target.value); setShowAll(false); }} style={{ width: 210, paddingLeft: 36 }} />
+          </div>
+          <TableExport name="Stock" columns={exportColumns} rows={list} disabled={loading && !rows.length}
+            filters={[{ label: "Kitchen", value: lead }, { label: "Search", value: query.trim() }, { label: "Show", value: FILTER_LABELS[filter] }]} />
         </div>
       </div>
       <Tabs label="Stock filter" value={filter} onChange={(next) => { setFilter(next); setShowAll(false); }} items={[

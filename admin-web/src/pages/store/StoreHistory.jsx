@@ -8,6 +8,7 @@ import { jobKitchen } from "../../kitchenPrompt.js";
 import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { formatDateTime } from "../../businessTime.js";
 import { Badge, Card, DateField, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
+import TableExport from "../../components/TableExport.jsx";
 import { filterEntries, isWaiting, transferEntries, usageEntries } from "./storeHistory.js";
 import { UsageDialog } from "./UsageDialog.jsx";
 import "../planning/planning.css";
@@ -15,6 +16,24 @@ import "../planning/planning.css";
 const PAGE = 50;
 const STATUS_VARIANT = { accepted: "success", rejected: "alert", pending: "warn" };
 const SOURCES = { usage: { path: "/consumptions", build: usageEntries }, transfers: { path: "/transfers", build: transferEntries } };
+// One row per item line, newest first. Usage and transfers each have their own columns, as on the cards.
+const flatten = (entries) => entries.flatMap((entry) => entry.items.map((item) => ({ entry, item })));
+const USAGE_COLUMNS = [
+  { label: "Recorded", value: ({ entry }) => formatDateTime(entry.when) },
+  { label: "Kitchen", value: ({ entry }) => entry.kitchen },
+  { label: "For date", value: ({ entry }) => entry.forDate },
+  { label: "Item", value: ({ item }) => item.name },
+  { label: "Used", value: ({ item }) => item.qty },
+  { label: "Recorded by", value: ({ entry }) => entry.by }
+];
+const TRANSFER_COLUMNS = [
+  { label: "Sent", value: ({ entry }) => formatDateTime(entry.when) },
+  { label: "From", value: ({ entry }) => entry.from },
+  { label: "To", value: ({ entry }) => entry.to },
+  { label: "Item", value: ({ item }) => item.name },
+  { label: "Quantity", value: ({ item }) => item.qty },
+  { label: "Status", value: ({ entry }) => entry.status }
+];
 const EMPTY = {
   usage: "No usage has been recorded here yet.",
   transfers: "No transfers have been sent or received here yet."
@@ -112,6 +131,8 @@ export const StoreHistory = () => {
             <input type="search" placeholder="Search items or kitchens" aria-label="Search items or kitchens" value={query} onChange={(event) => reset(setQuery)(event.target.value)} style={{ width: 210, paddingLeft: 36 }} />
           </div>
           {isSuperAdmin && <button type="button" className="kg-chip" onClick={startUsage}>Record usage</button>}
+          <TableExport name={view === "usage" ? "Usage history" : "Transfer history"} columns={view === "usage" ? USAGE_COLUMNS : TRANSFER_COLUMNS} rows={flatten(list)} disabled={loading && !data[view].length}
+            filters={[{ label: "Search", value: query.trim() }, { label: "Date", value: date }]} />
           <DateField aria-label="Filter by date" placeholder="Filter by date" value={date} onChange={(event) => reset(setDate)(event.target.value)} />
           {date && <button type="button" className="kg-chip" onClick={() => reset(setDate)("")}>Clear</button>}
         </div>

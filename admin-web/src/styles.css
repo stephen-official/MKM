@@ -530,3 +530,31 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .checkbox { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
 .field__error { display: block; margin-top: 4px; font-size: 12px; color: var(--danger-strong); }
 .row-actions { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---- table export popup (components/TableExport.jsx), shape copied from HungerHunt ---- */
+.table-export { display: grid; gap: 12px; }
+.table-export__sub { margin: -8px 0 0; font-size: 13px; font-weight: 300; color: var(--muted-2); }
+.table-export__filters { display: grid; gap: 8px; padding: 12px 14px; background: var(--tint-cool); border: 1px solid var(--glass-border); border-radius: 18px; box-shadow: 0 0 0 1px var(--st-low-line); }
+.table-export__filters-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--blue-deep); }
+.table-export__filters ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.table-export__filters li { padding: 4px 10px; font-size: 13px; color: var(--ink-2); background: #fff; border: 1px solid var(--glass-outline); border-radius: 999px; }
+.table-export__filters li span { color: var(--muted-2); }
+.table-export__filters li span::after { content: ":"; }
+.table-export__filters p { margin: 0; font-size: 13px; color: var(--muted-2); }
+.table-export__hint { margin: 4px 0 0; font-size: 14px; color: var(--muted-2); }
+.table-export__empty { margin: 0; padding: 12px 14px; font-size: 14px; color: var(--st-soon-fg); background: var(--st-soon-bg); border-radius: 18px; }
+.table-export__choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Each choice has an accent: the icon tile's colour, and the colour that fills the card on hover, growing out of the icon tile. */
+.table-export__choice { --accent: #2f9d5c; --accent-soft: var(--st-ok-bg); --accent-line: var(--st-ok-line); position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-start; gap: 12px; padding: 16px; font: inherit; text-align: left; color: var(--ink-2); background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 16px; cursor: pointer; transition: border-color .2s, box-shadow .2s, transform .2s; }
+.table-export__choice::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--accent); clip-path: circle(0 at 36px 36px); transition: clip-path .45s cubic-bezier(.22, .61, .36, 1); }
+.table-export__choice strong { display: block; font-size: 15px; font-weight: 600; transition: color .25s; }
+.table-export__choice small { display: block; margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--muted-2); transition: color .25s; }
+.table-export__glyph { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; color: #fff; background: var(--accent); }
+.table-export__choice:hover:not(:disabled), .table-export__choice:focus-visible { outline: none; border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 8px 20px -10px var(--accent); }
+.table-export__choice:hover:not(:disabled)::before, .table-export__choice:focus-visible::before, .table-export__choice[aria-busy="true"]::before { clip-path: circle(150% at 36px 36px); }
+.table-export__choice:hover:not(:disabled) :is(strong, small), .table-export__choice:focus-visible :is(strong, small), .table-export__choice[aria-busy="true"] :is(strong, small) { color: #fff; }
+.table-export__choice:disabled { opacity: .6; cursor: progress; }
+.table-export__choice[aria-busy="true"] { opacity: 1; }
+.table-export__choice--pdf { --accent: #38bdf8; --accent-soft: #f0f9ff; --accent-line: #bae6fd; }
+@media (prefers-reduced-motion: reduce) { .table-export__choice, .table-export__choice::before { transition: none; } }
+@media (max-width: 520px) { .table-export__choices { grid-template-columns: 1fr; } }
