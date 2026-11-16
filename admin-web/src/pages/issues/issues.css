@@ -1,0 +1,23 @@
+/* Issues tabs (pages/issues/IssuesPanel.jsx): one glass card per issue. */
+.iss-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.iss-head h3 { margin: 0; font-size: 15px; }
+.iss-head p { margin: 4px 0 0; font-size: 13px; color: var(--muted-2); }
+.iss-head__tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.iss-cards { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 1024px) { .iss-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+.iss-card { display: grid; gap: 10px; padding: 16px 18px; min-width: 0; }
+.iss-card__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.iss-card__title { display: block; font-size: 16px; font-weight: 500; }
+.iss-card__meta { display: block; margin-top: 3px; font-size: 12px; color: var(--muted-2); }
+.iss-card__note { margin: 0; font-size: 14px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.iss-card__items { margin: 0; font-size: 13px; }
+.iss-card__items span { color: var(--muted-2); }
+.iss-card__looked { margin: 0; font-size: 12px; color: var(--st-soon-fg); }
+.iss-card__answer { padding: 10px 12px; background: var(--tint-green); border: 1px solid var(--glass-border); border-radius: 14px; box-shadow: 0 0 0 1px var(--st-ok-line); }
+.iss-card__answer small { font-size: 12px; color: var(--st-ok-fg); }
+.iss-card__answer p { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.iss-card__form { display: grid; gap: 8px; }
+.iss-card__form label { display: grid; gap: 2px; font-size: 13px; font-weight: 600; }
+.iss-card__form label small { font-weight: 400; color: var(--muted-2); }
+.iss-card__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.iss-card__actions small { margin-right: auto; font-size: 12px; color: var(--muted-2); }

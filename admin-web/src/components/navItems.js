@@ -96,6 +96,9 @@ export const SUPER_WORKSPACE_NAV = [
     label: "Issues", path: "/issues", icon: TriangleAlert, section: "Workspace", superOnly: true,
     tabs: [
       { label: "Delivery problems", slug: "delivery", route: "/issues-delivery", pendingCount: { path: "/delivery-tickets?status=open", count: (data) => (Array.isArray(data) ? data.length : 0) } },
+      { label: "Damaged stock", slug: "damaged", route: "/issues-damaged", pendingCount: { path: "/issues?kind=damaged_stock&status=waiting", count: (data) => (Array.isArray(data) ? data.length : 0) } },
+      { label: "Messages", slug: "messages", route: "/issues-messages", pendingCount: { path: "/issues?kind=message&status=waiting", count: (data) => (Array.isArray(data) ? data.length : 0) } },
+      { label: "Equipment repairs", slug: "equipment", route: "/issues-equipment", pendingCount: { path: "/issues?kind=equipment&status=waiting", count: (data) => (Array.isArray(data) ? data.length : 0) } },
       { label: "Corrections", slug: "corrections", route: "/issues-corrections", pendingCount: "/usage-corrections" }
     ]
   },

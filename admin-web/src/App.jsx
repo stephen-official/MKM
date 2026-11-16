@@ -32,6 +32,7 @@ const StoreHistory = lazyNamed(() => import("./pages/store/StoreHistory.jsx"), "
 const TransferStockPage = lazyNamed(() => import("./pages/TransferStockPage.jsx"), "TransferStockPage");
 const ProductLedger = lazy(() => import("./pages/ProductLedger.jsx"));
 const ProblemsPanel = lazyNamed(() => import("./pages/problems/ProblemsPanel.jsx"), "ProblemsPanel");
+const IssuesPanel = lazyNamed(() => import("./pages/issues/IssuesPanel.jsx"), "IssuesPanel");
 const CorrectionsPanel = lazyNamed(() => import("./pages/consumption/CorrectionsPanel.jsx"), "CorrectionsPanel");
 const ExportsPage = lazyNamed(() => import("./pages/exports/ExportsPage.jsx"), "ExportsPage");
 const TransactionsPage = lazyNamed(() => import("./pages/transactions/TransactionsPage.jsx"), "TransactionsPage");
@@ -131,6 +132,9 @@ export const App = () => {
       "/transactions": <TransactionsPage />,
       "/exports": <ExportsPage />,
       "/issues-delivery": <ProblemsPanel />,
+      "/issues-damaged": <IssuesPanel kind="damaged_stock" />,
+      "/issues-messages": <IssuesPanel kind="message" />,
+      "/issues-equipment": <IssuesPanel kind="equipment" />,
       "/issues-corrections": <CorrectionsPanel />,
       "/executive-report": <ExecutiveReportPage />,
       "/feature-visibility": <FeatureVisibilityPage />,
