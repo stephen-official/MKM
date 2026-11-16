@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
 import { notifyKitchen } from "../realtime.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
-import { changeStockThreshold, openingBalanceInput, recordOpeningBalance, removeStockRecord } from "../modules/stock-adjustments/stockAdjustmentService.js";
+import { adjustStock, changeStockThreshold, stockAdjustmentInput, openingBalanceInput, recordOpeningBalance, removeStockRecord } from "../modules/stock-adjustments/stockAdjustmentService.js";
 
 export const stockAdjustmentRoutes = express.Router();
 const adminOnly = authorize(["admin"]);
@@ -21,6 +21,20 @@ stockAdjustmentRoutes.post("/opening-balances", superAdminOnly, asyncRoute(async
     await session.endSession();
   }
 }, legacyErrorPolicy({ field: "message", message: "Opening balance failed", includeError: true, respectStatus: true, publicMessageOnly: true, specials: [{ matches: (error) => error?.code === 11000, status: 409, body: { message: "An opening balance already exists for this kitchen and product" } }] })));
+
+// Add or remove a quantity with a reason (stocktake, spoilage). Super admin only for now; open to admins later by choice.
+// New endpoint: errors are { code, message }.
+stockAdjustmentRoutes.post("/stock-adjustments", superAdminOnly, asyncRoute(async (req, res) => {
+  const input = stockAdjustmentInput(req.body);
+  const session = await mongoose.startSession();
+  try {
+    const result = await stockTransaction(req, session, () => adjustStock({ input, actor: req.user, session }));
+    if (!req.stockCommandReplayed) notifyKitchen(input.godownId, "stock");
+    return res.status(201).json(result);
+  } finally {
+    await session.endSession();
+  }
+}));
 
 stockAdjustmentRoutes.post("/godown-stocks/:id/threshold", adminOnly, asyncRoute(async (req, res) => {
   const session = await mongoose.startSession();

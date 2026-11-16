@@ -3,8 +3,10 @@ import { GodownStock } from "../../models/FlowModels.js";
 import { Godown, StockItem } from "../../models/InventoryModels.js";
 import { StockBatch } from "../../models/StockBatchModel.js";
 import { OpeningBalance } from "../../models/OpeningBalanceModel.js";
+import { StockAdjustment } from "../../models/StockAdjustmentModel.js";
+import { pricesForKitchen } from "../../executive/valuation.js";
 import { isValidPrice } from "../../catalog/completeness.js";
-import { createStockBatch } from "../../stock/batchService.js";
+import { createStockBatch, deductFefo } from "../../stock/batchService.js";
 import { parseOpeningDate } from "../../stock/openingDate.js";
 import { fail } from "../../shared/httpErrors.js";
 
@@ -63,4 +65,74 @@ export const removeStockRecord = async ({ stockRecordId, session }) => {
     { session },
   );
   return deletedStock;
+};
+
+/** Checks a manual quantity change: a kitchen, a product, a signed non-zero amount and a written reason. */
+export const stockAdjustmentInput = (input) => {
+  const { godownId, stockItemId, changeBaseUnit, reason } = input || {};
+  const change = typeof changeBaseUnit === "number" || (typeof changeBaseUnit === "string" && changeBaseUnit.trim() !== "") ? Number(changeBaseUnit) : Number.NaN;
+  const cleanReason = String(reason || "").trim();
+  if (!mongoose.isValidObjectId(godownId) || !mongoose.isValidObjectId(stockItemId)) throw fail(400, "Choose a valid kitchen and product", "INVALID_INPUT");
+  if (!Number.isFinite(change) || change === 0) throw fail(400, "Enter how much to add (like 12) or remove (like -3)", "INVALID_CHANGE");
+  if (Math.abs(change) > 1e9) throw fail(400, "That quantity is too large", "INVALID_CHANGE");
+  if (cleanReason.length < 3 || cleanReason.length > 500) throw fail(400, "Write a reason of 3 to 500 characters", "REASON_REQUIRED");
+  return { godownId, stockItemId, change, cleanReason };
+};
+
+/**
+ * Adds or removes stock with a reason, inside the caller's transaction. It only corrects a balance that already
+ * exists: first stock goes in through an opening balance or a delivery, so its price and history are real.
+ * A removal takes from the batches soonest-expiry first (what usage does); an addition becomes a new batch at the
+ * product's price. The record keeps the quantity before and after for the ledger.
+ */
+export const adjustStock = async ({ input, actor, session }) => {
+  const { godownId, stockItemId, change, cleanReason } = input;
+  // One operation at a time: MongoDB does not support parallel operations inside a transaction.
+  const godown = await Godown.findOne({ _id: godownId, active: true }).session(session);
+  const product = await StockItem.findById(stockItemId).session(session);
+  const stock = await GodownStock.findOne({ godownId, stockItemId }).session(session);
+  if (!godown) throw fail(404, "Active kitchen not found", "KITCHEN_NOT_FOUND");
+  if (!product) throw fail(404, "Product not found", "PRODUCT_NOT_FOUND");
+  if (!stock) throw fail(409, "This kitchen has no stock record for this product yet. Record an opening balance first.", "NO_STOCK_RECORD");
+  const before = Number(stock.qtyBaseUnit || 0);
+  const after = Math.round((before + change) * 1e6) / 1e6;
+  if (after < 0) throw fail(409, `Only ${before} in stock, so ${Math.abs(change)} cannot be removed.`, "INSUFFICIENT_STOCK");
+
+  let batchId = null;
+  let allocations = [];
+  if (change > 0) {
+    // The price this kitchen's stock is valued at, else the catalog price (what an opening balance uses).
+    let unitPrice = null;
+    try {
+      unitPrice = (await pricesForKitchen(godownId, [stockItemId])).get(String(stockItemId))?.price ?? null;
+    } catch (error) {
+      console.error(`[adjustment] PRICE_LOOKUP_FAILED godown=${godownId}: ${error.message}`);
+    }
+    if (unitPrice == null && isValidPrice(product.pricePerUnit)) unitPrice = product.pricePerUnit;
+    const batch = await createStockBatch({
+      godownId, stockItemId, quantity: change, unitPrice, sourceType: "adjustment",
+      notes: cleanReason, condition: "good", createdBy: actor.sub, session,
+    });
+    batchId = batch._id;
+  } else {
+    allocations = (await deductFefo({ godownId, stockItemId, quantity: -change, stock, session }))
+      .map(({ batchId: id, qtyBaseUnit, unitPrice }) => ({ batchId: id, qtyBaseUnit, unitPrice }));
+  }
+  stock.qtyBaseUnit = after;
+  await stock.save({ session });
+  const [adjustment] = await StockAdjustment.create([{
+    godownId, stockItemId, stockRecordId: stock._id, changeBaseUnit: change,
+    qtyBeforeBaseUnit: before, qtyAfterBaseUnit: after, reason: cleanReason, batchId, allocations, createdBy: actor.sub,
+  }], { session });
+  return { adjustment, stock };
+};
+
+/** Product Ledger rows for one kitchen and product: every manual adjustment, + as qtyIn and - as qtyOut. */
+export const adjustmentMovements = async (godownId, productId) => {
+  const rows = await StockAdjustment.find({ godownId, stockItemId: productId }).select("changeBaseUnit createdAt reason").lean();
+  return rows.map((row) => ({
+    date: row.createdAt, type: "ADJUSTMENT", reference: row.reason,
+    qtyIn: Math.max(0, row.changeBaseUnit), qtyOut: Math.max(0, -row.changeBaseUnit),
+    source: "adjustment", sourceId: row._id,
+  }));
 };

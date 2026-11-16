@@ -20,7 +20,7 @@ Services receive explicit inputs and actor information, not Express request/resp
 - `transfers`: pending transfer creation, queries, acceptance and rejection.
 - `stock-requests`: request creation, queries and decisions with consumption/return effects.
 - `distributions`: allocations, leftover reuse and distribution queries.
-- `stock-adjustments`: opening balances, thresholds and stock removal. This does not introduce a general quantity-adjustment API.
+- `stock-adjustments`: opening balances, thresholds, stock removal and manual quantity adjustments (`POST /api/procurement/stock-adjustments`: a signed change with a required reason, on a balance that already exists; a decrease takes from batches soonest-expiry first, an increase makes a batch; saved as a `StockAdjustment` and shown as ADJUSTMENT rows in the Product Ledger).
 - `operations`: population configuration shared by the domain routers.
 - `stock-commands`: durable command claims and retry results saved with the stock transaction. The HTTP header adapter lives in `shared/stockCommandHttp.js`; services receive a plain command context.
 

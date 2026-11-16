@@ -16,6 +16,7 @@ import {
   Unit
 } from "../models/InventoryModels.js";
 import { collaborativeReceiptMovements } from "../ordering/ledgerMovements.js";
+import { adjustmentMovements } from "../modules/stock-adjustments/stockAdjustmentService.js";
 
 
 // ============================================================
@@ -327,6 +328,8 @@ const indentDocs =
     const movements = [];
     // Shares of collaborative orders the kitchen confirmed as received.
     movements.push(...(await collaborativeReceiptMovements(godownId, productId)));
+    // Manual stock adjustments (stocktake, spoilage).
+    movements.push(...(await adjustmentMovements(godownId, productId)));
 
 
     // ========================================================
@@ -950,6 +953,7 @@ const indentDocs =
 const movements = [];
 // Shares of collaborative orders the kitchen confirmed as received.
 movements.push(...(await collaborativeReceiptMovements(godownId, productId)));
+movements.push(...(await adjustmentMovements(godownId, productId)));
 
 
     // RECEIVED

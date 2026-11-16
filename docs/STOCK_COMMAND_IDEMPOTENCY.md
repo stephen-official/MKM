@@ -11,6 +11,7 @@ Keys contain 1–200 printable ASCII characters without spaces. They are scoped 
 | Stock request approval | `POST /api/requests/:id/approve` |
 | Distribution | `POST /api/procurement/distributions` |
 | Opening balance | `POST /api/procurement/opening-balances` |
+| Stock adjustment | `POST /api/procurement/stock-adjustments` |
 | Stock settings/removal | `POST /api/procurement/godown-stocks/:id/threshold`, `DELETE /api/procurement/godown-stocks/:id` |
 | Purchase intake | `POST /api/procurement/purchase-orders` |
 | Supply receipt | `POST /api/indent-requests/:id/receive` |
