@@ -7,7 +7,7 @@ import { useKitchenRefetch } from "../../kitchenScope.js";
 import TableExport from "../../components/TableExport.jsx";
 import { errMsg, formatQty } from "../shared/format.js";
 import {
-  EXPORT_HEADER, KIND_LABELS, PERIODS, SOURCE_LABELS, TABS, activeFilterCount, emptyFilters, exportRows, filterOptions,
+  KIND_LABELS, PERIODS, SOURCE_LABELS, TABS, activeFilterCount, emptyFilters, exportColumns, exportRows, filterOptions,
   filterRows, inTab, nextSort, periodRange, rangeLabel, rangeProblem, sortRows, totalsOf,
 } from "./transactions.js";
 import "./transactions.css";
@@ -226,8 +226,7 @@ export function TransactionsPage() {
   // The standard Export: one row per item line (a record with no lines gets one row), columns from transactions.js so the
   // old Excel and this one cannot differ. Quantity and the two values are numbers; the file also lists the period and filters.
   const exportData = useMemo(() => exportRows(visible, { dateOf, timeOf }), [visible]);
-  const NUMBER_COLUMNS = { Quantity: "number", "Line value (₹)": "money", "Record value (₹)": "money" };
-  const exportColumns = EXPORT_HEADER.map((label, index) => ({ label, value: (cells) => cells[index], type: NUMBER_COLUMNS[label] }));
+  const columns = exportColumns();
   const exportFilters = [
     { label: "Tab", value: TABS.find((t) => t.value === tab)?.label },
     { label: "Period", value: rangeLabel(applied) },
@@ -244,7 +243,7 @@ export function TransactionsPage() {
         title="Transactions"
         subtitle={`Every usage record, purchase and transfer for ${rangeLabel(applied)}.`}
         actions={(
-          <TableExport name="Transactions" columns={exportColumns} rows={exportData} filters={exportFilters} disabled={loading || Boolean(error) || exportData.length === 0} />
+          <TableExport name="Transactions" columns={columns} rows={exportData} filters={exportFilters} disabled={loading || Boolean(error) || exportData.length === 0} />
         )}
       />
 

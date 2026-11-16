@@ -180,3 +180,7 @@ export const exportRows = (rows, { timeOf, dateOf }) => rows.flatMap((row) => {
     line?.value ?? "", row.value ?? "", row.note || "",
   ]);
 });
+
+/** The export's columns, one per EXPORT_HEADER cell; Quantity is a number, the two values are money. Shared by Transactions and Export. */
+const NUMBER_COLUMNS = { Quantity: "number", "Line value (₹)": "money", "Record value (₹)": "money" };
+export const exportColumns = () => EXPORT_HEADER.map((label, index) => ({ label, value: (cells) => cells[index], type: NUMBER_COLUMNS[label] }));
