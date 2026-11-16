@@ -5,6 +5,7 @@ import { useToast } from "../useToast.js";
 import { Button, PageHeader, EmptyState, ErrorState } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import { KitchenCard } from "./kitchens/KitchenCard.jsx";
+import TableExport from "../components/TableExport.jsx";
 import { AddKitchenDialog } from "./kitchens/AddKitchenDialog.jsx";
 import "./InventorySetup.css";
 import "./kitchens/kitchens.css";
@@ -73,6 +74,17 @@ export const InventoryPage = ({ canManageUsers = false }) => {
     setOpen((prev) => new Set(prev).add(kitchen._id)); // open it, ready for the people who sign in there
   };
 
+  // The standard Export: one row per kitchen, with the login IDs of its users. Passwords are never in it.
+  const exportColumns = [
+    { label: "Kitchen", value: (k) => k.name },
+    { label: "Type", value: (k) => (k.isCentralStore ? "Central store" : "Kitchen") },
+    { label: "In charge", value: (k) => k.inChargeName || "" },
+    { label: "Phone", value: (k) => k.phone || "" },
+    { label: "Address", value: (k) => k.address || "" },
+    { label: "Users", value: (k) => (usersByKitchen.get(String(k._id)) || []).length, type: "number" },
+    { label: "Login IDs", value: (k) => (usersByKitchen.get(String(k._id)) || []).map((u) => u.email).join(", ") }
+  ];
+
   let body;
   if (loading && kitchens.length === 0) body = <div className="kg-glass setup-state" role="status"><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Loading…</div>;
   else if (loadError) body = <ErrorState message={loadError} onRetry={load} />;
@@ -93,7 +105,12 @@ export const InventoryPage = ({ canManageUsers = false }) => {
       <PageHeader
         title="Kitchens"
         subtitle={canManageUsers ? "Every school kitchen and the central store. Open one to change its logo and name, and the people who sign in there." : "Every school kitchen and the central store. Open one to change its logo and name."}
-        actions={<Button onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Add kitchen</Button>}
+        actions={(
+          <>
+            <TableExport name="Kitchens" columns={exportColumns} rows={kitchens} disabled={kitchens.length === 0} />
+            <Button onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" /> Add kitchen</Button>
+          </>
+        )}
       />
       <div className="setup-page">
         <p className="setup-results" aria-live="polite"><strong>{kitchens.length}</strong> {kitchens.length === 1 ? "kitchen" : "kitchens"}</p>

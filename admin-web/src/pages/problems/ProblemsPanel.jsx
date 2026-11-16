@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal, Tabs } from "../../components/ui/index.jsx";
+import TableExport from "../../components/TableExport.jsx";
 import { qtyText, reasonLabel, settleDefaults, settlePayload, shortfallFor, validateSettle } from "./problems.js";
 
 /** Always a new tab, so the admin keeps the problems list open. */
@@ -11,6 +12,21 @@ const openPhoto = (url) => window.open(url, "_blank", "noopener");
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const when = (value) => (value ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—");
+const EXPORT_COLUMNS = [
+  { label: "Kitchen", value: (r) => r.godownId?.name || "Kitchen" },
+  { label: "Order", value: (r) => r.orderNo || "" },
+  { label: "Item", value: (r) => r.stockItemId?.name || "Item" },
+  { label: "What went wrong", value: (r) => reasonLabel(r.reason) },
+  { label: "Note", value: (r) => r.note || "" },
+  { label: "Ordered", value: (r) => qtyText(r.orderedQtyBaseUnit, r) },
+  { label: "Usable arrived", value: (r) => qtyText(r.receivedQtyBaseUnit, r) },
+  { label: "Raised", value: (r) => when(r.raisedAt) },
+  { label: "Raised by", value: (r) => r.raisedBy?.name || "" },
+  { label: "Accepted", value: (r) => (r.status === "open" ? "" : qtyText(r.resolution?.acceptedQtyBaseUnit, r)) },
+  { label: "Rest reordered", value: (r) => (r.status === "open" ? "" : r.resolution?.followUpOrderId ? "Yes" : "No") },
+  { label: "Settled", value: (r) => (r.status === "open" ? "" : when(r.resolution?.settledAt)) },
+  { label: "Settled by", value: (r) => (r.status === "open" ? "" : r.resolution?.settledBy?.name || "") }
+];
 const STATUS_TABS = [{ value: "open", label: "Open" }, { value: "settled", label: "Settled" }];
 
 /** Problems kitchens raised while receiving shared orders: see what arrived, accept a quantity, reorder the rest. */
@@ -65,7 +81,11 @@ export function ProblemsPanel() {
             <h3 style={{ margin: 0, fontSize: 15 }}>Delivery problems</h3>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Raised by kitchens while receiving shared orders. Nothing enters their stock until you settle it.</p>
           </div>
-          <Tabs items={STATUS_TABS} value={status} onChange={setStatus} label="Problem status" />
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <TableExport name="Delivery problems" columns={EXPORT_COLUMNS} rows={tickets} disabled={tickets.length === 0}
+              filters={[{ label: "Show", value: status === "open" ? "Open" : "Settled" }]} />
+            <Tabs items={STATUS_TABS} value={status} onChange={setStatus} label="Problem status" />
+          </div>
         </div>
         {loadError && !tickets.length ? <ErrorState message={loadError} onRetry={load} />
           : loading && !tickets.length ? <LoadingState label="Loading problems…" />

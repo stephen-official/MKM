@@ -5,6 +5,7 @@ import { useToast } from "../useToast.js";
 import { formatDateTime } from "../businessTime.js";
 import { ROLES, isKitchenRole } from "../roles.js";
 import { jwtSubject } from "../jwt.js";
+import TableExport from "../components/TableExport.jsx";
 import { UserForm } from "./users/UserForm.jsx";
 import { patchFromForm } from "./users/userForm.js";
 import { createRequestTracker } from "./executive/requestTracker.js";
@@ -14,6 +15,15 @@ const ROLE_BADGE = { super_admin: ["info", "Super-admin"], admin: ["neutral", "A
 const EMPTY = { name: "", email: "", role: ROLES.USER, godownId: "", active: true, confirmSuperAdmin: false };
 
 const SEARCH_DEBOUNCE_MS = 250;
+const EXPORT_COLUMNS = [
+  { label: "Name", value: (u) => u.name },
+  { label: "Email", value: (u) => u.email },
+  { label: "Role", value: (u) => ROLE_BADGE[u.role]?.[1] || u.role },
+  { label: "Kitchen", value: (u) => u.kitchenName || "" },
+  { label: "Status", value: (u) => (u.active ? "Active" : "Inactive") },
+  { label: "Updated", value: (u) => (u.updatedAt ? formatDateTime(u.updatedAt) : "") }
+];
+const ROLE_FILTER = { super_admin: "Super-admins", admin: "Admins", user: "Kitchen users" };
 
 export function UsersPage() {
   const { showToast } = useToast();
@@ -54,6 +64,13 @@ export function UsersPage() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { api.get("/inventory/godowns").then(({ data: rows }) => setKitchens(rows)).catch(() => setKitchens([])); }, []);
 
+  // The list is paged by the server; the file holds every user the filters match, not just this page.
+  const loadAllUsers = async () => {
+    const params = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== "")), page: 1, pageSize: "all" };
+    const { data: all } = await api.get("/users", { params });
+    return all.items;
+  };
+
   const save = async (form) => {
     setBusy(true);
     try {
@@ -87,7 +104,13 @@ export function UsersPage() {
   return (
     <>
       <PageHeader title="Users" subtitle="Create accounts, change roles and kitchens, and deactivate access."
-        actions={<Button onClick={() => setEditing({ isNew: true, user: EMPTY })}>Add user</Button>} />
+        actions={(
+          <>
+            <TableExport name="Users" columns={EXPORT_COLUMNS} loadRows={loadAllUsers} count={data?.total} disabled={!data || data.total === 0}
+              filters={[{ label: "Search", value: filters.q }, { label: "Role", value: ROLE_FILTER[filters.role] || "" }, { label: "Status", value: filters.active === "" ? "" : filters.active === "true" ? "Active" : "Inactive" }]} />
+            <Button onClick={() => setEditing({ isNew: true, user: EMPTY })}>Add user</Button>
+          </>
+        )} />
       {notice && <Banner variant="info">{notice}</Banner>}
       <div className="exec-filters">
         <input aria-label="Search by name or email" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} />

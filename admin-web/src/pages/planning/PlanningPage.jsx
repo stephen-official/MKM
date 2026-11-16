@@ -9,12 +9,26 @@ import { PlanningCard } from "./PlanningCard.jsx";
 import { KitchenItemsEditor } from "./KitchenItemsEditor.jsx";
 import { NewOrderDialog } from "./NewOrderDialog.jsx";
 import { ClosingTimeDialog } from "./ClosingTimeDialog.jsx";
+import TableExport from "../../components/TableExport.jsx";
+import { lineLabel } from "../sharedOrders/sharedOrders.js";
 import { orderTitle, planningOrders } from "./planning.js";
 import "../InventorySetup.css";
 import "../kitchens/kitchens.css";
 import "./planning.css";
 
 const BASE = "/procurement/collaborative-purchase-orders";
+// The standard Export: one row per kitchen and item on each order being gathered.
+const exportRows = (orders) => orders.flatMap((order) => (order.contributions || []).flatMap((share) => (share.items || []).map((line) => ({ order, share, line }))));
+const EXPORT_COLUMNS = [
+  { label: "Order", value: ({ order }) => orderTitle(order) },
+  { label: "Started by", value: ({ order }) => order.createdByGodown?.name || "" },
+  { label: "Status", value: ({ order }) => (order.status === "open" ? "Open to join" : "Needs approval") },
+  { label: "Urgent", value: ({ order }) => (order.emergency ? "Yes" : "") },
+  { label: "Kitchen", value: ({ share }) => share.godownId?.name || "Kitchen" },
+  { label: "Item", value: ({ line }) => line.stockItemId?.name || "Product" },
+  { label: "Quantity", value: ({ line }) => lineLabel(line) }
+];
+
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const fetchStatus = (status) => api.get(BASE, { params: { status, limit: 100, view: "summary" } }).then((res) => res.data.items || []);
 
@@ -167,7 +181,12 @@ export function PlanningPage({ superAdmin = false }) {
   return (
     <div className="setup-shell">
       <PageHeader title="Planning" subtitle="Kitchen orders still being gathered, soonest needed first. Other kitchens can add their items until an order closes."
-        actions={<Button onClick={() => setStarting(true)}><Plus size={16} aria-hidden="true" /> New order</Button>} />
+        actions={(
+          <>
+            <TableExport name="Planning orders" columns={EXPORT_COLUMNS} rows={exportRows(orders)} disabled={loading && orders.length === 0} />
+            <Button onClick={() => setStarting(true)}><Plus size={16} aria-hidden="true" /> New order</Button>
+          </>
+        )} />
       <div className="setup-page">
         <p className="setup-results" aria-live="polite">
           <strong>{orders.length}</strong> {orders.length === 1 ? "order" : "orders"}

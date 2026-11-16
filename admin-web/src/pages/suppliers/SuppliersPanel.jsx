@@ -3,7 +3,15 @@ import { Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
+import TableExport from "../../components/TableExport.jsx";
 import { emptySupplierForm, formFromSupplier, formatLicence, payloadFromSupplierForm, validateSupplierForm } from "./suppliers.js";
+
+const EXPORT_COLUMNS = [
+  { label: "Name", value: (s) => s.name },
+  { label: "FSSAI licence", value: (s) => formatLicence(s.fssaiLicence) },
+  { label: "Phone", value: (s) => s.phone || "" },
+  { label: "Status", value: (s) => (s.active ? "Active" : "Archived") }
+];
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
@@ -60,7 +68,10 @@ export function SuppliersPanel() {
             <h3 style={{ margin: 0, fontSize: 15 }}>Suppliers</h3>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Kitchens see the supplier's name and FSSAI licence on every delivery they receive.</p>
           </div>
-          <Button onClick={() => open()}><Plus size={16} /> Add supplier</Button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <TableExport name="Suppliers" columns={EXPORT_COLUMNS} rows={suppliers} disabled={suppliers.length === 0} />
+            <Button onClick={() => open()}><Plus size={16} /> Add supplier</Button>
+          </div>
         </div>
         {suppliers.length === 0 ? (
           <EmptyState title="No suppliers yet">Add the vendors you buy from, with their FSSAI licence numbers.</EmptyState>

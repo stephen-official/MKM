@@ -7,6 +7,7 @@ import { downloadName, formatDateTime } from "../businessTime.js";
 import { useFeatureFlags } from "../features/FeatureFlagsContext.js";
 import { jobKitchen } from "../kitchenPrompt.js";
 import { RequestForKitchenDialog } from "./products/RequestForKitchenDialog.jsx";
+import TableExport from "../components/TableExport.jsx";
 import { Badge, Banner, Button, EmptyState, ErrorState, Field, Modal, PageHeader, Select } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import { createRequestTracker } from "./executive/requestTracker.js";
@@ -292,6 +293,18 @@ export function ProductsPage({ view = "products" }) {
   (requests || []).forEach((r) => { if (r.status in requestCounts) requestCounts[r.status] += 1; });
   const visibleRequests = (requests || []).filter((r) => (requestStatus === "all" || r.status === requestStatus)
     && (!requestQuery || [r.name, r.brand, r.kitchen?.name, r.requestedBy].some((text) => String(text || "").toLowerCase().includes(requestQuery))));
+  const requestExportColumns = [
+    { label: "Product", value: (r) => r.name },
+    { label: "Brand", value: (r) => r.brand || "" },
+    { label: "Unit", value: (r) => r.unitSymbol || "" },
+    { label: "Kitchen", value: (r) => r.kitchen?.name || "" },
+    { label: "Requested by", value: (r) => r.requestedBy || "" },
+    { label: "Requested", value: (r) => formatDateTime(r.createdAt) },
+    { label: "Status", value: (r) => r.status },
+    { label: "Note", value: (r) => r.note || "" },
+    { label: "Decision", value: (r) => (r.status === "approved" ? `Approved${r.product ? ` as ${r.product.name}` : ""}` : r.status === "rejected" ? `Rejected: ${r.decisionNote || ""}` : "") },
+    { label: "Decided by", value: (r) => r.decidedBy || "" }
+  ];
   const requestList = visibleRequests.length === 0 ? (
     <EmptyState className="kg-glass products-empty" title={requestCounts.all === 0 ? "No product requests" : requestQuery ? `No requests match “${requestSearch.trim()}”` : requestStatus === "pending" ? "Nothing waiting" : "Nothing here"}>
       {requestCounts.all === 0 ? "Kitchens can ask for a product that is not listed yet from their stock screen." : requestQuery ? "Try a different name or kitchen." : "No requests have this status."}
@@ -350,9 +363,15 @@ export function ProductsPage({ view = "products" }) {
       <PageHeader
         title={view === "products" ? "Products" : "Kitchen requests"}
         subtitle={view === "products" ? "The master list. Every product a kitchen holds comes from here." : "Products the kitchens asked for that are not listed yet."}
-        actions={view === "requests" ? canPrice && (
-          // The kitchen chosen in the side menu, else ask "Which kitchen is this for?".
-          <Button size="sm" variant="ghost" onClick={async () => { const kitchen = await jobKitchen(); if (kitchen) setAskingFor(kitchen); }}><Plus size={14} aria-hidden="true" /> Request for a kitchen</Button>
+        actions={view === "requests" ? (
+          <>
+            <TableExport name="Kitchen requests" columns={requestExportColumns} rows={visibleRequests} disabled={visibleRequests.length === 0}
+              filters={[{ label: "Show", value: requestStatus === "all" ? "" : requestStatus }, { label: "Search", value: requestSearch.trim() }]} />
+            {canPrice && (
+              // The kitchen chosen in the side menu, else ask "Which kitchen is this for?".
+              <Button size="sm" variant="ghost" onClick={async () => { const kitchen = await jobKitchen(); if (kitchen) setAskingFor(kitchen); }}><Plus size={14} aria-hidden="true" /> Request for a kitchen</Button>
+            )}
+          </>
         ) : view === "products" && (
           <>
             <input ref={importInput} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={importWorkbook} />

@@ -6,6 +6,7 @@ import { useToast } from "../../useToast.js";
 import { formatDateTime } from "../../businessTime.js";
 import { Button, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
+import TableExport from "../../components/TableExport.jsx";
 import { errMsg } from "../shared/format.js";
 import { correctionChanges, describeCorrection, longDay } from "./correctionSummary.js";
 import "./corrections.css";
@@ -13,6 +14,27 @@ import "./corrections.css";
 const STATUS = { pending: { label: "Waiting for you", tone: "soon" }, approved: { label: "Approved", tone: "routine" }, rejected: { label: "Rejected", tone: "expired" } };
 const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 const amount = (value, unit) => (value === null ? "—" : `${qty(value)} ${unit}`.trim());
+
+// The standard Export: one row per changed item, with the ask's details repeated (a cancel or an empty ask gets one row).
+const whatOf = (r) => (r.kind === "reopen_day" ? "Record usage" : (r.items || []).length === 0 ? "Cancel usage record" : "Change usage");
+const exportRows = (rows) => rows.flatMap((row) => {
+  const changes = correctionChanges(row);
+  return (changes.length ? changes : [null]).map((change) => ({ row, change }));
+});
+const EXPORT_COLUMNS = [
+  { label: "Kitchen", value: ({ row }) => row.kitchen?.name || "Kitchen" },
+  { label: "Usage date", value: ({ row }) => longDay(row.date) },
+  { label: "What", value: ({ row }) => whatOf(row) },
+  { label: "Status", value: ({ row }) => (STATUS[row.status] || STATUS.pending).label },
+  { label: "Asked by", value: ({ row }) => row.requestedBy || "" },
+  { label: "Asked", value: ({ row }) => (row.createdAt ? formatDateTime(row.createdAt) : "") },
+  { label: "Item", value: ({ change }) => change?.name || "" },
+  { label: "Before", value: ({ row, change }) => (!change ? "" : row.kind === "reopen_day" ? "No usage" : amount(change.before, change.unit)) },
+  { label: "After", value: ({ change }) => (change ? amount(change.after, change.unit) : "") },
+  { label: "Decision note", value: ({ row }) => row.decisionNote || "" },
+  { label: "Decided by", value: ({ row }) => row.decidedBy || "" },
+  { label: "Decided", value: ({ row }) => (row.decidedAt ? formatDateTime(row.decidedAt) : "") }
+];
 
 /* One ticket row: before → after with an arrow saying what happened (up, down, new, removed). */
 const ChangeRow = ({ change, reopen }) => {
@@ -113,6 +135,10 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
   else if (rows.length === 0) body = <EmptyState className="kg-glass corrections-empty" title="No corrections">When a kitchen edits a recorded day, its request appears here for approval.</EmptyState>;
   else {
     body = (
+      <>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
+        <TableExport name="Corrections" columns={EXPORT_COLUMNS} rows={exportRows(rows)} />
+      </div>
       <ul className="corrections" aria-label="Corrections">
         {rows.map((r) => {
           const { lines } = describeCorrection(r);
@@ -142,6 +168,7 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
           );
         })}
       </ul>
+      </>
     );
   }
 
