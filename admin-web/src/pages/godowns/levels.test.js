@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchesFor, levelCounts, matchesFilter, mostUsedShelf, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./levels.js";
+import { alertItems, batchesFor, levelCounts, matchesFilter, mostUsedShelf, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./levels.js";
 import { soonestExpiry } from "../store/storeStock.js";
 
 const row = (name, qty, extra = {}, kitchen = "K1", threshold = 0) => ({
@@ -88,5 +88,17 @@ describe("mostUsedShelf", () => {
     expect(best.get("K1:Milk").percent).toBe(75);
     expect(best.get("K1:Milk").batch.remainingQtyBaseUnit).toBe(5);
     expect(best.get("K1:Rice").percent).toBe(4);
+  });
+});
+
+describe("alertItems", () => {
+  it("lists only what needs attention, worst first, each linking to its filter", () => {
+    const items = alertItems({ all: 24, low: 4, out: 1, expiring: 0, expired: 2, archived: 3 });
+    expect(items.map((i) => [i.key, i.count])).toEqual([["out", 1], ["expired", 2], ["low", 4]]);
+    expect(items[0].to).toBe("/stock/levels?filter=out");
+  });
+  it("is empty when nothing needs attention", () => {
+    expect(alertItems({ all: 5, low: 0, out: 0, expiring: 0, expired: 0 })).toEqual([]);
+    expect(alertItems(undefined)).toEqual([]);
   });
 });

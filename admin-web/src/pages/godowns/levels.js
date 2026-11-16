@@ -117,3 +117,8 @@ export const mostUsedShelf = (batches = [], todayKey) => {
   });
   return best;
 };
+
+/** The alert strip's items from the chip counts: worst first, zero counts left out, each linking to the filtered Levels view. */
+export const alertItems = (counts) => [
+  ["out", "out of stock"], ["expired", "expired"], ["low", "running low"], ["expiring", "expiring soon"]
+].map(([key, label]) => ({ key, label, count: Number(counts?.[key] || 0), to: `/stock/levels?filter=${key}` })).filter((item) => item.count > 0);

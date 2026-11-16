@@ -593,3 +593,10 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .shelf-bar__track { flex: 1; height: 6px; overflow: hidden; background: rgba(140, 160, 190, .28); border-radius: 999px; }
 .shelf-bar__fill { display: block; height: 100%; background: var(--shelf); border-radius: 999px; transition: width .3s var(--ease-glass); }
 .shelf-bar small { font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+
+/* ---- stock alert strip (components/StockAlertStrip.jsx) ---- */
+.alert-strip { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 9px 14px; font-size: 13px; color: var(--st-soon-fg); background: var(--tint-warm); border: 1px solid var(--glass-border); border-radius: 999px; box-shadow: 0 0 0 1px var(--st-soon-line); }
+.alert-strip__item { color: var(--ink-2); text-decoration: none; }
+.alert-strip__item strong { font-weight: 600; }
+.alert-strip__item--out, .alert-strip__item--expired { color: var(--st-expired-fg); }
+.alert-strip__item:hover, .alert-strip__item:focus-visible { text-decoration: underline; outline: none; }
