@@ -127,6 +127,7 @@ test("rules: periods, shared-order steps and known-amount sums", () => {
   assert.throws(() => parsePeriod({ from: "2026-02-30", to: "2026-03-01" }), /start and an end date/);
   assert.equal(sharedOrderStatus({ status: "open", contributions: [] }), "open");
   assert.equal(sharedOrderStatus({ status: "ordered", contributions: [{ items: [{}] }] }), "ordered");
+  assert.equal(sharedOrderStatus({ status: "ordered", completedAt: new Date(), contributions: [{ items: [{}] }] }), "completed");
   assert.equal(sharedOrderStatus({ status: "ordered", contributions: [{ items: [{ dispatchedAt: new Date() }] }] }), "on_the_way");
   assert.equal(sharedOrderStatus({ status: "ordered", contributions: [{ deliveredAt: new Date(), items: [] }] }), "delivered");
   assert.deepEqual(sumKnown([]), { value: null, complete: false });

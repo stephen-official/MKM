@@ -28,7 +28,22 @@ export const canRejectLine = (order, line) => canApprove(order) && !line?.approv
 export const canRejectShare = (order, share) => canApprove(order) && !share?.approvedAt && !share?.rejectedAt
   && (share?.items || []).some((line) => !line.approvedAt && !isRejected(line));
 /** The whole order can be cancelled (with a reason) until it is placed with the supplier. */
-export const canCancel = (order) => ["open", "closed", "approved"].includes(order?.status);
+/** A line the store closed because it never arrived (server: closeOwedLines): rejected state, reason starts "Not delivered". */
+export const isClosedLine = (line) => isRejected(line) && String(line?.rejectionReason || "").startsWith("Not delivered");
+
+/** What a placed order still owes: lines bought but neither sent nor received, with the kitchen each belongs to. */
+export const owedLines = (order) => (order?.status === "ordered" ? (order.contributions || []).flatMap((share) =>
+  (share.items || []).filter((line) => !isRejected(line) && !isSent(line, share) && !isReceived(line, share)).map((line) => ({ kitchen: share.godownId?.name || "Kitchen", line }))) : []);
+const onTheWayCount = (order) => (order?.contributions || []).reduce((sum, share) => sum + liveLines(share).filter((line) => isSent(line, share) && !isReceived(line, share)).length, 0);
+
+/** "Mark complete": a placed order that will not arrive in full. Not while a line is on the way (the server also checks open delivery problems). */
+export const canComplete = (order) => order?.status === "ordered" && !order.completedAt && owedLines(order).length > 0 && onTheWayCount(order) === 0;
+/** Cancelling is open until the order is approved, and after it is placed while something has not arrived. */
+export const canCancel = (order) => ["open", "closed", "approved"].includes(order?.status)
+  || (order?.status === "ordered" && !order.completedAt && owedLines(order).length > 0 && onTheWayCount(order) === 0);
+
+/** The confirm text for completing: what will not be delivered, per kitchen. */
+export const owedText = (order) => owedLines(order).map(({ kitchen, line }) => `• ${kitchen}: ${line?.stockItemId?.name || "Product"} ${lineLabel(line)}`).join("\n");
 
 export const canDispatchAll = (order) => (order?.contributions || []).some((share) => canDispatch(order, share));
 
@@ -36,13 +51,13 @@ export const canDispatchAll = (order) => (order?.contributions || []).some((shar
 export const dispatchActionLabel = (stage) => (["Incomplete dispatch", "Partly received"].includes(stage) ? "Dispatch the rest" : "Dispatch kitchen");
 
 /** "Not sent", "On the way", "Problem raised" or "Received" for one line. */
-export const lineDelivery = (line, share) => (isRejected(line) ? "Not approved" : isReceived(line, share) ? "Received" : line?.ticketId ? "Problem raised" : isSent(line, share) ? "On the way" : "Not sent");
+export const lineDelivery = (line, share) => (isClosedLine(line) ? "Not delivered" : isRejected(line) ? "Not approved" : isReceived(line, share) ? "Received" : line?.ticketId ? "Problem raised" : isSent(line, share) ? "On the way" : "Not sent");
 
 /** One kitchen's stage as the next thing to do: Needs approval → Place order → Needs to be dispatched → Dispatched → Delivered (plus Incomplete dispatch, Partly received, Problem to settle). */
 export const shareStage = (order, share) => {
   if (order?.status === "cancelled") return "Cancelled";
   const lines = liveLines(share);
-  if (lines.length === 0 && (share?.items || []).length > 0) return "Not approved";
+  if (lines.length === 0 && (share?.items || []).length > 0) return share.items.every(isClosedLine) ? "Not delivered" : "Not approved";
   if (share?.deliveredAt) return "Delivered";
   if (lines.some((line) => line?.ticketId && !isReceived(line, share))) return "Problem to settle";
   if (lines.some((line) => isReceived(line, share))) return "Partly received";
@@ -54,11 +69,12 @@ export const shareStage = (order, share) => {
 };
 
 // Most pressing first: a problem or an admin action outranks waiting on a kitchen, which outranks done.
-const STAGE_PRIORITY = ["Problem to settle", "Needs approval", "Place order", "Incomplete dispatch", "Needs to be dispatched", "Partly received", "Dispatched", "Delivered", "Not approved"];
+const STAGE_PRIORITY = ["Problem to settle", "Needs approval", "Place order", "Incomplete dispatch", "Needs to be dispatched", "Partly received", "Dispatched", "Delivered", "Not delivered", "Not approved"];
 
 /** The whole order's next step, from its kitchens' stages: the most pressing kitchen sets the badge. */
 export const orderStage = (order) => {
   if (order?.status === "cancelled") return "Cancelled";
+  if (order?.completedAt) return "Completed";
   const stages = new Set((order?.contributions || []).map((share) => shareStage(order, share)));
   return STAGE_PRIORITY.find((stage) => stages.has(stage)) || "Needs approval";
 };
@@ -172,6 +188,8 @@ export const eventText = (event) => {
     case "received": return `${kitchen} received ${items}`;
     case "problem_raised": return withNote(`${kitchen} reported a problem with ${items}`, event.note);
     case "problem_settled": return withNote(`Settled the problem with ${items} for ${kitchen}`, event.note);
+    case "lines_closed": return withNote(`${items} not delivered to ${kitchen}`, String(event.note || "").replace(/^Not delivered: /, ""));
+    case "completed": return withNote("Marked the order complete", event.note);
     default: return event?.action || "";
   }
 };

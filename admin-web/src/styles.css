@@ -628,3 +628,4 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .danger-zone h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--st-expired-fg); }
 .danger-zone p { margin: 0; font-size: 13px; color: var(--ink-2); }
 .danger-zone .danger-zone__why { font-weight: 500; color: var(--st-expired-fg); }
+.confirm-message { white-space: pre-line; }

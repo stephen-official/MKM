@@ -25,7 +25,7 @@ const timeOf = (iso) => new Intl.DateTimeFormat("en-IN", { ...IST, hour: "numeri
 const STATUS_PILL = {
   recorded: "routine", pending: "soon", open: "soon", closed: "soon", waiting_to_distribute: "soon",
   approved: "low", ordered: "low", on_the_way: "low",
-  accepted: "ok", delivered: "ok", distributed: "ok",
+  accepted: "ok", delivered: "ok", completed: "ok", distributed: "ok",
   rejected: "expired", cancelled: "expired",
 };
 

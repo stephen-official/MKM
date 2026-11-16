@@ -4,7 +4,7 @@ import { toast } from "react-hot-toast";
 import { api } from "../../api";
 import { useKitchenChanges } from "../../liveUpdates";
 import { formatStockQuantity, getStockHealth, productPacks } from "../../features/kitchen";
-import { adminChanges, canEditShare, closesInText, deliveryDateText, draftCounts, hasArriving, kitchenStage, lineState, myOrders, myShare, needsQuantity, orderSourceLabel, orderTimeline, otherOpenOrders, kitchenEventText, kitchenHistory, withOrderProducts } from "../../features/kitchen/orders";
+import { adminChanges, canEditShare, closedReason, closesInText, deliveryDateText, draftCounts, hasArriving, kitchenStage, lineState, myOrders, myShare, needsQuantity, orderSourceLabel, orderTimeline, otherOpenOrders, kitchenEventText, kitchenHistory, withOrderProducts } from "../../features/kitchen/orders";
 import { arrivingLines } from "../../features/kitchen/receiving";
 import KitchenReceiveItems from "./KitchenReceiveItems";
 import { TransferCard } from "./KitchenTransfers";
@@ -20,11 +20,12 @@ const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFract
 const errorText = (error, fallback) => error?.response?.data?.message || fallback;
 const productName = (line) => line.stockItemId?.name || "Item";
 const unitOf = (line) => line.stockItemId?.unitId?.symbol || "";
-const LINE_STATE = { rejected: { label: "Not approved", pill: "kg-pill--routine" }, not_sent: { label: "Not sent yet", pill: "kg-pill--routine" }, on_the_way: { label: "On the way", pill: "kg-pill--low" }, problem: { label: "Problem raised · waiting for central store", pill: "kg-pill--soon" }, received: { label: "Received", pill: "ko-pill--received" } };
+const LINE_STATE = { rejected: { label: "Not approved", pill: "kg-pill--routine" }, closed: { label: "Not delivered", pill: "kg-pill--expired" }, not_sent: { label: "Not sent yet", pill: "kg-pill--routine" }, on_the_way: { label: "On the way", pill: "kg-pill--low" }, problem: { label: "Problem raised · waiting for central store", pill: "kg-pill--soon" }, received: { label: "Received", pill: "ko-pill--received" } };
 /** "Received · MKM-2610-0001", or what the central store decided after a problem. */
 const lineStateText = (line, share) => {
   const state = lineState(line, share);
   if (state === "rejected") return line.rejectionReason ? `Not approved · ${line.rejectionReason}` : "Not approved";
+  if (state === "closed") return `Not delivered · ${line.rejectionReason.replace(/^Not delivered: /, "")}`;
   if (state === "received" && line.ticketId) return line.receivedQtyBaseUnit > 0 ? `Received ${qty(line.receivedQtyBaseUnit)} ${unitOf(line)} · ${line.trackingId}` : "Settled · nothing added";
   return `${LINE_STATE[state].label}${line.trackingId ? ` · ${line.trackingId}` : ""}`;
 };
@@ -88,6 +89,7 @@ function MyOrderCard({ order, godownId, now, onEdit, onReceive, onShowChange }) 
     </div>
     {order.source === "admin" && order.note && <p className="ko-note">Note from the central store: {order.note}</p>}
     {stage === "cancelled" ? <p className="ko-note">This order was cancelled by the central store{order.cancellationReason ? `: ${order.cancellationReason}` : "."}</p>
+      : stage === "rejected" && closedReason(share) ? <p className="ko-note">These items will not be delivered: {closedReason(share)}</p>
       : stage === "rejected" ? <p className="ko-note">The central store did not approve your items{share.rejectionReason ? `: ${share.rejectionReason}` : "."} Ask again on a new order if you still need them.</p>
       : <Timeline order={order} godownId={godownId} />}
     {adminChanges(share).length > 0 && <button type="button" className="kac-notice" onClick={() => onShowChange(order)}><span className="kac-notice__dot" aria-hidden="true" />Your admin changed items · Tap to see</button>}

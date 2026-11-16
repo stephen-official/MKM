@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdjustLine, dispatchActionLabel, editableQuantity, eventActor, eventText, requestedLabel, allSharesApproved, canSetPurchaseDetails, canApprove, canCancel, canDispatch, canDispatchAll, canDispatchLine, canMarkOrdered, canRejectLine, canRejectShare, closesInText, hasLiveItems, lineDelivery, orderItems, orderRowsReady, orderStage, shareStage, lineLabel, sourceLabel, unitChoices } from "./sharedOrders.js";
+import { canAdjustLine, dispatchActionLabel, editableQuantity, eventActor, eventText, requestedLabel, allSharesApproved, canSetPurchaseDetails, canApprove, canCancel, canComplete, isClosedLine, owedLines, owedText, canDispatch, canDispatchAll, canDispatchLine, canMarkOrdered, canRejectLine, canRejectShare, closesInText, hasLiveItems, lineDelivery, orderItems, orderRowsReady, orderStage, shareStage, lineLabel, sourceLabel, unitChoices } from "./sharedOrders.js";
 
 const now = new Date("2026-10-18T04:30:00.000Z");
 const at = (hours) => new Date(now.getTime() + hours * 3_600_000).toISOString();
@@ -254,5 +254,37 @@ describe("order history", () => {
     expect(eventActor(event("joined", { actorRole: "kitchen", actorId: { name: "Cook A" } }))).toBe("Cook A");
     expect(eventActor(event("status_changed", { actorRole: "system", actorId: null }))).toBe("System");
     expect(eventActor(event("approved", { actorId: null }))).toBe("Admin");
+  });
+});
+
+describe("completing or cancelling a placed order", () => {
+  const unit = { unitId: { symbol: "kg" } };
+  const rice = { stockItemId: { name: "Rice", ...unit }, qtyBaseUnit: 10, dispatchedAt: "x", deliveredAt: "y" };
+  const dal = { stockItemId: { name: "Dal", ...unit }, qtyBaseUnit: 5 };
+  const placed = (extra = {}) => ({ status: "ordered", contributions: [{ godownId: { name: "Kitchen A" }, items: [rice, dal] }], ...extra });
+  it("lists what is owed: bought, but neither sent nor received", () => {
+    expect(owedLines(placed()).map((o) => [o.kitchen, o.line.stockItemId.name])).toEqual([["Kitchen A", "Dal"]]);
+    expect(owedLines({ ...placed(), status: "approved" })).toEqual([]);
+    expect(owedText(placed())).toBe("• Kitchen A: Dal 5 kg");
+  });
+  it("offers complete and cancel only while something is owed and nothing is on the way", () => {
+    expect(canComplete(placed())).toBe(true);
+    expect(canCancel(placed())).toBe(true);
+    const onTheWay = placed({ contributions: [{ godownId: { name: "A" }, items: [rice, { ...dal, dispatchedAt: "z" }] }] });
+    expect(canComplete(onTheWay)).toBe(false);
+    expect(canCancel(onTheWay)).toBe(false);
+    expect(canComplete(placed({ completedAt: "2026-11-16" }))).toBe(false);
+    expect(canCancel(placed({ completedAt: "2026-11-16" }))).toBe(false);
+    expect(canComplete({ ...placed(), status: "approved" })).toBe(false);
+    expect(canCancel({ ...placed(), status: "approved" })).toBe(true);
+  });
+  it("tells a closed line from a rejected one, and calls a completed order Completed", () => {
+    const closed = { rejectedAt: "x", rejectionReason: "Not delivered: the order was completed without this item" };
+    expect(isClosedLine(closed)).toBe(true);
+    expect(isClosedLine({ rejectedAt: "x", rejectionReason: "Still in stock" })).toBe(false);
+    expect(lineDelivery(closed, {})).toBe("Not delivered");
+    expect(lineDelivery({ rejectedAt: "x", rejectionReason: "Still in stock" }, {})).toBe("Not approved");
+    expect(orderStage(placed({ completedAt: "2026-11-16" }))).toBe("Completed");
+    expect(shareStage(placed(), { items: [closed, closed] })).toBe("Not delivered");
   });
 });

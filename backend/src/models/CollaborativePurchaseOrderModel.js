@@ -80,6 +80,7 @@ export const ORDER_STATUSES = Object.freeze(["open", "closed", "approved", "orde
 export const ORDER_EVENT_ACTIONS = Object.freeze([
   "raised", "joined", "edited", "left", "approved", "rejected", "quantity_changed",
   "items_changed", "closing_time_changed", "purchase_updated", "status_changed", "dispatched", "received", "problem_raised", "problem_settled",
+  "completed", "lines_closed",
 ]);
 const orderEventSchema = new mongoose.Schema({
   action: { type: String, enum: ORDER_EVENT_ACTIONS, required: true },
@@ -132,6 +133,10 @@ const collaborativePurchaseOrderSchema = new mongoose.Schema({
   statusChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   // Why the central store cancelled the order; kitchens see it on the cancelled order.
   cancellationReason: { type: String, trim: true, maxlength: 500, default: "" },
+  // Set when the central store completed an ordered order that never fully arrived: what had not arrived is closed (see
+  // completeOrder). The order stays "ordered"; every line is then received or closed, so it reads as delivered.
+  completedAt: { type: Date, default: null },
+  completedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   // Everything that happened to the order, oldest first (see orderEventSchema). Orders from before this read as [].
   events: { type: [orderEventSchema], default: [] },
 }, { timestamps: true, optimisticConcurrency: true });

@@ -26,6 +26,7 @@ export const STATUS_LABELS = Object.freeze({
   ordered: "Ordered",
   on_the_way: "On the way",
   delivered: "Delivered",
+  completed: "Completed",
   cancelled: "Cancelled",
   waiting_to_distribute: "Waiting to distribute",
   distributed: "Distributed",
@@ -34,6 +35,7 @@ export const STATUS_LABELS = Object.freeze({
 /** A shared order's step. Once ordered, the kitchens' shares tell how far it has got. */
 export const sharedOrderStatus = (order) => {
   const shares = order.contributions || [];
+  if (order.status === "ordered" && order.completedAt) return "completed"; // closed short on purpose: what arrived, arrived
   if (order.status === "ordered" && shares.length) {
     if (shares.every((share) => share.deliveredAt)) return "delivered";
     if (shares.some((share) => share.dispatchedAt || share.items?.some((line) => line.dispatchedAt))) return "on_the_way";

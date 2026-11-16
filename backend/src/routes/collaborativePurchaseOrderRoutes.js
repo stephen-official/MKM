@@ -16,7 +16,7 @@ import {
 import { dispatchCollaborativeOrder } from "../modules/collaborative-orders/orderDispatchService.js";
 import { receiveCollaborativeOrder } from "../modules/collaborative-orders/orderReceivingService.js";
 import { updateOrderPurchaseDetails } from "../modules/collaborative-orders/orderPurchaseService.js";
-import { changeOrderClosingTime, closeExpiredOrders, transitionOrderStatus } from "../modules/collaborative-orders/orderLifecycleService.js";
+import { changeOrderClosingTime, closeExpiredOrders, completeOrder, transitionOrderStatus } from "../modules/collaborative-orders/orderLifecycleService.js";
 import {
   ORDER_PHOTO_LIMIT_MB, ORDER_VOICE_LIMIT_MB, parseOrderPhoto, parseOrderVoiceNote, uploadOrderPhoto, uploadOrderVoiceNote,
 } from "../modules/collaborative-orders/orderUploadService.js";
@@ -194,6 +194,18 @@ collaborativePurchaseOrderRoutes.patch("/:id/status", adminOnly, route(async (re
     await closeExpiredOrders();
     const { order, changed } = await transitionOrderStatus({ orderId: req.params.id, input: req.body, actor: req.user });
     if (changed) notifyKitchens("orders");
+    return res.json(presentOrder(await getOrderDetails(order._id), req.user));
+}));
+
+/**
+ * Admin: "Mark complete" for a placed order that did not fully arrive. What has not arrived is closed with a reason the kitchens
+ * read; stock already received stays. Body: { note? }. See completeOrder.
+ */
+collaborativePurchaseOrderRoutes.post("/:id/complete", adminOnly, route(async (req, res) => {
+    await closeExpiredOrders();
+    const order = await completeOrder({ orderId: req.params.id, input: req.body, actor: req.user });
+    notifyKitchens("orders");
+    notifyKitchens("stock");
     return res.json(presentOrder(await getOrderDetails(order._id), req.user));
 }));
 

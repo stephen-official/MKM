@@ -49,6 +49,8 @@ Every order (in the list and on its own) carries `events`, its history oldest fi
 | `received` | A kitchen receives what arrived | that kitchen | the lines added to stock |
 | `problem_raised` | A kitchen reports a delivery problem while receiving | that kitchen | `note` lists the reasons |
 | `problem_settled` | An admin settles a delivery problem | that kitchen | `items[0]`: accepted `qtyBaseUnit` and ordered `fromQtyBaseUnit`; `note` names any follow-up order |
+| `lines_closed` | An ordered order is completed or cancelled and lines that had not arrived are closed (one event per kitchen) | that kitchen | `items` are the closed lines; `note` is the reason the kitchen reads |
+| `completed` | An admin marks a placed order complete (`POST /:id/complete`) | null | `note` is the admin's note, or how many lines were not delivered |
 
 `actorRole` is `kitchen`, `admin` or `system`. Kitchens see only order-wide events (`godownId` null) and their own kitchen's; admins see all. Orders from before the history was kept have `events: []`.
 
@@ -245,9 +247,18 @@ Allowed transitions:
 - `open` → `closed` or `cancelled`
 - `closed` → `cancelled`
 - `approved` → `ordered` or `cancelled`
-- `ordered` and `cancelled` are final
+- `ordered` → `cancelled` (only while something has not arrived; see below)
+- `cancelled` is final
 
 `approved` is reached only through `POST /:id/approve` (from `open` or `closed`), so an order is always approved before it is ordered.
+
+**Cancelling an `ordered` order** closes every line that has not arrived (neither sent nor received) with the reason, and keeps the stock that was received. It is refused while a delivery problem is open (409 `PROBLEMS_OPEN`) or a line is on the way (409 `LINES_ON_THE_WAY`), when everything has already arrived (409 `NOTHING_OWED`), and for a completed order (409 `ALREADY_COMPLETED`).
+
+### Mark complete (admin only)
+
+`POST /:id/complete` with `{ "note": "optional" }`
+
+For a placed (`ordered`) order that will not arrive in full. Every line that has not arrived is closed with the reason `Not delivered: the order was completed without this item` (plus the note), using the same line state as a rejected line, so it is never sent, received or shown in the ledger. Received stock stays. The order keeps status `ordered` and gets `completedAt` and `completedBy`; because every line is now received or closed, it reads as delivered. Each kitchen gets a `lines_closed` event with its lines, and the order gets a `completed` event. Refused when the order is not `ordered` or was already completed (409 `NOT_ORDERED`), while a delivery problem is open (409 `PROBLEMS_OPEN`) or a line is on the way (409 `LINES_ON_THE_WAY`), and when nothing is owed (409 `NOTHING_OWED`).
 
 A closed order is never reopened; a kitchen that still needs items starts a new order, or an admin opens one on its behalf.
 

@@ -17,8 +17,8 @@ export const orderProgress = (order, now = new Date()) => {
     case "approved": return { step: 1, caption: "Approved · not ordered yet" };
     default: {
       const stages = (order?.contributions || []).map((share) => shareStage(order, share));
-      const wanted = stages.filter((stage) => stage !== "Not approved");
-      if (wanted.length > 0 && wanted.every((stage) => stage === "Delivered")) return { step: 4, caption: "Delivered" };
+      const wanted = stages.filter((stage) => stage !== "Not approved" && stage !== "Not delivered");
+      if (wanted.length > 0 && wanted.every((stage) => stage === "Delivered")) return { step: 4, caption: order.completedAt ? "Completed" : "Delivered" };
       if (wanted.some((stage) => ON_THE_WAY.has(stage))) return { step: 3, caption: orderStage(order) };
       return { step: 2, caption: "Ordered" };
     }

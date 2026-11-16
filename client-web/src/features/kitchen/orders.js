@@ -9,10 +9,14 @@ const LABELS = Object.freeze({ requested: "Requested", approved: "Approved", ord
 export const myShare = (order, godownId) =>
   (order?.contributions || []).find((share) => idOf(share.godownId) === String(godownId)) || null;
 
-/** One line of a share: rejected | not_sent | on_the_way | problem | received. Older shares carry these times on the
+/** A line the central store closed because it never arrived (an order completed or cancelled after it was placed): the server
+ *  marks it like a rejected line, with a reason that starts "Not delivered". Backend: orderLifecycleService closeOwedLines. */
+export const isClosedLine = (line) => Boolean(line?.rejectedAt) && String(line?.rejectionReason || "").startsWith("Not delivered");
+
+/** One line of a share: rejected | closed | not_sent | on_the_way | problem | received. Older shares carry these times on the
  *  share itself; a line the central store rejected is never sent or received, whatever the share says. */
 export const lineState = (line, share) => {
-  if (line?.rejectedAt) return "rejected";
+  if (line?.rejectedAt) return isClosedLine(line) ? "closed" : "rejected";
   if (line?.deliveredAt || share?.deliveredAt) return "received";
   if (line?.ticketId) return "problem";
   if (line?.dispatchedAt || share?.dispatchedAt) return "on_the_way";
@@ -26,6 +30,9 @@ export const hasArriving = (order, godownId) => {
 };
 
 const firstSent = (share) => share?.dispatchedAt || (share?.items || []).map((line) => line.dispatchedAt).filter(Boolean).sort()[0] || null;
+
+/** Why this kitchen's lines were closed, when every one of them was (so it can be said in words, not as "not approved"). */
+export const closedReason = (share) => (share?.items?.length && share.items.every(isClosedLine) ? share.items[0].rejectionReason.replace(/^Not delivered: /, "") : "");
 
 /** Where this kitchen's share is: requested | approved | ordered | dispatched | delivered | cancelled | rejected
  *  (every item the kitchen asked for was rejected). */
@@ -164,6 +171,8 @@ export const kitchenEventText = (event) => {
     case "received": return `${who} received ${items}`;
     case "problem_raised": return noted(`${who} reported a problem with ${items}`, event.note);
     case "problem_settled": return noted(`${STORE} settled the problem with ${items}`, event.note);
+    case "lines_closed": return noted(`${items} will not be delivered`, event.note.replace(/^Not delivered: /, ""));
+    case "completed": return noted(`${STORE} completed the order`, event.note);
     default: return "";
   }
 };

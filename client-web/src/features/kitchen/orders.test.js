@@ -188,3 +188,17 @@ test("adminChanges is empty when there is no change to show", () => {
   assert.deepEqual(adminChanges({ adminChange: null, items: [changeLine("r", "Rice", 1)] }), []);
   assert.deepEqual(adminChanges(null), []);
 });
+
+test("closed lines: an order completed or cancelled short reads as Not delivered, not Not approved", async () => {
+  const { isClosedLine, lineState, closedReason, kitchenHistory } = await import("./orders.js");
+  const closed = { rejectedAt: "2026-11-16T10:00:00Z", rejectionReason: "Not delivered: the order was completed without this item. Supplier is out of dal" };
+  const rejected = { rejectedAt: "2026-11-16T10:00:00Z", rejectionReason: "Dal is still in stock" };
+  assert.equal(isClosedLine(closed), true);
+  assert.equal(isClosedLine(rejected), false);
+  assert.equal(lineState(closed, {}), "closed");
+  assert.equal(lineState(rejected, {}), "rejected");
+  assert.equal(closedReason({ items: [closed, closed] }), "the order was completed without this item. Supplier is out of dal");
+  assert.equal(closedReason({ items: [closed, rejected] }), "");
+  assert.equal(closedReason({ items: [] }), "");
+  assert.equal(kitchenHistory({ events: [{ action: "completed" }, { action: "lines_closed" }] }).length, 2);
+});

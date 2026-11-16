@@ -4,19 +4,27 @@ import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import {
-  Badge, Banner, Button, Card, DateField, DetailPanel, EmptyState, ErrorState, Field, Meta, Modal, RailItem, RailList, Select, SplitView
+  Badge, Banner, Button, Card, DateField, DetailPanel, EmptyState, ErrorState, Field, Meta, Modal, RailItem, RailList, Select, SplitView, Tabs
 } from "../../components/ui/index.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
+import { kitchenNamesOf, matchesSearch, ordersIn, viewCounts } from "../store/storeOrders.js";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
-import { allSharesApproved, canAdjustLine, canApprove, canCancel, canDispatch, canDispatchAll, canDispatchLine, canMarkOrdered, canRejectLine, canRejectShare, canSetPurchaseDetails, closesInText, dispatchActionLabel, editableQuantity, eventActor, eventText, hasLiveItems, lineDelivery, lineLabel, orderStage, requestedLabel, shareStage, sourceLabel } from "./sharedOrders.js";
+import { allSharesApproved, canAdjustLine, canApprove, canCancel, canComplete, canDispatch, canDispatchAll, canDispatchLine, canMarkOrdered, canRejectLine, canRejectShare, canSetPurchaseDetails, closesInText, dispatchActionLabel, editableQuantity, eventActor, eventText, hasLiveItems, lineDelivery, lineLabel, orderStage, owedText, requestedLabel, shareStage, sourceLabel } from "./sharedOrders.js";
 import { RaiseOrderDialog } from "./RaiseOrderDialog.jsx";
 
 const BASE = "/procurement/collaborative-purchase-orders";
+// The three tabs, on the same rules as Store › Orders: still on its way, delivered to every kitchen, or cancelled.
+const VIEWS = [["active", "Active", "ongoing"], ["completed", "Completed", "delivered"], ["cancelled", "Cancelled", "cancelled"]];
+// What each ticked filter reads from an order.
+const ORDER_FACETS = { kitchen: kitchenNamesOf, stage: (order) => orderStage(order), supplier: (order) => order.supplier?.name || "" };
 const errorMessage = (error, fallback) => error?.response?.data?.message || error?.response?.data?.error || fallback;
 const when = (value, withTime = false) => (value ? new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", ...(withTime ? { hour: "numeric", minute: "2-digit" } : {})
 }).format(new Date(value)) : "—");
 const itemNames = (order) => [...new Set((order.combinedItems || []).map((line) => line.stockItemId?.name).filter(Boolean))].join(", ");
-const STAGE_VARIANT = { "Not approved": "neutral", "Needs approval": "warn", "Place order": "warn", "Needs to be dispatched": "warn", "Incomplete dispatch": "warn", Dispatched: "info", "Partly received": "info", "Problem to settle": "alert", Delivered: "success", Cancelled: "neutral" };
+const STAGE_VARIANT = { "Not approved": "neutral", "Not delivered": "neutral", "Needs approval": "warn", "Place order": "warn", "Needs to be dispatched": "warn", "Incomplete dispatch": "warn", Dispatched: "info", "Partly received": "info", "Problem to settle": "alert", Delivered: "success", Completed: "success", Cancelled: "neutral" };
 const DELIVERY_VARIANT = { "Not approved": "neutral", "Not sent": "neutral", "On the way": "info", "Problem raised": "warn", Received: "success" };
 
 /**
@@ -41,6 +49,8 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
   const [rejecting, setRejecting] = useState(null);
   // A line whose quantity is being reviewed: the API interprets quantity in this displayed unit.
   const [adjusting, setAdjusting] = useState(null);
+  const [view, setView] = useState("active");
+  const filters = useListFilters({ multi: ["kitchen", "stage", "supplier"] });
   const requestId = useRef(0);
 
   const fetchList = () => api.get(BASE, { params: { limit: 100, view: "summary" } }).then((res) => res.data.items || []);
@@ -69,7 +79,20 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
   useEffect(() => { api.get("/suppliers").then((res) => setSuppliers(res.data || [])).catch(() => setSuppliers([])); }, []);
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(timer); }, []);
 
-  const order = useMemo(() => orders.find((candidate) => candidate._id === selectedId) || null, [orders, selectedId]);
+  // The tab's orders, then the search (title, number, kitchens, items), then the ticked kitchens, steps and suppliers.
+  const viewKey = VIEWS.find(([value]) => value === view)[2];
+  const inView = useMemo(() => ordersIn(orders, viewKey, now), [orders, viewKey, now]);
+  const base = useMemo(() => inView.filter((candidate) => matchesSearch(candidate, filters.query, candidate.title || "", (candidate.combinedItems || []).map((line) => line.stockItemId?.name))), [inView, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, ORDER_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, ORDER_FACETS.kitchen) },
+    { key: "stage", legend: "Next step", chip: "", options: facetOptions(base, ORDER_FACETS.stage) },
+    { key: "supplier", legend: "Supplier", chip: "", options: facetOptions(base, ORDER_FACETS.supplier) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
+  const counts = useMemo(() => viewCounts(orders, now), [orders, now]);
+  // The order on show: the chosen one if this tab and these filters still list it, else the first listed.
+  const order = useMemo(() => list.find((candidate) => candidate._id === selectedId) || list[0] || null, [list, selectedId]);
   // Refresh the selected history after each list refresh; ignore replies for an older selection or snapshot.
   useEffect(() => {
     if (!order) return;
@@ -110,7 +133,7 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
     return done;
   };
   /** Asks for the reason the kitchen will see, then rejects or cancels. */
-  const askReason = (path, body, title, confirmLabel, success) => setRejecting({ path, body, title, confirmLabel, success, note: "" });
+  const askReason = (path, body, title, confirmLabel, success, detail = "") => setRejecting({ path, body, title, confirmLabel, success, detail, note: "" });
   const sendRejection = async () => {
     const reason = rejecting.note.trim();
     if (!reason) return;
@@ -126,6 +149,8 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
   const raised = async (created) => {
     onRaiseClose();
     await load();
+    setView("active");
+    filters.clearAll();
     setSelectedId(created._id);
   };
 
@@ -135,11 +160,22 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
   const approvable = order && canApprove(order) && hasLiveItems(order);
   return (
     <>
+      <Tabs label="Order view" value={view} onChange={(next) => { setView(next); filters.resetMulti(); }}
+        items={VIEWS.map(([value, label, key]) => ({ value, label, count: loading && !orders.length ? undefined : counts[key] }))} />
+      {orders.length > 0 && (
+        <ListToolbar
+          search={{ value: filters.query, onChange: filters.setQuery, label: "Search shared orders", placeholder: "Search orders, kitchens or items" }}
+          groups={groups} multi={filters.multi} onToggle={filters.toggle}
+          chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+          shown={list.length} total={inView.length} />
+      )}
       <SplitView
         rail={
-          <RailList title="Shared orders" count={orders.length} loading={loading && !orders.length}
-            empty={<EmptyState title="No shared orders yet">Orders kitchens start in the kitchen app, and orders you raise for a kitchen, appear here.</EmptyState>}>
-            {orders.map((candidate) => (
+          <RailList title="Shared orders" count={list.length} loading={loading && !orders.length}
+            empty={orders.length === 0
+              ? <EmptyState title="No shared orders yet">Orders kitchens start in the kitchen app, and orders you raise for a kitchen, appear here.</EmptyState>
+              : <EmptyState title={filters.filtered ? "No orders match" : view === "active" ? "Nothing is on its way" : view === "completed" ? "Nothing delivered yet" : "Nothing cancelled"}>{filters.filtered ? "Try a different search or fewer filters." : "Orders move to the other tabs as they are delivered or cancelled."}</EmptyState>}>
+            {list.map((candidate) => (
               <RailItem key={candidate._id} active={candidate._id === selectedId} onClick={() => setSelectedId(candidate._id)}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                   <strong>{candidate.title || itemNames(candidate) || candidate.orderNo}</strong>
@@ -175,9 +211,18 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end", width: "100%" }}>
                 {canCancel(order) && (
                   <Button variant="ghost" disabled={busy} style={{ marginRight: "auto" }}
-                    onClick={() => askReason("status", { status: "cancelled" }, "Cancel this order?", "Cancel order", "Order cancelled")}>
-                    <Ban size={18} /> Cancel order
+                    onClick={() => (order.status === "ordered"
+                      ? askReason("status", { status: "cancelled" }, "Cancel the rest of this order?", "Cancel the rest", "Order cancelled", `What has already arrived stays in stock. These items will not be delivered and the kitchens are told:\n${owedText(order)}`)
+                      : askReason("status", { status: "cancelled" }, "Cancel this order?", "Cancel order", "Order cancelled"))}>
+                    <Ban size={18} /> {order.status === "ordered" ? "Cancel the rest" : "Cancel order"}
                   </Button>
+                )}
+                {canComplete(order) && (
+                  <Button disabled={busy} onClick={() => act("complete", {}, "Order marked complete", {
+                    title: "Mark this order complete?",
+                    message: `What has arrived stays in stock. These items will not be delivered, and the kitchens are told:\n${owedText(order)}`,
+                    confirmLabel: "Mark complete",
+                  })}><CheckCircle2 size={18} /> Mark complete</Button>
                 )}
                 {approvable && (allSharesApproved(order) ? (
                   <>
@@ -408,6 +453,7 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
             <Button variant="danger" disabled={busy || !rejecting.note.trim()} onClick={sendRejection}>{rejecting.confirmLabel}</Button>
           </>
         )}>
+          {rejecting.detail && <p className="confirm-message" style={{ marginBottom: 12 }}>{rejecting.detail}</p>}
           <Field label="Reason the kitchen will see">
             <textarea rows={3} value={rejecting.note} maxLength={500} onChange={(e) => setRejecting({ ...rejecting, note: e.target.value })} />
           </Field>
