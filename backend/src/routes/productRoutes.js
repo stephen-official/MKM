@@ -17,6 +17,8 @@ import { spellingHints } from "../catalog/spellcheck.js";
 import { PACK_SLOTS, createProductWorkbook, headersMatch, isBlankRow, isNotesRow, rowToProduct } from "../catalog/productWorkbook.js";
 import { ensureOtherGroup, sortGroups } from "../catalog/groups.js";
 import { renderProductsPdf } from "../catalog/productPdf.js";
+import { logActivity } from "../modules/activity/activityLogger.js";
+import { productChangeSummary } from "../modules/activity/activityText.js";
 
 export const productRoutes = express.Router();
 // Any successful catalogue write (create, edit, archive, restore, import, pack types, image) changes the kitchens' stock lists.
@@ -64,6 +66,7 @@ productRoutes.post("/units", superAdminOnly, asyncRoute(async (req, res) => {
     // An old unit with this exact symbol (from before the presets) comes back into use, so its products become usable again.
     const unit = await Unit.findOneAndUpdate({ symbol }, { $set: { name, offered: true }, $setOnInsert: { subUnits: [] } }, { new: true, upsert: true }).lean();
     await refreshOfferedUnits();
+    await logActivity({ actor: req.user, area: "settings", action: "settings.unit_added", summary: `Added the unit ${name} (${symbol})` });
     res.status(201).json({ _id: unit._id, symbol: unit.symbol, name: unit.name, builtIn: false, productCount: await StockItem.countDocuments({ unitId: unit._id }) });
 
 }, catalogErrorPolicy));
@@ -78,6 +81,7 @@ productRoutes.delete("/units/:id", superAdminOnly, asyncRoute(async (req, res) =
     if (used) throw new CatalogError(409, "UNIT_IN_USE", `${used === 1 ? "1 product counts" : `${used} products count`} in ${unit.symbol}. Move ${used === 1 ? "it" : "them"} to another unit first.`);
     await Unit.deleteOne({ _id: unit._id });
     await refreshOfferedUnits();
+    await logActivity({ actor: req.user, area: "settings", action: "settings.unit_removed", summary: `Removed the unit ${unit.name} (${unit.symbol})` });
     res.json({ message: "Removed" });
 
 }, catalogErrorPolicy));
@@ -264,6 +268,7 @@ productRoutes.post("/pack-names", superAdminOnly, asyncRoute(async (req, res) =>
       throw new CatalogError(409, "PACK_NAME_EXISTS", `“${name}” is already in the list.`);
     }
     await PackName.create({ name, key: name.toLowerCase() });
+    await logActivity({ actor: req.user, area: "settings", action: "settings.pack_added", summary: `Added the pack name ${name}` });
     res.status(201).json({ name, builtIn: false, productCount: 0 });
 
 }, catalogErrorPolicy));
@@ -310,6 +315,7 @@ productRoutes.post("/pack-types/remove", adminOnly, asyncRoute(async (req, res) 
     const products = await packTypeUsage(name);
     await StockItem.updateMany({ _id: { $in: products.map((p) => p._id) } }, { $pull: { packs: { name: packNameMatch(name) } } });
     await PackName.deleteOne({ key: name.toLowerCase() }); // a name added in Settings leaves the list too
+    await logActivity({ actor: req.user, area: "settings", action: "settings.pack_removed", summary: `Removed the pack name ${name} from ${products.length} ${products.length === 1 ? "product" : "products"}` });
     res.json({ name, updated: products.length, disabled: products.filter((p) => p.disabled).length, products });
 
 }, catalogErrorPolicy));
@@ -318,6 +324,7 @@ productRoutes.post("/", adminOnly, asyncRoute(async (req, res) => {
 
     const update = await buildProductUpdate(req.body || {}, { canPrice: isSuperAdmin(req.user.role), userId: req.user.sub, requirePhoto: true });
     const created = await StockItem.create(update);
+    await logActivity({ actor: req.user, area: "products", action: "product.created", entityType: "StockItem", entityId: created._id, summary: `Added the product ${created.name}` });
     res.status(201).json(await loadOne(created._id));
 
 }, catalogErrorPolicy));
@@ -332,6 +339,7 @@ productRoutes.put("/:id", adminOnly, asyncRoute(async (req, res) => {
     await StockItem.updateOne({ _id: existing._id }, productCode
       ? { $set: { ...update, productCode } }
       : { $set: update, $unset: { productCode: 1 } });
+    await logActivity({ actor: req.user, area: "products", action: "product.updated", entityType: "StockItem", entityId: existing._id, summary: productChangeSummary(existing, update) });
     res.json(await loadOne(existing._id));
 
 }, catalogErrorPolicy));
@@ -345,6 +353,7 @@ productRoutes.post("/:id/archive", superAdminOnly, asyncRoute(async (req, res) =
       throw new CatalogError(409, "STOCK_HELD", `${product.kitchensHolding} ${product.kitchensHolding === 1 ? "kitchen still holds" : "kitchens still hold"} this product. It can be archived once no kitchen has any left.`);
     }
     await StockItem.updateOne({ _id: product._id }, { $set: { archived: true, archivedAt: new Date(), archivedBy: req.user.sub } });
+    await logActivity({ actor: req.user, area: "products", action: "product.archived", entityType: "StockItem", entityId: product._id, summary: `Archived the product ${product.name}` });
     res.json(await loadOne(product._id));
 
 }, catalogErrorPolicy));
@@ -353,6 +362,7 @@ productRoutes.post("/:id/restore", superAdminOnly, asyncRoute(async (req, res) =
 
     const product = await loadOne(req.params.id);
     await StockItem.updateOne({ _id: product._id }, { $set: { archived: false, archivedAt: null, archivedBy: null } });
+    await logActivity({ actor: req.user, area: "products", action: "product.restored", entityType: "StockItem", entityId: product._id, summary: `Restored the product ${product.name}` });
     res.json(await loadOne(product._id));
 
 }, catalogErrorPolicy));

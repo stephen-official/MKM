@@ -25,6 +25,7 @@ import { transactionRoutes } from "./routes/transactionRoutes.js";
 import { executiveRoutes } from "./routes/executiveRoutes.js";
 import { exportRoutes } from "./routes/exportRoutes.js";
 import { issueRoutes } from "./routes/issueRoutes.js";
+import { activityRoutes } from "./routes/activityRoutes.js";
 import { userRoutes } from "./routes/userRoutes.js";
 import { reportScheduleRoutes } from "./routes/reportScheduleRoutes.js";
 import { productRoutes } from "./routes/productRoutes.js";
@@ -163,6 +164,7 @@ export const PROTECTED_MOUNTS = [
   ["/api/executive", executiveRoutes],
   ["/api/exports", exportRoutes],
   ["/api/issues", issueRoutes],
+  ["/api/activity", activityRoutes],
   ["/api/users", userRoutes],
   ["/api/report-schedules", reportScheduleRoutes]
 ];

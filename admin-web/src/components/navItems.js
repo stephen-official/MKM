@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert
+  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert, ScrollText
 } from "lucide-react";
 
 export const NAV = [
@@ -109,7 +109,9 @@ export const SUPER_WORKSPACE_NAV = [
     tabs: [
       { label: "Users", slug: "users", route: "/users", icon: Users },
       { label: "Feature visibility", slug: "features", route: "/feature-visibility", icon: ToggleRight },
-      { label: "Report schedules", slug: "schedules", route: "/report-schedules", icon: CalendarClock }
+      { label: "Report schedules", slug: "schedules", route: "/report-schedules", icon: CalendarClock },
+      // What changed, who did it, when (Phase 4 H): the app's own log plus the records that already tell their story.
+      { label: "Activity log", slug: "activity", route: "/activity", icon: ScrollText }
     ]
   },
   { label: "Settings", path: "/settings", icon: SlidersHorizontal, section: "Super admin" }

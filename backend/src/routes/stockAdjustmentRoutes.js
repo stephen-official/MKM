@@ -4,11 +4,14 @@ import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
 import { notifyKitchen } from "../realtime.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
+import { StockItem } from "../models/InventoryModels.js";
+import { logActivity } from "../modules/activity/activityLogger.js";
 import { adjustStock, changeStockThreshold, stockAdjustmentInput, openingBalanceInput, recordOpeningBalance, removeStockRecord } from "../modules/stock-adjustments/stockAdjustmentService.js";
 
 export const stockAdjustmentRoutes = express.Router();
 const adminOnly = authorize(["admin"]);
 const superAdminOnly = authorize(["super_admin"]);
+const productName = async (id, session) => (await StockItem.findById(id).select("name").session(session).lean())?.name || "a product";
 
 stockAdjustmentRoutes.post("/opening-balances", superAdminOnly, asyncRoute(async (req, res) => {
   const input = openingBalanceInput(req.body);
@@ -39,7 +42,14 @@ stockAdjustmentRoutes.post("/stock-adjustments", superAdminOnly, asyncRoute(asyn
 stockAdjustmentRoutes.post("/godown-stocks/:id/threshold", adminOnly, asyncRoute(async (req, res) => {
   const session = await mongoose.startSession();
   try {
-    const stock = await stockTransaction(req, session, () => changeStockThreshold({ stockRecordId: req.params.id, thresholdBaseUnit: req.body.thresholdBaseUnit, session }));
+    const stock = await stockTransaction(req, session, async () => {
+      const changed = await changeStockThreshold({ stockRecordId: req.params.id, thresholdBaseUnit: req.body.thresholdBaseUnit, session });
+      if (changed) {
+        await logActivity({ actor: req.user, area: "stock", action: "stock.threshold", kitchenId: changed.godownId, entityType: "GodownStock", entityId: changed._id,
+          summary: `Set the low-stock level of ${await productName(changed.stockItemId, session)} at {kitchen} to ${changed.thresholdBaseUnit}` }, { session });
+      }
+      return changed;
+    });
     if (!req.stockCommandReplayed) notifyKitchen(stock?.godownId, "stock");
     res.json(stock);
   } finally {
@@ -50,7 +60,14 @@ stockAdjustmentRoutes.post("/godown-stocks/:id/threshold", adminOnly, asyncRoute
 stockAdjustmentRoutes.delete("/godown-stocks/:id", adminOnly, asyncRoute(async (req, res) => {
   const session = await mongoose.startSession();
   try {
-    const deletedStock = await stockTransaction(req, session, () => removeStockRecord({ stockRecordId: req.params.id, session }));
+    const deletedStock = await stockTransaction(req, session, async () => {
+      const removed = await removeStockRecord({ stockRecordId: req.params.id, session });
+      if (removed) {
+        await logActivity({ actor: req.user, area: "stock", action: "stock.removed", kitchenId: removed.godownId, entityType: "GodownStock", entityId: removed._id,
+          summary: `Removed the stock record of ${await productName(removed.stockItemId, session)} at {kitchen}; ${removed.qtyBaseUnit} was written off` }, { session });
+      }
+      return removed;
+    });
     if (!deletedStock) return res.status(404).json({ message: "Stock item not found" });
     if (!req.stockCommandReplayed) notifyKitchen(deletedStock.godownId, "stock");
     res.json({ success: true, message: "Stock item removed" });

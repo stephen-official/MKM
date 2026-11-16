@@ -4,6 +4,7 @@ import { Notification } from "../models/FlowModels.js";
 import { io, notifyKitchen } from "../realtime.js";
 import { asyncRoute, fail, forwardError } from "../shared/httpErrors.js";
 import { storePhoto } from "../stock/photoStorage.js";
+import { logActivity } from "../modules/activity/activityLogger.js";
 import { acknowledgeIssue, answerIssue, kitchenIssues, officeIssues, raiseIssue, readOfficeContact, recordWhatsapp, waitingCounts, writeOfficeContact } from "../modules/issues/issueService.js";
 import { ORDER_PHOTO_LIMIT_MB, parseOrderPhoto } from "../modules/collaborative-orders/orderUploadService.js";
 
@@ -44,7 +45,11 @@ issueRoutes.get("/me", kitchenOnly, route(async (req, res) => res.json(await kit
 
 // The office's WhatsApp number: a kitchen reads it to message the office; the super admin sets it. Before /:id.
 issueRoutes.get("/office-contact", authorize(["user", "super_admin"]), route(async (_req, res) => res.json(await readOfficeContact())));
-issueRoutes.put("/office-contact", superAdminOnly, route(async (req, res) => res.json(await writeOfficeContact({ body: req.body, actor: req.user }))));
+issueRoutes.put("/office-contact", superAdminOnly, route(async (req, res) => {
+  const saved = await writeOfficeContact({ body: req.body, actor: req.user });
+  await logActivity({ actor: req.user, area: "settings", action: "settings.office_contact", summary: saved.whatsapp ? "Changed the office WhatsApp number" : "Removed the office WhatsApp number" });
+  return res.json(saved);
+}));
 
 // Super admin: how many are waiting (tab counts, alert strip). Before /:id so "counts" is not read as an id.
 issueRoutes.get("/counts", superAdminOnly, route(async (req, res) => res.json(await waitingCounts({ kitchenId: kitchenId(req) }))));

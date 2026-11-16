@@ -5,6 +5,7 @@ import { authorize } from "../middleware/auth.js";
 import { ReportRun, ReportSchedule } from "../models/ReportScheduleModels.js";
 import { computeNextRun, validateSchedule } from "../executive/schedule.js";
 import { clampPage } from "../utils/pagination.js";
+import { logActivity } from "../modules/activity/activityLogger.js";
 
 export const reportScheduleRoutes = express.Router();
 reportScheduleRoutes.use(authorize(["super_admin"]));
@@ -26,6 +27,7 @@ reportScheduleRoutes.post("/", asyncRoute(async (req, res) => {
 
     const { value } = validateSchedule(req.body);
     const doc = await ReportSchedule.create({ ...value, createdBy: req.user.sub, nextRunAt: computeNextRun(value, new Date()) });
+    await logActivity({ actor: req.user, area: "schedules", action: "schedule.created", entityType: "ReportSchedule", entityId: doc._id, summary: `Created the report schedule ${doc.name}` });
     return res.status(201).json(doc);
 
 }, errorPolicy));
@@ -47,6 +49,7 @@ reportScheduleRoutes.patch("/:id", asyncRoute(async (req, res) => {
       { new: true }
     ).lean();
     if (!updated) return res.status(409).json({ code: "VERSION_CONFLICT", message: "This schedule was changed by someone else. Reload and try again." });
+    await logActivity({ actor: req.user, area: "schedules", action: "schedule.updated", entityType: "ReportSchedule", entityId: updated._id, summary: `Changed the report schedule ${updated.name}${updated.active === false && current.active ? " and paused it" : ""}` });
     return res.json(updated);
 
 }, errorPolicy));
@@ -60,6 +63,7 @@ reportScheduleRoutes.delete("/:id", asyncRoute(async (req, res) => {
       await session.withTransaction(async () => {
         await ReportSchedule.deleteOne({ _id: current._id }, { session });
         await ReportRun.deleteMany({ scheduleId: current._id }, { session });
+        await logActivity({ actor: req.user, area: "schedules", action: "schedule.deleted", entityType: "ReportSchedule", entityId: current._id, summary: `Deleted the report schedule ${current.name}` }, { session });
       });
     } finally {
       await session.endSession();

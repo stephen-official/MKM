@@ -13,6 +13,7 @@ import { adminUserIds, isAdminDoer } from "../utils/doneByAdmin.js";
 import { deepPopulateItem } from "../modules/operations/operationItemPopulation.js";
 import { emitLowStockAlerts, recordConsumption, applyConsumptionEdit, removeConsumption } from "../modules/consumption/consumptionService.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
+import { logActivity } from "../modules/activity/activityLogger.js";
 
 const populatedConsumption = (id, session) => Consumption.findById(id).session(session)
   .populate("userId", "name").populate("godownId", "name").populate(deepPopulateItem);
@@ -80,6 +81,8 @@ consumptionRoutes.patch(
         }
 
         await applyConsumptionEdit({ consumption, items, userId: req.user.sub, session });
+        await logActivity({ actor: req.user, area: "usage", action: "usage.edited", kitchenId: consumption.godownId, entityType: "Consumption", entityId: consumption._id,
+          summary: `Changed the usage record of ${consumption.date} for {kitchen}: now ${items.length} ${items.length === 1 ? "item" : "items"}` }, { session });
         return populatedConsumption(req.params.id, session);
       });
 
@@ -133,7 +136,10 @@ consumptionRoutes.delete(
           throw new Error("Consumption record not found");
         }
 
-        return removeConsumption({ consumption, session });
+        const removed = await removeConsumption({ consumption, session });
+        await logActivity({ actor: req.user, area: "usage", action: "usage.deleted", kitchenId: consumption.godownId, entityType: "Consumption", entityId: consumption._id,
+          summary: `Deleted the usage record of ${consumption.date} for {kitchen} (${(consumption.items || []).length} ${(consumption.items || []).length === 1 ? "item" : "items"}); the stock went back` }, { session });
+        return removed;
       });
 
       // ------------------------------------------------------

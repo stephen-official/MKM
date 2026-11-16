@@ -43,6 +43,8 @@ export const ROUTE_RULES = Object.freeze([
   // Issues: kitchens raise and read their own; the super admin reads and answers all (checked in the router).
   open("*", "/api/issues/*"),
   open("*", "/api/issues"),
+  // The activity log: super admin only (checked in the router).
+  open("GET", "/api/activity"),
   open("*", "/api/users/*"),
   open("*", "/api/users"),
   open("*", "/api/report-schedules/*"),

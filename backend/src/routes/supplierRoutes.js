@@ -2,6 +2,7 @@ import { asyncRoute, typedErrorPolicy } from "../shared/httpErrors.js";
 import express from "express";
 import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
+import { logActivity } from "../modules/activity/activityLogger.js";
 import { Supplier } from "../models/SupplierModel.js";
 
 // Admin-owned supplier records (name + FSSAI licence). Kitchens never call these; they see the
@@ -49,6 +50,7 @@ supplierRoutes.post("/", adminOnly, asyncRoute(async (req, res) => {
 
     const fields = readFields(req.body || {}, true);
     const created = await Supplier.create({ ...fields, createdBy: req.user.sub, updatedBy: req.user.sub });
+    await logActivity({ actor: req.user, area: "suppliers", action: "supplier.created", entityType: "Supplier", entityId: created._id, summary: `Added the supplier ${created.name}` });
     return res.status(201).json(serialize(created));
 
 }, errorPolicy));
@@ -59,6 +61,7 @@ supplierRoutes.put("/:id", adminOnly, asyncRoute(async (req, res) => {
     const fields = readFields(req.body || {}, false);
     const updated = await Supplier.findByIdAndUpdate(req.params.id, { ...fields, updatedBy: req.user.sub }, { new: true, runValidators: true });
     if (!updated) throw fail(404, "Supplier not found");
+    await logActivity({ actor: req.user, area: "suppliers", action: "supplier.updated", entityType: "Supplier", entityId: updated._id, summary: `${updated.active === false ? "Archived" : "Changed the details of"} the supplier ${updated.name}` });
     return res.json(serialize(updated));
 
 }, errorPolicy));

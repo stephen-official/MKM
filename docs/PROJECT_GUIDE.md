@@ -101,6 +101,7 @@ realtime.js      io proxy so routes can emit without importing server.js
 | `/api/product-ledger` | productLedgerRoutes | Per-item movement history |
 | `/api/transactions` | transactionRoutes | Admin Transactions page: every usage record, purchase (shared orders + old buying list) and transfer in a period (`?from&to`, business dates, ≤366 days), one row per record |
 | `/api/issues` | issueRoutes | Issues: a kitchen raises damaged stock, a message or an equipment repair (`POST /`, `/photos`) and reads its own (`GET /me`); the super admin lists (`GET /?kind&status`), counts what waits (`GET /counts`), marks one being looked at (`POST /:id/acknowledge`) and answers it (`POST /:id/answer`). Records only; errors are `{ code, message }` |
+| `/api/activity` | activityRoutes | Activity log page: what changed, who, when, in plain sentences, for a period (`?from&to`, business dates, ≤366 days); super admin only; follows the kitchen picker |
 | `/api/features` | featureRoutes | Feature flags, overrides, audit |
 | `/api/executive` | executiveRoutes | Executive report JSON + `export.xlsx` / `export.pdf` (super-admin) |
 | `/api/users` | userRoutes | User management (super-admin) |
