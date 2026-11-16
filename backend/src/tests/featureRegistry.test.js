@@ -5,7 +5,7 @@ import { FEATURE_KEYS, ROUTE_RULES, classifyRoute, describeFeature, isFeatureKey
 test("feature keys are exactly the admin modules", () => {
   assert.deepEqual(FEATURE_KEYS, [
     "products", "inventory", "indent", "purchase-orders", "stock-distribution", "godowns",
-    "transfer-stock", "requests", "consumption", "reports", "product-ledger"
+    "transfer-stock", "requests", "consumption", "reports", "product-ledger", "transactions"
   ]);
   assert.equal(isFeatureKey("executive-report"), false);
   assert.equal(isFeatureKey("__proto__"), false);
@@ -59,6 +59,7 @@ const cases = [
   ["POST", "/api/requests/abc/approve", "requests"],
   ["GET", "/api/product-ledger/godowns", "product-ledger"],
   ["GET", "/api/product-ledger/abc", "product-ledger"],
+  ["GET", "/api/transactions", "transactions"],
   ["GET", "/api/reports/indents/export/excel", "reports"],
   ["HEAD", "/api/reports/indents", "reports"],
   ["GET", "/api/notifications", "open"],

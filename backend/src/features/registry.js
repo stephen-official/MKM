@@ -13,7 +13,8 @@ export const FEATURES = Object.freeze([
   { key: "requests", label: "Usage Approvals", navPath: "/requests", audiences: ["admin", "kitchen"] },
   { key: "consumption", label: "Usage Records", navPath: "/consumption", audiences: ["admin", "kitchen"] },
   { key: "reports", label: "Exports", navPath: "/reports", audiences: ["admin"] },
-  { key: "product-ledger", label: "Product Ledger", navPath: "/product-ledger", audiences: ["admin"] }
+  { key: "product-ledger", label: "Product Ledger", navPath: "/product-ledger", audiences: ["admin"] },
+  { key: "transactions", label: "Transactions", navPath: "/transactions", audiences: ["admin"] }
 ]);
 
 export const FEATURE_KEYS = FEATURES.map((feature) => feature.key);
@@ -187,7 +188,8 @@ export const ROUTE_RULES = Object.freeze([
   feature("GET", "/api/product-ledger/godowns", ["product-ledger"], "read"),
   feature("GET", "/api/product-ledger/products", ["product-ledger"], "read"),
   feature("GET", "/api/product-ledger/:productId/export/excel", ["product-ledger"], "read"),
-  feature("GET", "/api/product-ledger/:productId", ["product-ledger"], "read")
+  feature("GET", "/api/product-ledger/:productId", ["product-ledger"], "read"),
+  feature("GET", "/api/transactions", ["transactions"], "read")
 ]);
 
 export const normalizePath = (raw) => {

@@ -99,6 +99,7 @@ realtime.js      io proxy so routes can emit without importing server.js
 | `/api/reports` | reportRoutes | Generic per-entity listings and Excel exports |
 | `/api/indent-requests` | indentRequestRoutes | Kitchen indent requests: create, confirm, reject, receive |
 | `/api/product-ledger` | productLedgerRoutes | Per-item movement history |
+| `/api/transactions` | transactionRoutes | Admin Transactions page: every usage record, purchase (shared orders + old buying list) and transfer in a period (`?from&to`, business dates, ≤366 days), one row per record |
 | `/api/features` | featureRoutes | Feature flags, overrides, audit |
 | `/api/executive` | executiveRoutes | Executive report JSON + `export.xlsx` / `export.pdf` (super-admin) |
 | `/api/users` | userRoutes | User management (super-admin) |
@@ -142,7 +143,7 @@ The README states the *intended* rule: "requesting or approving supplies does no
 Legacy `DailyUsage` rows can be moved into the unified log with `npm --prefix backend run migrate-usage-log` (dry run; add `-- --apply` explicitly). The dry run also lists every active-kitchen/daily-use-product pair without a stock row. Enter real opening balances before rollout; the migration intentionally does not invent quantities.
 
 ### Feature visibility (feature flags)
-- **Single source of truth:** `features/registry.js`. `FEATURES` lists the 10 toggleable keys: inventory, indent, purchase-orders, stock-distribution, godowns, transfer-stock, requests, consumption, reports, product-ledger. `ROUTE_RULES` maps every HTTP route to `open`, `lookup` or `feature(…)`.
+- **Single source of truth:** `features/registry.js`. `FEATURES` lists the 12 toggleable keys: products, inventory, indent, purchase-orders, stock-distribution, godowns, transfer-stock, requests, consumption, reports, product-ledger, transactions. `ROUTE_RULES` maps every HTTP route to `open`, `lookup` or `feature(…)`.
 - `featureGate.js` enforces it. A disabled feature returns **403** `{ code: "FEATURE_DISABLED", feature, message }`. **Any path under a protected mount that the registry does not classify returns 404 (fail closed).**
 - `featureRouteCoverage.test.js` fails if a route is missing from the registry or a rule matches no route. **Every new route must be added to the registry.**
 - How flags combine: super_admin is never gated. For admins: defaults, then the global flags, then that user's override. For kitchen users: defaults, then the kitchen's override, then the user's override. Every default is `true`.
@@ -199,6 +200,7 @@ New endpoints return `{ code: "SCREAMING_SNAKE_CASE", message, ...details }`. Ol
 | Consumption | View, edit or delete the unified usage log; edits and deletes synchronize stock. **Corrections** tab (`pages/consumption/CorrectionsPanel.jsx`): each kitchen ask in two or three plain lines (`correctionSummary.js`, tested), a Details modal with the before/after table, Approve (applies the change and reloads the records) or Reject with a note |
 | Reports | Generic per-entity record browser with Excel export |
 | Product Ledger | Movement history of one item in one godown |
+| Transactions | Reports tab: every usage record, purchase and transfer in a period, one row per record; tabs All · Usage · Purchases · Transfers, filters, Excel export |
 | Executive Report* | KPI dashboard, charts, kitchen comparison, Excel/PDF export |
 | Feature Visibility* | Toggle pages globally, per kitchen or per user; change history |
 | Users* | Create users, change role or kitchen, deactivate, send password reset |

@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BookOpen, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store
+  ArrowLeftRight, BookOpen, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store
 } from "lucide-react";
 
 export const NAV = [
@@ -13,7 +13,8 @@ export const NAV = [
   { label: "Usage Approvals", path: "/requests", icon: ClipboardCheck, feature: "requests", section: "Usage" },
   { label: "Usage Records", path: "/consumption", icon: Utensils, feature: "consumption", section: "Usage" },
   { label: "Exports", path: "/reports", icon: ChartColumn, feature: "reports", section: "Records" },
-  { label: "Product Ledger", path: "/product-ledger", icon: BookOpen, feature: "product-ledger", section: "Records" }
+  { label: "Product Ledger", path: "/product-ledger", icon: BookOpen, feature: "product-ledger", section: "Records" },
+  { label: "Transactions", path: "/transactions", icon: ReceiptText, feature: "transactions", section: "Records" }
 ];
 
 /** Super-admin-only pages. They are not feature flags and cannot be disabled. */
@@ -77,6 +78,8 @@ export const WORKSPACE_NAV = [
   {
     label: "Reports", path: "/records", icon: ChartColumn, section: "Workspace",
     tabs: [
+      // Every usage record, purchase and transfer, one row per record (HungerHunt Transactions; Anand, 2026-11-14).
+      { label: "Transactions", slug: "transactions", route: "/transactions", feature: "transactions" },
       { label: "Reports & exports", slug: "reports", route: "/reports", feature: "reports" },
       { label: "Product ledger", slug: "ledger", route: "/product-ledger", feature: "product-ledger" }
     ]

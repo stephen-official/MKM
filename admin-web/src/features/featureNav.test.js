@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSections, phoneTabs, disabledFeatureForPath, firstAllowedPath, isPathAllowed } from "./featureNav.js";
 
 const all = { products: true, inventory: true, indent: true, "purchase-orders": true, "stock-distribution": true, godowns: true,
-  "transfer-stock": true, requests: true, consumption: true, reports: true, "product-ledger": true };
+  "transfer-stock": true, requests: true, consumption: true, reports: true, "product-ledger": true, transactions: true };
 
 describe("featureNav", () => {
   it("admins lose disabled items and never see the Executive section", () => {
@@ -30,7 +30,7 @@ describe("featureNav", () => {
     expect(buildSections({ flags: all, role: "admin" }).flatMap((s) => s.items).some((i) => i.path === "/settings")).toBe(false);
   });
   it("empty sections are dropped", () => {
-    const flags = { ...all, reports: false, consumption: false, requests: false, "product-ledger": false, "transfer-stock": false };
+    const flags = { ...all, reports: false, consumption: false, requests: false, "product-ledger": false, "transfer-stock": false, transactions: false };
     const titles = buildSections({ flags, role: "admin" }).map((s) => s.title);
     expect(titles).toEqual(["Workspace"]);
   });

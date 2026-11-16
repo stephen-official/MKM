@@ -21,6 +21,7 @@ import { procurementRoutes } from "./routes/procurementRoutes.js";
 import { reportRoutes } from "./routes/reportRoutes.js";
 import { indentRequestRoutes } from "./routes/indentRequestRoutes.js";
 import { productLedgerRoutes } from "./routes/productLedgerRoutes.js";
+import { transactionRoutes } from "./routes/transactionRoutes.js";
 import { executiveRoutes } from "./routes/executiveRoutes.js";
 import { exportRoutes } from "./routes/exportRoutes.js";
 import { userRoutes } from "./routes/userRoutes.js";
@@ -156,6 +157,7 @@ export const PROTECTED_MOUNTS = [
   ["/api/operations", operationsRoutes],
   ["/api/indent-requests", indentRequestRoutes],
   ["/api/product-ledger", productLedgerRoutes],
+  ["/api/transactions", transactionRoutes],
   ["/api/features", featureRoutes],
   ["/api/executive", executiveRoutes],
   ["/api/exports", exportRoutes],
