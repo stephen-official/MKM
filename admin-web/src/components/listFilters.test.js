@@ -35,6 +35,12 @@ describe("facets and narrowing", () => {
     expect(applyMulti(rows, { kitchen: ["Junior"], role: [] }, getters).length).toBe(2);
     expect(applyMulti(rows, { kitchen: ["Junior", "Main"], role: ["user"] }, getters).length).toBe(2);
   });
+  it("handles a row with several values (an order on more than one kitchen)", () => {
+    const orders = [{ k: ["A", "B"] }, { k: ["B"] }, { k: [] }];
+    expect(facetOptions(orders, (o) => o.k)).toEqual([{ value: "B", label: "B", count: 2 }, { value: "A", label: "A", count: 1 }]);
+    expect(applyMulti(orders, { kitchen: ["A"] }, { kitchen: (o) => o.k }).length).toBe(1);
+    expect(applyMulti(orders, { kitchen: ["A", "B"] }, { kitchen: (o) => o.k }).length).toBe(2);
+  });
   it("counts what is narrowing the list", () => {
     expect(activeCount({ a: ["x", "y"], b: [] }, { from: "2026-11-01", to: "" })).toBe(3);
     expect(activeCount()).toBe(0);

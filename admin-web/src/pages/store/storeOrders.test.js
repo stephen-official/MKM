@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAddKitchens, canLeave, kitchensToJoin, orderProgress, ordersIn, viewCounts, viewOf } from "./storeOrders.js";
+import { canAddKitchens, canLeave, kitchenNamesOf, kitchensToJoin, matchesSearch, orderProgress, ordersIn, viewCounts, viewOf } from "./storeOrders.js";
 
 const now = new Date("2026-10-20T06:00:00Z");
 const line = (extra = {}) => ({ approvedAt: "2026-10-18T00:00:00Z", ...extra });
@@ -52,5 +52,21 @@ describe("store orders", () => {
     expect(canLeave(order, { godownId: { _id: "b" }, approvedAt: "x", items: [] })).toBe(false);
     expect(canLeave(order, { godownId: { _id: "b" }, items: [{ approvedAt: "x" }] })).toBe(false);
     expect(canLeave({ ...order, status: "closed" }, { godownId: { _id: "b" }, items: [] })).toBe(false);
+  });
+});
+
+describe("store orders toolbar", () => {
+  const o = order("open", [{ godownId: { name: "Junior Kitchen" }, items: [] }, { godownId: { name: "Main Kitchen" }, items: [] }, { godownId: { name: "Junior Kitchen" }, items: [] }], { orderNo: "PO-0042", createdByGodown: { name: "Central Store" } });
+  it("lists each kitchen on an order once", () => {
+    expect(kitchenNamesOf(o)).toEqual(["Junior Kitchen", "Main Kitchen"]);
+    expect(kitchenNamesOf(undefined)).toEqual([]);
+  });
+  it("searches the title, number, starter, kitchens and items, ignoring case", () => {
+    expect(matchesSearch(o, "", "Order for Mon")).toBe(true);
+    expect(matchesSearch(o, "po-0042", "Order for Mon")).toBe(true);
+    expect(matchesSearch(o, "central", "")).toBe(true);
+    expect(matchesSearch(o, "main kit", "")).toBe(true);
+    expect(matchesSearch(o, "rice", "", ["Basmati Rice"])).toBe(true);
+    expect(matchesSearch(o, "dal", "", ["Basmati Rice"])).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileSpreadsheet, Search } from "lucide-react";
+import { FileSpreadsheet } from "lucide-react";
 import { api } from "../api.js";
 import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
@@ -17,6 +17,9 @@ import {
   Tabs } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
+import { ListToolbar } from "../components/ListToolbar.jsx";
+import { useListFilters } from "../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
 import { fmtDate } from "./shared/format.js";
 import { ConsumptionDetail } from "./consumption/ConsumptionDetail.jsx";
 import { exportAllRecords, exportRecord } from "./consumption/exportExcel.js";
@@ -32,6 +35,8 @@ import {
   recordDisplayDate
 } from "./consumption/helpers.js";
 
+// What each ticked filter reads from a usage record.
+const RECORD_FACETS = { kitchen: (r) => r.godownId?.name || "", by: (r) => r.userId?.name || "" };
 const PAGE_SIZE = 200;
 const labelFor = () => "Usage";
 
@@ -42,16 +47,17 @@ export const ConsumptionPage = () => {
   const [rows, setRows] = useState([]);
   const [inventoryItems, setInventoryItems] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
+  const filters = useListFilters({ multi: ["kitchen", "by"], scalar: ["from", "to"] });
+  const searchQuery = filters.query;
+  const fromDate = filters.scalar.from;
+  const toDate = filters.scalar.to;
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [editingRecordId, setEditingRecordId] = useState(null);
   const [editItems, setEditItems] = useState([]);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [pageState, setPageState] = useState({ key: "", limit: PAGE_SIZE });
   // Kitchens' corrections (reopening a "no usage" day, changing a record) are answered on the Issues page.
 
   const load = useCallback(async (isCancelled = () => false) => {
@@ -84,7 +90,8 @@ export const ConsumptionPage = () => {
   }, [load]);
   useKitchenRefetch(() => { load(); });
 
-  const processedRows = useMemo(() => {
+  // The search and dates narrow first; the ticked kitchens and people narrow further. The panel's options come from what is left.
+  const base = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return rows
       .filter((r) => {
@@ -99,6 +106,12 @@ export const ConsumptionPage = () => {
       })
       .sort(compareRecords);
   }, [rows, fromDate, toDate, searchQuery]);
+  const processedRows = useMemo(() => applyMulti(base, filters.multi, RECORD_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, RECORD_FACETS.kitchen) },
+    { key: "by", legend: "Recorded by", chip: "By", options: facetOptions(base, RECORD_FACETS.by) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi, scalar: filters.scalar, scalarLabels: { from: (v) => `From ${v}`, to: (v) => `To ${v}` } });
 
   /* The record shown in the detail IS the highlighted one: fall back to the first
      visible record whenever the selection is missing or filtered out. */
@@ -118,10 +131,6 @@ export const ConsumptionPage = () => {
     setSelectedId(id);
   };
 
-  const resetLimit = (setter) => (value) => {
-    setter(value);
-    setLimit(PAGE_SIZE);
-  };
 
   const startEditing = () => {
     setEditingRecordId(activeRecord._id);
@@ -227,8 +236,11 @@ export const ConsumptionPage = () => {
     { label: "Unit", value: ({ item }) => item.stockItemId?.unitId?.symbol || "" }
   ];
 
+  // How many records show: back to the first page whenever a filter changes (the count belongs to one filter set).
+  const filterKey = JSON.stringify([filters.query, filters.multi, filters.scalar]);
+  const limit = pageState.key === filterKey ? pageState.limit : PAGE_SIZE;
   const visibleRows = processedRows.slice(0, limit);
-  const filtered = Boolean(searchQuery.trim() || fromDate || toDate);
+  const filtered = filters.filtered;
 
   const railEmpty = (
     <EmptyState title={filtered ? "No matching records" : "No records yet"}>
@@ -264,54 +276,29 @@ export const ConsumptionPage = () => {
         title="Usage Records"
         subtitle="Review, correct and export kitchen usage."
         actions={(
-          <>
-            <TableExport name="Usage records" columns={exportColumns} rows={exportRows} disabled={loading || Boolean(loadError) || !exportRows.length}
-              filters={[{ label: "Search", value: searchQuery.trim() }, { label: "From", value: fromDate }, { label: "To", value: toDate }]} />
-            <Button variant="success" onClick={exportAll} disabled={loading || Boolean(loadError)}>
-              <FileSpreadsheet size={16} /> Usage report
-            </Button>
-          </>
-        )}
-      >
-        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-          <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
-          <input
-            type="search"
-            placeholder="Search user or godown"
-            aria-label="Search by user or godown"
-            value={searchQuery}
-            onChange={(e) => resetLimit(setSearchQuery)(e.target.value)}
-            style={{ width: 210, paddingLeft: 36 }}
-          />
-        </div>
-        <DateField
-          
-          aria-label="From date"
-          value={fromDate}
-          max={toDate || undefined}
-          onChange={(e) => resetLimit(setFromDate)(e.target.value)}
-        />
-        <span className="page-subtitle" style={{ margin: 0 }}>to</span>
-        <DateField
-          
-          aria-label="To date"
-          value={toDate}
-          min={fromDate || undefined}
-          onChange={(e) => resetLimit(setToDate)(e.target.value)}
-        />
-        {(fromDate || toDate) && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setFromDate("");
-              setToDate("");
-              setLimit(PAGE_SIZE);
-            }}
-          >
-            Clear
+          <Button variant="success" onClick={exportAll} disabled={loading || Boolean(loadError)}>
+            <FileSpreadsheet size={16} /> Usage report
           </Button>
         )}
-      </PageHeader>
+      />
+
+      <ListToolbar
+        search={{ value: filters.query, onChange: filters.setQuery, label: "Search by user or godown", placeholder: "Search user or godown" }}
+        groups={groups} multi={filters.multi} onToggle={filters.toggle}
+        chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+        shown={processedRows.length} total={rows.length} loading={loading && !rows.length}
+        panelExtra={(
+          <div className="lt-group">
+            <span className="lt-legend">Dates</span>
+            <div style={{ display: "grid", gap: 8 }}>
+              <DateField aria-label="From date" value={fromDate} max={toDate || undefined} onChange={(e) => filters.setScalar("from", e.target.value)} />
+              <DateField aria-label="To date" value={toDate} min={fromDate || undefined} onChange={(e) => filters.setScalar("to", e.target.value)} />
+            </div>
+          </div>
+        )}>
+        <TableExport name="Usage records" columns={exportColumns} rows={exportRows} disabled={loading || Boolean(loadError) || !exportRows.length}
+          filters={[...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: searchQuery.trim() }]} />
+      </ListToolbar>
 
       <SplitView
         rail={
@@ -339,7 +326,7 @@ export const ConsumptionPage = () => {
                     </RailItem>
                   )),
                   processedRows.length > limit && (
-                    <Button key="more" variant="ghost" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+                    <Button key="more" variant="ghost" onClick={() => setPageState({ key: filterKey, limit: limit + PAGE_SIZE })}>
                       Show more ({processedRows.length - limit} remaining)
                     </Button>
                   )

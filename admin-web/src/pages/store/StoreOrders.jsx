@@ -7,10 +7,13 @@ import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { useFeatureFlags } from "../../features/FeatureFlagsContext.js";
 import { Badge, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { StepTracker } from "../planning/PlanningCard.jsx";
 import { allItems, kitchenCount, orderTitle } from "../planning/planning.js";
 import { lineDelivery, lineLabel, shareStage } from "../sharedOrders/sharedOrders.js";
-import { canAddKitchens, canLeave, ordersIn, orderProgress, viewCounts } from "./storeOrders.js";
+import { canAddKitchens, canLeave, kitchenNamesOf, matchesSearch, ordersIn, orderProgress, viewCounts } from "./storeOrders.js";
 import { arrivingLines } from "./receiving.js";
 import { ReceiveDialog } from "./ReceiveDialog.jsx";
 import { JoinOrderDialog } from "./JoinOrderDialog.jsx";
@@ -38,6 +41,8 @@ const EXPORT_COLUMNS = [
   { label: "Item", value: ({ line }) => line.stockItemId?.name || "Product" },
   { label: "Quantity", value: ({ line }) => lineLabel(line) }
 ];
+// What each ticked filter reads from an order.
+const ORDER_FACETS = { kitchen: kitchenNamesOf, by: (order) => order.createdByGodown?.name || "", urgent: (order) => (order.emergency ? "Urgent" : "") };
 const VIEW_LABELS = { ongoing: "Ongoing", delivered: "Delivered", cancelled: "Cancelled" };
 
 function OrderCard({ order, now, open, onToggle, onReceive, onJoin, onLeave }) {
@@ -159,7 +164,17 @@ export const StoreOrders = () => {
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(timer); }, []);
 
   const counts = useMemo(() => viewCounts(orders, now), [orders, now]);
-  const list = useMemo(() => ordersIn(orders, view, now), [orders, view, now]);
+  const filters = useListFilters({ multi: ["kitchen", "by", "urgent"] });
+  // The search narrows first; the ticked kitchens, starters and Urgent narrow further. The panel's options come from what is left.
+  const inView = useMemo(() => ordersIn(orders, view, now), [orders, view, now]);
+  const base = useMemo(() => inView.filter((order) => matchesSearch(order, filters.query, orderTitle(order), allItems(order).map((item) => item.name))), [inView, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, ORDER_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, ORDER_FACETS.kitchen) },
+    { key: "by", legend: "Started by", chip: "By", options: facetOptions(base, ORDER_FACETS.by) },
+    { key: "urgent", legend: "Urgency", chip: "", options: facetOptions(base, ORDER_FACETS.urgent) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
   // The kitchen leaves the way it would from its own app (DELETE /:id/contributions/me), named with X-Act-As-Kitchen.
   const leave = async (order, share) => {
     const kitchenId = String(share.godownId?._id || share.godownId);
@@ -184,18 +199,26 @@ export const StoreOrders = () => {
           <h3 style={{ margin: 0, fontSize: 15 }}>Orders</h3>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Shared orders from gathering to delivery, for the kitchen chosen in the side menu.</p>
         </div>
-        <TableExport name="Orders" columns={EXPORT_COLUMNS} rows={exportRows(list, now)} disabled={loading && !orders.length}
-          filters={[{ label: "Show", value: VIEW_LABELS[view] }]} />
       </div>
-      <Tabs label="Order view" value={view} onChange={setView} items={[
+      <Tabs label="Order view" value={view} onChange={(next) => { setView(next); filters.resetMulti(); }} items={[
         { value: "ongoing", label: "Ongoing", count: counts.ongoing },
         { value: "delivered", label: "Delivered", count: counts.delivered },
         { value: "cancelled", label: "Cancelled", count: counts.cancelled }
       ]} />
+      <div style={{ paddingTop: 12 }}>
+        <ListToolbar
+          search={{ value: filters.query, onChange: filters.setQuery, label: "Search orders", placeholder: "Search orders, kitchens or items" }}
+          groups={groups} multi={filters.multi} onToggle={filters.toggle}
+          chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+          shown={list.length} total={inView.length} loading={loading && !orders.length}>
+          <TableExport name="Orders" columns={EXPORT_COLUMNS} rows={exportRows(list, now)} disabled={loading && !orders.length}
+            filters={[{ label: "Show", value: VIEW_LABELS[view] }, ...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+        </ListToolbar>
+      </div>
       <div style={{ paddingTop: 16 }}>
         {loadError && !orders.length ? <ErrorState message={loadError} onRetry={load} />
           : loading && !orders.length ? <LoadingState label="Loading orders…" />
-          : list.length === 0 ? <EmptyState title={EMPTY[view][0]}>{EMPTY[view][1]}</EmptyState>
+          : list.length === 0 ? <EmptyState title={filters.filtered ? "No orders match" : EMPTY[view][0]}>{filters.filtered ? "Try a different search or fewer filters." : EMPTY[view][1]}</EmptyState>
           : (
             <ul className="pl-cards" aria-label="Orders">
               {list.map((order) => <OrderCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)} onReceive={isSuperAdmin ? (target, share) => setReceiving({ order: target, share }) : undefined} onJoin={isSuperAdmin ? setJoining : undefined} onLeave={isSuperAdmin ? leave : undefined} />)}

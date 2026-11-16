@@ -29,17 +29,22 @@ export const toggleValue = (values, value) => (values.includes(value) ? values.f
 export const facetOptions = (rows = [], valueOf, labelOf = (value) => value) => {
   const counts = new Map();
   rows.forEach((row) => {
-    const value = valueOf(row);
-    if (value === undefined || value === null || value === "") return;
-    counts.set(String(value), (counts.get(String(value)) || 0) + 1);
+    // A row may carry several values (an order on three kitchens): it counts once under each.
+    const found = valueOf(row);
+    [...new Set((Array.isArray(found) ? found : [found]).filter((value) => value !== undefined && value !== null && value !== "").map(String))]
+      .forEach((value) => counts.set(value, (counts.get(value) || 0) + 1));
   });
   return [...counts].map(([value, count]) => ({ value, label: labelOf(value), count }))
     .sort((a, b) => b.count - a.count || String(a.label).localeCompare(String(b.label)));
 };
 
-/** Rows that match every facet that has something ticked (within a facet, any ticked value matches). */
+/** Rows that match every facet that has something ticked (within a facet, any ticked value matches; a row may carry several values). */
 export const applyMulti = (rows = [], multi = {}, valueOf = {}) => rows.filter((row) =>
-  Object.entries(multi).every(([name, values]) => !values.length || values.includes(String(valueOf[name](row)))));
+  Object.entries(multi).every(([name, values]) => {
+    if (!values.length) return true;
+    const found = valueOf[name](row);
+    return (Array.isArray(found) ? found : [found]).some((value) => values.includes(String(value)));
+  }));
 
 /** How many things are narrowing the list (not counting the search box). */
 export const activeCount = (multi = {}, scalar = {}) =>

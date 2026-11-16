@@ -63,3 +63,17 @@ export const canLeave = (order, share) => order?.status === "open"
   && idOf(share?.godownId) !== idOf(order?.createdByGodown)
   && !share?.approvedAt
   && !(share?.items || []).some((line) => line.approvedAt);
+
+/* --- the shared list toolbar on Store › Orders --- */
+
+/** The kitchens on an order (names), for the Kitchen filter. An order on several kitchens belongs under each. */
+export const kitchenNamesOf = (order) => [...new Set((order?.contributions || []).map((share) => share.godownId?.name).filter(Boolean))];
+
+/** What the search box looks at: the order's title and number, who started it, its kitchens and its items. */
+export const orderSearchText = (order, title = "", itemNames = []) => [title, order?.orderNo, order?.createdByGodown?.name, ...kitchenNamesOf(order), ...itemNames]
+  .filter(Boolean).join(" ").toLowerCase();
+
+export const matchesSearch = (order, query, title, itemNames) => {
+  const needle = String(query || "").trim().toLowerCase();
+  return !needle || orderSearchText(order, title, itemNames).includes(needle);
+};

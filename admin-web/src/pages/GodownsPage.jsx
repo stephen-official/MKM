@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
-import { Search, FileSpreadsheet, Plus, ChevronDown } from "lucide-react";
+import { FileSpreadsheet, Plus, ChevronDown } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
 import { ALL_KITCHENS, getSelectedKitchen, useKitchenColumn, useKitchenRefetch } from "../kitchenScope.js";
@@ -11,6 +11,9 @@ import {
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
+import { ListToolbar } from "../components/ListToolbar.jsx";
+import { useListFilters } from "../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
 import { stockQuantityLabel } from "./procurementPackaging.js";
 import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } from "./openingBalance.js";
 import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
@@ -24,6 +27,10 @@ import { AdjustDialog } from "./godowns/AdjustDialog.jsx";
 import { HistoryDialog } from "./godowns/HistoryDialog.jsx";
 
 const ROW_LIMIT = 100;
+// One row per product (side by side counts products, not kitchen-by-product rows).
+const uniqueProducts = (rows) => [...new Map(rows.map((row) => [String(idOf(row.stockItemId)), row])).values()];
+// What each ticked filter reads from a stock row.
+const STOCK_FACETS = { group: (row) => row.stockItemId?.stockGroupId?.name || "General", kitchen: (row) => String(idOf(row.godownId)) };
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const fmtQty = (value) => Number(value || 0).toLocaleString("en-IN");
@@ -53,7 +60,8 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const showKitchen = useKitchenColumn();
   const [layout, setLayout] = useState("side"); // under All kitchens: "side" (a column per kitchen) or "list" (one long list)
   const [openRows, setOpenRows] = useState(() => new Set());
-  const [searchQuery, setSearchQuery] = useState("");
+  const filters = useListFilters({ multi: ["group", "kitchen"] });
+  const searchQuery = filters.query;
   const [dialog, setDialog] = useState(null); // { kind: "adjust" | "history", product, options, fixedKitchenId }
   const [busyRow, setBusyRow] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -94,27 +102,36 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   useEffect(() => { loadData(); }, [loadData]);
   useKitchenRefetch(loadData);
 
-  useEffect(() => { setShowAll(false); }, [view, filter, searchQuery, layout]);
+  const filterKey = JSON.stringify([view, filter, filters.query, filters.multi, layout]);
+  useEffect(() => { setShowAll(false); }, [filterKey]);
 
   // Soonest expiry per kitchen and product (whole days), the chip numbers, and what the stock is worth.
   const expiry = useMemo(() => soonestExpiry(batches), [batches]);
-  const rowCounts = useMemo(() => levelCounts(stocks, expiry), [stocks, expiry]);
+  // The ticked groups and kitchens narrow the rows first; tiles, chips, the table and the export all follow them.
+  // A kitchen can only be ticked in the long list (side by side already has a column per kitchen).
+  const pivoted = showKitchen && layout === "side";
+  const scoped = useMemo(() => applyMulti(stocks, { group: filters.multi.group, kitchen: pivoted || !showKitchen ? [] : filters.multi.kitchen }, STOCK_FACETS), [stocks, filters.multi, pivoted, showKitchen]);
+  const rowCounts = useMemo(() => levelCounts(scoped, expiry), [scoped, expiry]);
   const value = useMemo(() => stockValue(batches), [batches]);
   const shelf = useMemo(() => mostUsedShelf(batches), [batches]);
   // Expired or expiring within the default window, for the tab count; the panel itself lets the admin widen the window.
   const expiringCount = useMemo(() => expiringBatches(batches).length, [batches]);
-  const activeStocks = useMemo(() => visibleLevels(stocks, { query: searchQuery, filter, expiry }), [stocks, searchQuery, filter, expiry]);
+  const activeStocks = useMemo(() => visibleLevels(scoped, { query: searchQuery, filter, expiry }), [scoped, searchQuery, filter, expiry]);
   const visibleStocks = showAll ? activeStocks : activeStocks.slice(0, ROW_LIMIT);
   const openingProducts = eligibleOpeningProducts(products, stocks, batches, openingForm?.godownId);
-  const pivoted = showKitchen && layout === "side";
   const pivotColumns = useMemo(() => pivotKitchens(godowns), [godowns]);
-  const pivotRows = useMemo(() => (pivoted ? pivotLevels(stocks, { query: searchQuery, filter, expiry }) : []), [pivoted, stocks, searchQuery, filter, expiry]);
+  const pivotRows = useMemo(() => (pivoted ? pivotLevels(scoped, { query: searchQuery, filter, expiry }) : []), [pivoted, scoped, searchQuery, filter, expiry]);
   // Side by side, every number counts products (a row each), not kitchen-by-product rows.
   const counts = useMemo(() => (pivoted
-    ? Object.fromEntries(FILTERS.map((key) => [key, pivotLevels(stocks, { filter: key, expiry }).length]))
-    : rowCounts), [pivoted, stocks, expiry, rowCounts]);
+    ? Object.fromEntries(FILTERS.map((key) => [key, pivotLevels(scoped, { filter: key, expiry }).length]))
+    : rowCounts), [pivoted, scoped, expiry, rowCounts]);
   const pivotShown = showAll ? pivotRows : pivotRows.slice(0, ROW_LIMIT);
   const shownCount = pivoted ? pivotRows.length : activeStocks.length;
+  const groupOptions = useMemo(() => [
+    { key: "group", legend: "Product group", chip: "", options: facetOptions(pivoted ? uniqueProducts(stocks) : stocks, STOCK_FACETS.group) },
+    ...(showKitchen && !pivoted ? [{ key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(stocks, STOCK_FACETS.kitchen, (id) => godowns.find((g) => String(g._id) === id)?.name || id) }] : []),
+  ], [stocks, godowns, showKitchen, pivoted]);
+  const chips = buildChips({ groups: groupOptions, multi: { group: filters.multi.group, kitchen: pivoted ? [] : filters.multi.kitchen } });
   const kitchenName = !showKitchen ? godowns[0]?.name || "" : "";
   const setFilter = (next) => setSearchParams((previous) => { const params = new URLSearchParams(previous); if (next === "all") params.delete("filter"); else params.set("filter", next); return params; }, { replace: true });
   const toggleRow = (id) => setOpenRows((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -203,7 +220,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
 
   const switchView = (next) => {
     setView(next);
-    setSearchQuery("");
+    filters.setQuery("");
   };
 
   const openOpeningBalance = () => {
@@ -242,7 +259,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     body = <ErrorState message={loadError} onRetry={loadData} />;
   } else if (shownCount === 0) {
     body = (
-      <EmptyState title={searchQuery.trim() ? "No items match your search" : "No stock items in this view"}>
+      <EmptyState title={filters.filtered ? "No items match" : "No stock items in this view"}>
         {filter === "all" ? "Stock appears here once it is distributed to a kitchen." : "Nothing matches this filter."}
       </EmptyState>
     );
@@ -365,12 +382,6 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             <Button variant="dark" size="sm" onClick={downloadMasterExcel} disabled={loading}>
               <FileSpreadsheet size={14} /> Master Excel
             </Button>
-            <TableExport name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
-              filters={[
-                { label: "Kitchen", value: kitchenName },
-                { label: "Show", value: CHIPS.find(([key]) => key === filter)?.[1] && filter !== "all" ? CHIPS.find(([key]) => key === filter)[1] : "" },
-                { label: "Search", value: searchQuery.trim() }
-              ]} />
           </>
         }
       >
@@ -403,15 +414,20 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
           )}
           <div className="levels-controls">
             <Tabs label="Stock filter" value={filter} onChange={setFilter} items={CHIPS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-              <Search size={14} aria-hidden="true" style={{ position: "absolute", left: 10, color: "var(--muted-soft)" }} />
-              <input
-                type="search" aria-label="Search item or group" placeholder="Search item or group..."
-                value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-                style={{ paddingLeft: 30, width: 220 }}
-              />
-            </div>
           </div>
+          <ListToolbar
+            search={{ value: filters.query, onChange: filters.setQuery, label: "Search item or group", placeholder: "Search item or group..." }}
+            groups={groupOptions} multi={filters.multi} onToggle={filters.toggle}
+            chips={chips} onRemoveChip={filters.removeChip} activeCount={chips.length} filtered={filters.filtered} onClearAll={filters.clearAll}
+            shown={shownCount} total={counts[filter]} loading={loading && stocks.length === 0}>
+            <TableExport name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
+              filters={[
+                { label: "Kitchen", value: kitchenName },
+                { label: "Show", value: filter !== "all" ? CHIPS.find(([key]) => key === filter)?.[1] : "" },
+                ...chips.map((chip) => ({ label: "Filter", value: chip.label })),
+                { label: "Search", value: searchQuery.trim() }
+              ]} />
+          </ListToolbar>
           <div style={{ paddingTop: 8 }}>
             {loadError && stocks.length > 0 && (
               <Banner variant="warn" style={{ marginBottom: 12 }}>
