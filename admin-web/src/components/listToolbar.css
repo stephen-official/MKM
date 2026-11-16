@@ -1,0 +1,25 @@
+/* The shared list toolbar (components/ListToolbar.jsx), from the Transactions page's own toolbar. */
+.lt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.lt-search { flex: 1 1 240px; min-width: 0; }
+.lt-count { margin-left: auto; color: var(--muted-2); font-size: 13px; white-space: nowrap; }
+.lt-filter { position: relative; }
+.lt-panel { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; display: grid; gap: 12px; width: min(340px, calc(100vw - 32px)); max-height: min(70vh, 560px); padding: 14px; overflow-y: auto; background: #fff; }
+.lt-panel__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.lt-group { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.lt-group legend { margin-bottom: 4px; color: var(--muted-2); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.lt-option { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px; border-radius: 10px; cursor: pointer; }
+.lt-option:hover { background: var(--blue-soft); }
+.lt-option b { color: var(--muted-2); font-size: 12px; font-weight: 500; }
+.lt-panel__actions { display: flex; justify-content: flex-end; gap: 8px; }
+.lt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.lt-chip { cursor: pointer; font: inherit; font-size: 12px; }
+[data-focused="true"] { animation: lt-glow 4s ease; }
+@keyframes lt-glow { 0%, 60% { background: rgba(63, 108, 176, .18); box-shadow: 0 0 0 2px var(--blue); } 100% { background: transparent; box-shadow: none; } }
+@media (max-width: 640px) {
+  .lt-count { margin-left: 0; width: 100%; }
+  .lt-toolbar { position: relative; }
+  .lt-filter { position: static; }
+  .lt-panel { left: 0; right: 0; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { [data-focused="true"] { animation: none; background: rgba(63, 108, 176, .18); } }
+.lt-legend { display: block; margin-bottom: 4px; color: var(--muted-2); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }

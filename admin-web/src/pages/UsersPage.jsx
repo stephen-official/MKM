@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search } from "lucide-react";
 import { api } from "../api.js";
-import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, Select, Tabs } from "../components/ui/index.jsx";
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, Tabs } from "../components/ui/index.jsx";
+import { ListToolbar } from "../components/ListToolbar.jsx";
+import { useFocusRow, useListFilters } from "../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
 import { useToast } from "../useToast.js";
@@ -36,11 +38,10 @@ export function UsersPage() {
   const { confirm, dialog } = useConfirm();
   const [params, setParams] = useSearchParams();
   const tab = TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "staff";
-  const kitchenId = params.get("kitchen") || "";
   const [users, setUsers] = useState(null);
   const [kitchens, setKitchens] = useState([]);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const filters = useListFilters({ multi: ["kitchen", "role"] });
   const [editing, setEditing] = useState(null);
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState("");
@@ -62,15 +63,28 @@ export function UsersPage() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const setView = (patch) => setParams((previous) => {
-    const next = new URLSearchParams(previous);
-    Object.entries(patch).forEach(([key, value]) => { if (value) next.set(key, value); else next.delete(key); });
-    return next;
+  // A tab holds different people, so changing it drops the ticked kitchens and roles (the search stays).
+  const setTab = (next) => setParams((previous) => {
+    const params = new URLSearchParams(previous);
+    if (next === "staff") params.delete("tab"); else params.set("tab", next);
+    params.delete("kitchen");
+    params.delete("role");
+    return params;
   }, { replace: true });
 
   const counts = useMemo(() => tabCounts(users || []), [users]);
-  const list = useMemo(() => filterUsers(users || [], { tab, query, kitchenId: tab === "admins" ? "" : kitchenId }), [users, tab, query, kitchenId]);
-  const kitchenName = kitchens.find((k) => String(k._id) === kitchenId)?.name || "";
+  // This tab's people after the search; the ticked kitchens and roles narrow them further. The panel's options come from this tab.
+  const tabRows = useMemo(() => filterUsers(users || [], { tab, query: filters.query }), [users, tab, filters.query]);
+  const kitchenOf = (u) => u.godownId || "";
+  const kitchenName = (id) => kitchens.find((k) => String(k._id) === String(id))?.name || id;
+  const groups = useMemo(() => [
+    ...(tab !== "admins" ? [{ key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(tabRows, kitchenOf, kitchenName) }] : []),
+    ...(tab !== "staff" ? [{ key: "role", legend: "Role", chip: "", options: facetOptions(tabRows, (u) => u.role, (role) => ROLE_BADGE[role]?.[1] || role) }] : []),
+  ], [tab, tabRows, kitchens]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => applyMulti(tabRows, filters.multi, { kitchen: kitchenOf, role: (u) => u.role }), [tabRows, filters.multi]);
+  const chips = buildChips({ groups, multi: filters.multi });
+  const { focusRow } = useFocusRow(Boolean(users));
+  const oneKitchen = filters.multi.kitchen.length === 1 ? filters.multi.kitchen[0] : "";
 
   const switchAccount = async (user) => {
     if (busyId) return;
@@ -107,7 +121,7 @@ export function UsersPage() {
   if (error && !users) body = <ErrorState message={error} onRetry={load} />;
   else if (!users) body = <LoadingState label="Loading users…" />;
   else if (list.length === 0) {
-    body = <EmptyState title={query || kitchenId ? "No one matches" : tab === "off" ? "No one is switched off" : "No users here yet"}>{query || kitchenId ? "Try a different search or kitchen." : tab === "off" ? "Anyone you switch off appears here." : "Use Add user to add someone."}</EmptyState>;
+    body = <EmptyState title={filters.filtered ? "No one matches" : tab === "off" ? "No one is switched off" : "No users here yet"}>{filters.filtered ? "Try a different search or fewer filters." : tab === "off" ? "Anyone you switch off appears here." : "Use Add user to add someone."}</EmptyState>;
   } else {
     body = (
       <DataTable className="table--compact">
@@ -121,7 +135,7 @@ export function UsersPage() {
           {list.map((u) => {
             const block = switchOffBlock(u, selfId);
             return (
-              <tr key={u._id}>
+              <tr key={u._id} {...focusRow(u._id)}>
                 <th scope="row">{u.name}{String(u._id) === String(selfId) && <span className="page-subtitle"> · you</span>}</th>
                 <td>
                   <div>{u.email}</div>
@@ -155,31 +169,20 @@ export function UsersPage() {
   return (
     <>
       <PageHeader title="Users" subtitle="Everyone who signs in: kitchen staff and admins. Change details, passwords and kitchens here."
-        actions={(
-          <>
-            <TableExport name="Users" columns={EXPORT_COLUMNS} rows={list} disabled={!users || list.length === 0}
-              filters={[{ label: "Tab", value: TABS.find((t) => t.value === tab)?.label }, { label: "Kitchen", value: kitchenName }, { label: "Search", value: query.trim() }]} />
-            <Button onClick={() => setAdding(true)}>Add user</Button>
-          </>
-        )}>
-        <Tabs label="Users" value={tab} onChange={(next) => setView({ tab: next === "staff" ? "" : next })} items={TABS.map((t) => ({ ...t, count: users ? counts[t.value] : undefined }))} />
+        actions={<Button onClick={() => setAdding(true)}>Add user</Button>}>
+        <Tabs label="Users" value={tab} onChange={setTab} items={TABS.map((t) => ({ ...t, count: users ? counts[t.value] : undefined }))} />
       </PageHeader>
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 12px" }}>
-        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-          <Search size={14} aria-hidden="true" style={{ position: "absolute", left: 10, color: "var(--muted-soft)" }} />
-          <input type="search" aria-label="Search name, Login ID or WhatsApp number" placeholder="Search name, Login ID or number" value={query} onChange={(e) => setQuery(e.target.value)} style={{ paddingLeft: 30, width: 260 }} />
-        </div>
-        {tab !== "admins" && (
-          <Select aria-label="Kitchen" value={kitchenId} onChange={(e) => setView({ kitchen: e.target.value })}>
-            <option value="">All kitchens</option>
-            {kitchens.map((k) => <option key={k._id} value={k._id}>{k.name}</option>)}
-          </Select>
-        )}
-        {users && <span className="page-subtitle" aria-live="polite">{list.length} {list.length === 1 ? "person" : "people"}</span>}
-      </div>
+      <ListToolbar
+        search={{ value: filters.query, onChange: filters.setQuery, label: "Search name, Login ID or WhatsApp number", placeholder: "Search name, Login ID or number" }}
+        groups={groups} multi={filters.multi} onToggle={filters.toggle}
+        chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+        shown={list.length} total={tabRows.length} loading={!users}>
+        <TableExport name="Users" columns={EXPORT_COLUMNS} rows={list} disabled={!users || list.length === 0}
+          filters={[{ label: "Tab", value: TABS.find((t) => t.value === tab)?.label }, ...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+      </ListToolbar>
       <Card>{body}</Card>
       {editing && <UserEditDialog user={editing} kitchens={kitchens} isSelf={String(editing._id) === String(selfId)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
-      {adding && <AddUserDialog kitchens={kitchens} kitchenId={tab === "staff" ? kitchenId : ""} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load(); }} />}
+      {adding && <AddUserDialog kitchens={kitchens} kitchenId={tab === "staff" ? oneKitchen : ""} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load(); }} />}
       {dialog}
     </>
   );
