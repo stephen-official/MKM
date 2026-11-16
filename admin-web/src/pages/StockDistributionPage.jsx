@@ -9,6 +9,7 @@ import {
   SplitView, RailList, RailItem, DetailPanel, Meta, Select
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
+import TableExport from "../components/TableExport.jsx";
 import { lineQuantityLabel, packagingLineFromSnapshot } from "./procurementPackaging.js";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
@@ -240,51 +241,41 @@ export const StockDistributionPage = () => {
     }
   };
 
-  const downloadAsExcel = (mode = "current") => {
-    let rows = [];
-    let fileName = "";
+  // The standard Export on the open record: the same lines and columns the old "Export amount" wrote (minus the S.No column).
+  const exportColumns = [
+    { label: "Item", value: (a) => getStockDetails(a.stockItemId).name },
+    { label: "Group", value: (a) => getStockDetails(a.stockItemId).group },
+    { label: "Destination", value: (a) => getGodownName(a.godownId) },
+    { label: "Packaging", value: (a) => a.packName || getStockDetails(a.stockItemId).unit },
+    { label: "Pack Quantity", value: (a) => a.packQuantity || "", type: "number" },
+    { label: "Base Quantity", value: (a) => a.qtyBaseUnit, type: "number" },
+    { label: "Unit", value: (a) => getStockDetails(a.stockItemId).unit },
+    { label: "Unit Price", value: (a) => a.unitPrice || 0, type: "money" },
+    { label: "Total Amount", value: (a) => (a.qtyBaseUnit || 0) * (a.unitPrice || 0), type: "money" }
+  ];
 
-    if (mode === "master") {
-      if (!distLogs.length) return showToast("No completed distributions found", "error");
-      const itemMap = {};
-      distLogs.forEach((log) => {
-        (log.allocations || []).forEach((a) => {
-          const details = getStockDetails(a.stockItemId);
-          const godownName = getGodownName(a.godownId);
-          const row = itemMap[details.name] || (itemMap[details.name] = {
-            "Stock Item": details.name,
-            "Stock Group": details.group,
-            "Unit Price": a.unitPrice || 0,
-            Units: details.unit,
-            "Total Quantity": 0,
-            "Total Valuation": 0
-          });
-          row[godownName] = (row[godownName] || 0) + (a.qtyBaseUnit || 0);
-          row["Total Quantity"] += a.qtyBaseUnit || 0;
-          row["Total Valuation"] += (a.qtyBaseUnit || 0) * (a.unitPrice || 0);
-        });
-      });
-      rows = Object.values(itemMap).map((row, index) => ({ "S.No": index + 1, ...row }));
-      fileName = `Master_Inventory_Valuation_${isoToday()}.xlsx`;
-    } else {
-      if (!allocations.length) return showToast("No data to export", "error");
-      rows = allocations.map((a, idx) => {
+  const downloadAsExcel = () => {
+    if (!distLogs.length) return showToast("No completed distributions found", "error");
+    const itemMap = {};
+    distLogs.forEach((log) => {
+      (log.allocations || []).forEach((a) => {
         const details = getStockDetails(a.stockItemId);
-        return {
-          "S.No": idx + 1,
-          Item: details.name,
-          Group: details.group,
-          Destination: getGodownName(a.godownId),
-          Packaging: a.packName || details.unit,
-          "Pack Quantity": a.packQuantity || "",
-          "Base Quantity": a.qtyBaseUnit,
-          Unit: details.unit,
+        const godownName = getGodownName(a.godownId);
+        const row = itemMap[details.name] || (itemMap[details.name] = {
+          "Stock Item": details.name,
+          "Stock Group": details.group,
           "Unit Price": a.unitPrice || 0,
-          "Total Amount": (a.qtyBaseUnit || 0) * (a.unitPrice || 0)
-        };
+          Units: details.unit,
+          "Total Quantity": 0,
+          "Total Valuation": 0
+        });
+        row[godownName] = (row[godownName] || 0) + (a.qtyBaseUnit || 0);
+        row["Total Quantity"] += a.qtyBaseUnit || 0;
+        row["Total Valuation"] += (a.qtyBaseUnit || 0) * (a.unitPrice || 0);
       });
-      fileName = `Stock_Distribution_Amount_${isCompleted ? "Log" : "Pending"}_${Date.now()}.xlsx`;
-    }
+    });
+    const rows = Object.values(itemMap).map((row, index) => ({ "S.No": index + 1, ...row }));
+    const fileName = `Master_Inventory_Valuation_${isoToday()}.xlsx`;
 
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
@@ -328,7 +319,7 @@ export const StockDistributionPage = () => {
         title="Distribute Purchases"
         subtitle="Allocate newly received purchase-order stock to godowns."
         actions={
-          <Button variant="dark" size="sm" onClick={() => downloadAsExcel("master")} disabled={loading}>
+          <Button variant="dark" size="sm" onClick={downloadAsExcel} disabled={loading}>
             <Download size={14} /> Valuation report
           </Button>
         }
@@ -365,9 +356,8 @@ export const StockDistributionPage = () => {
               }
               foot={
                 <>
-                  <Button variant="success" size="sm" onClick={() => downloadAsExcel("current")}>
-                    <Download size={14} /> Export amount
-                  </Button>
+                  <TableExport name="Distribution amount" columns={exportColumns} rows={allocations} disabled={!allocations.length}
+                    filters={[{ label: isCompleted ? "Distribution" : "Purchase order", value: recordTitle(activeRecord) }]} />
                   {!isCompleted && (
                     <Button type="submit" variant="dark" size="sm" disabled={submitting}>
                       {submitting ? "Distributing…" : "Distribute"}

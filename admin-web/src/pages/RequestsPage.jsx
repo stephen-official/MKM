@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import XLSX from "xlsx-js-style";
-import { CheckCircle, FileSpreadsheet, Search, XCircle } from "lucide-react";
+import { CheckCircle, Search, XCircle } from "lucide-react";
 import { api } from "../api.js";
 import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
@@ -8,7 +7,8 @@ import {
   Banner, Button, DataTable, DetailPanel, EmptyState, ErrorState, Field, LoadingState, Meta, PageHeader,
   RailItem, RailList, SplitView, StatusBadge, DateField } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
-import { errMsg, fmtDate, fmtDateTime, fmtTime, formatQty, inDateRange, rangeLabel } from "./shared/format.js";
+import TableExport from "../components/TableExport.jsx";
+import { errMsg, fmtDate, fmtDateTime, fmtTime, formatQty, inDateRange } from "./shared/format.js";
 
 const PAGE = 100;
 const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 };
@@ -18,61 +18,19 @@ const qtyOf = (item) => item.qtyBaseUnit || item.quantity || 0;
 const unitOf = (item) => item.stockItemId?.unitId?.symbol || item.unit || "";
 const targetOf = (req) => (req.targetDate ? fmtDate(req.targetDate) : "Immediate");
 
-const HEADER_STYLE = {
-  font: { bold: true, color: { rgb: "FFFFFF" } },
-  fill: { patternType: "solid", fgColor: { rgb: "1E40AF" } }
-};
-
-const exportOne = (req) => {
-  const rows = (req.items || []).map((item) => ({
-    "Stock Item": item.stockItemId?.name || "",
-    Quantity: qtyOf(item),
-    Unit: unitOf(item) || "Units",
-    Status: req.status,
-    Reason: req.reason || "",
-    "Authorised By": req.userId?.name || "Admin",
-    Date: fmtDate(req.createdAt),
-    "Target Date": targetOf(req)
-  }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), "Inventory Request");
-  XLSX.writeFile(wb, `Request_${req.requestedBy || req.userId?.name || "Admin"}_${Date.now()}.xlsx`);
-};
-
-const exportMany = (requests, from, to) => {
-  const rows = [["Date", "Target Date", "Godown", "Requested By", "Reason", "Status", "Item", "Quantity", "Unit"]];
-  const groupOf = []; // request index per data row, for banding
-  requests.forEach((req, ri) => {
-    (req.items || []).forEach((item, i) => {
-      const first = i === 0;
-      rows.push([
-        first ? fmtDate(req.createdAt) : "",
-        first ? targetOf(req) : "",
-        first ? req.godownId?.name || "" : "",
-        first ? req.userId?.name || "" : "",
-        first ? req.reason || "" : "",
-        first ? req.status || "" : "",
-        item.stockItemId?.name || "",
-        qtyOf(item),
-        unitOf(item)
-      ]);
-      groupOf.push(ri);
-    });
-  });
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  const cols = rows[0].length;
-  for (let c = 0; c < cols; c += 1) {
-    const head = ws[XLSX.utils.encode_cell({ r: 0, c })];
-    if (head) head.s = HEADER_STYLE;
-    groupOf.forEach((ri, i) => {
-      const cell = ws[XLSX.utils.encode_cell({ r: i + 1, c })];
-      if (cell) cell.s = { fill: { patternType: "solid", fgColor: { rgb: ri % 2 === 0 ? "E0F2FE" : "ECFDF5" } } };
-    });
-  }
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Requests");
-  XLSX.writeFile(wb, `Requests_${rangeLabel(from, to)}.xlsx`);
-};
+// The standard Export: one row per requested item, with the request's details repeated so Excel can sort and filter.
+const lineRows = (requests) => requests.flatMap((req) => (req.items || []).map((item) => ({ req, item })));
+const EXPORT_COLUMNS = [
+  { label: "Date", value: ({ req }) => fmtDate(req.createdAt) },
+  { label: "Target Date", value: ({ req }) => targetOf(req) },
+  { label: "Godown", value: ({ req }) => req.godownId?.name || "" },
+  { label: "Requested By", value: ({ req }) => req.userId?.name || "" },
+  { label: "Reason", value: ({ req }) => req.reason || "" },
+  { label: "Status", value: ({ req }) => req.status || "" },
+  { label: "Item", value: ({ item }) => item.stockItemId?.name || "" },
+  { label: "Quantity", value: ({ item }) => qtyOf(item), type: "number" },
+  { label: "Unit", value: ({ item }) => unitOf(item) }
+];
 
 export const RequestsPage = () => {
   const { showToast } = useToast();
@@ -156,12 +114,6 @@ export const RequestsPage = () => {
     }
   };
 
-  const exportAll = () => {
-    if (!rows.length) return showToast("No requests to export", "error");
-    exportMany(rows, fromDate, toDate);
-    showToast("Excel exported", "success");
-  };
-
   const filtered = Boolean(searchQuery.trim() || fromDate || toDate);
   const pending = active?.status === "pending";
 
@@ -219,9 +171,10 @@ export const RequestsPage = () => {
         }
         foot={
           <>
-            <Button variant="success" onClick={() => exportOne(active)} style={{ marginRight: "auto" }}>
-              <FileSpreadsheet size={16} /> Export to Excel
-            </Button>
+            <span style={{ marginRight: "auto" }}>
+              <TableExport name="Request" columns={EXPORT_COLUMNS} rows={lineRows([active])} disabled={!(active.items || []).length}
+                filters={[{ label: "Godown", value: active.godownId?.name || "" }, { label: "Raised", value: fmtDate(active.createdAt) }]} />
+            </span>
             {pending ? (
               <>
                 <Button variant="danger" disabled={busy} onClick={() => decide("reject")}>
@@ -283,9 +236,8 @@ export const RequestsPage = () => {
             {(fromDate || toDate) && (
               <Button variant="ghost" size="sm" onClick={() => { setFromDate(""); setToDate(""); }}>Clear</Button>
             )}
-            <Button variant="success" onClick={exportAll}>
-              <FileSpreadsheet size={16} /> Export All
-            </Button>
+            <TableExport name="Requests" columns={EXPORT_COLUMNS} rows={lineRows(rows)} disabled={!rows.length}
+              filters={[{ label: "Search", value: searchQuery.trim() }, { label: "From", value: fromDate }, { label: "To", value: toDate }]} />
           </>
         }
       />

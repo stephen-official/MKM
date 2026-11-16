@@ -8,6 +8,7 @@ import {
   PageHeader, Card, Button, Badge, EmptyState, Field, SplitView, RailList, RailItem, DetailPanel,
   Meta, StatusBadge, ErrorState, DateField, Select } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
+import TableExport from "../components/TableExport.jsx";
 
 const MAX_RAIL_ROWS = 200;
 const EMPTY_FORM = { fromGodownId: "", toGodownId: "", stockGroupId: "", stockItemId: "", qtyBaseUnit: "" };
@@ -252,6 +253,19 @@ export const TransferStockPage = () => {
     );
   };
 
+  // The standard Export: one row per item moved. The date-grouped "Transfer report" next to it stays as it was.
+  const exportRows = processedTransfers.flatMap((tr) => (tr.items || []).map((item) => ({ tr, item })));
+  const exportColumns = [
+    { label: "Reference", value: ({ tr }) => transferRef(tr) },
+    { label: "Posted", value: ({ tr }) => fmtDateTime(tr.createdAt) },
+    { label: "From", value: ({ tr }) => tr.fromGodownId?.name || "" },
+    { label: "To", value: ({ tr }) => tr.toGodownId?.name || "" },
+    { label: "Status", value: ({ tr }) => tr.status || "" },
+    { label: "Item", value: ({ item }) => item.stockItemId?.name || "" },
+    { label: "Quantity", value: ({ item }) => item.qtyBaseUnit, type: "number" },
+    { label: "Unit", value: ({ item }) => item.stockItemId?.unitId?.symbol || "" }
+  ];
+
   const railItems = processedTransfers.slice(0, MAX_RAIL_ROWS).map((t) => (
     <RailItem key={t._id} active={selectedTransfer?._id === t._id} onClick={() => setSelectedId(t._id)}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center" }}>
@@ -288,9 +302,13 @@ export const TransferStockPage = () => {
         title="Stock Transfers"
         subtitle="Move existing stock between godowns for the receiver to accept."
         actions={
-          <Button variant="success" size="sm" onClick={handleDownloadAllTransfersExcel} disabled={!processedTransfers.length}>
-            <FileSpreadsheet size={16} /> Export transfers
-          </Button>
+          <>
+            <TableExport name="Transfers" columns={exportColumns} rows={exportRows} disabled={!exportRows.length}
+              filters={[{ label: "From", value: fromDate }, { label: "To", value: toDate }]} />
+            <Button variant="success" size="sm" onClick={handleDownloadAllTransfersExcel} disabled={!processedTransfers.length}>
+              <FileSpreadsheet size={16} /> Transfer report
+            </Button>
+          </>
         }
       >
         <DateField  aria-label="Transfers from date" title="From date" value={fromDate} max={toDate || undefined} onChange={(e) => setFromDate(e.target.value)} />

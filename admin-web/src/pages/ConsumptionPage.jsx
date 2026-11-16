@@ -16,6 +16,8 @@ import {
   DateField,
   Tabs } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
+import TableExport from "../components/TableExport.jsx";
+import { fmtDate } from "./shared/format.js";
 import { ConsumptionDetail } from "./consumption/ConsumptionDetail.jsx";
 import { CorrectionsPanel } from "./consumption/CorrectionsPanel.jsx";
 import { exportAllRecords, exportRecord } from "./consumption/exportExcel.js";
@@ -224,6 +226,17 @@ export const ConsumptionPage = () => {
     exportAllRecords(processedRows, inventoryItems, fromDate, toDate);
   };
 
+  // The standard Export: one row per item used. The pivoted "Usage report" next to it stays as it was.
+  const exportRows = processedRows.flatMap((record) => (record.items || []).map((item) => ({ record, item })));
+  const exportColumns = [
+    { label: "Date", value: ({ record }) => fmtDate(record.date || record.createdAt) },
+    { label: "Godown", value: ({ record }) => record.godownId?.name || "" },
+    { label: "Recorded by", value: ({ record }) => record.userId?.name || "" },
+    { label: "Item", value: ({ item }) => item.stockItemId?.name || "" },
+    { label: "Quantity", value: ({ item }) => item.qtyBaseUnit, type: "number" },
+    { label: "Unit", value: ({ item }) => item.stockItemId?.unitId?.symbol || "" }
+  ];
+
   const visibleRows = processedRows.slice(0, limit);
   const filtered = Boolean(searchQuery.trim() || fromDate || toDate);
 
@@ -261,9 +274,13 @@ export const ConsumptionPage = () => {
         title="Usage Records"
         subtitle="Review, correct and export kitchen usage."
         actions={view === "records" && (
-          <Button variant="success" onClick={exportAll} disabled={loading || Boolean(loadError)}>
-            <FileSpreadsheet size={16} /> Export all
-          </Button>
+          <>
+            <TableExport name="Usage records" columns={exportColumns} rows={exportRows} disabled={loading || Boolean(loadError) || !exportRows.length}
+              filters={[{ label: "Search", value: searchQuery.trim() }, { label: "From", value: fromDate }, { label: "To", value: toDate }]} />
+            <Button variant="success" onClick={exportAll} disabled={loading || Boolean(loadError)}>
+              <FileSpreadsheet size={16} /> Usage report
+            </Button>
+          </>
         )}
       >
         <Tabs label="Usage sections" value={view} onChange={setView} items={[

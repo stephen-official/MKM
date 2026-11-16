@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { Search, Download, Trash2, Check, FileSpreadsheet, Plus } from "lucide-react";
+import { Search, Trash2, Check, FileSpreadsheet, Plus } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
 import { ALL_KITCHENS, getSelectedKitchen, useKitchenRefetch } from "../kitchenScope.js";
@@ -9,6 +9,7 @@ import {
   DataTable, Tabs, SplitView, RailList, RailItem, DetailPanel, Meta, Modal, Field
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
+import TableExport from "../components/TableExport.jsx";
 import { stockQuantityLabel } from "./procurementPackaging.js";
 import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } from "./openingBalance.js";
 import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
@@ -175,22 +176,16 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     return worksheet;
   };
 
-  const downloadExcel = () => {
-    if (activeStocks.length === 0) return showToast("No data to export", "error");
-    writeSheet(
-      activeStocks.map((it) => ({
-        Godown: it.godownId?.name || "N/A",
-        Item: it.stockItemId?.name || "N/A",
-        "Stock Group": it.stockItemId?.stockGroupId?.name || "General",
-        "Current Qty": it.qtyBaseUnit,
-        Unit: it.stockItemId?.unitId?.symbol || "",
-        Threshold: it.thresholdBaseUnit || 0,
-        Status: isLow(it) ? "LOW" : "OK"
-      })),
-      "Stock_Report",
-      `Stock_Report_${isoToday()}.xlsx`
-    );
-  };
+  // The standard Export: the same rows and columns the old "Export view" wrote, every row the filters leave.
+  const exportColumns = [
+    { label: "Godown", value: (it) => it.godownId?.name || "N/A" },
+    { label: "Item", value: (it) => it.stockItemId?.name || "N/A" },
+    { label: "Stock Group", value: (it) => it.stockItemId?.stockGroupId?.name || "General" },
+    { label: "Current Qty", value: (it) => it.qtyBaseUnit, type: "number" },
+    { label: "Unit", value: (it) => it.stockItemId?.unitId?.symbol || "" },
+    { label: "Threshold", value: (it) => it.thresholdBaseUnit || 0, type: "number" },
+    { label: "Status", value: (it) => (isLow(it) ? "LOW" : "OK") }
+  ];
 
   const downloadMasterExcel = () => {
     if (stocks.length === 0) return showToast("No data to export", "error");
@@ -405,9 +400,12 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             <Button variant="dark" size="sm" onClick={downloadMasterExcel} disabled={loading}>
               <FileSpreadsheet size={14} /> Master Excel
             </Button>
-            <Button variant="success" size="sm" onClick={downloadExcel} disabled={loading}>
-              <Download size={14} /> Export view
-            </Button>
+            <TableExport name="Stock levels" columns={exportColumns} rows={activeStocks} disabled={loading}
+              filters={[
+                { label: "View", value: viewMode === "low-stock" ? "Low stock" : "" },
+                { label: "Godown", value: currentGodown?.name || "" },
+                { label: "Search", value: searchQuery.trim() }
+              ]} />
           </>
         }
       >
