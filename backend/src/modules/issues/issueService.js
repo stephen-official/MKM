@@ -3,6 +3,9 @@ import { Counter } from "../../models/CounterModel.js";
 import { StockItem } from "../../models/InventoryModels.js";
 import { Issue, ISSUE_KINDS } from "../../models/IssueModel.js";
 import { User } from "../../models/User.js";
+import { OFFICE_SETTING_ID, OfficeSetting } from "../../models/OfficeSettingModel.js";
+import { isKitchenRole } from "../../utils/roles.js";
+import { normalizePhone } from "../../utils/phone.js";
 import { fail } from "../../shared/httpErrors.js";
 import { parseAnswer, parseIssueInput } from "./issueRules.js";
 
@@ -14,8 +17,15 @@ const populated = (query) => query
   .populate("godownId", "name")
   .populate({ path: "items.stockItemId", select: "name unitId", populate: { path: "unitId", select: "symbol" } });
 
-/** One issue as the screens read it (admin and kitchen see the same). */
+const sentStep = (row, side, stage) => {
+  const step = (row.whatsapp || []).find((entry) => entry.side === side && entry.stage === stage);
+  return step ? { by: step.byName, at: step.at } : null;
+};
+
+/** One issue as the screens read it (admin and kitchen see the same). `raisedByPhone` is only there when the office list loaded the person. */
 export const presentIssue = (row) => ({
+  raisedByPhone: row.raisedBy?.phone || "",
+  sent: { kitchenRaised: sentStep(row, "kitchen", "raised"), officeRaised: sentStep(row, "office", "raised"), officeAnswered: sentStep(row, "office", "answered") },
   _id: row._id,
   number: row.number,
   kind: row.kind,
@@ -64,7 +74,7 @@ export const officeIssues = async ({ kind, status, kitchenId }) => {
   if (status === "waiting") filter.status = { $in: WAITING };
   else if (["open", "acknowledged", "resolved"].includes(status)) filter.status = status;
   if (kitchenId) filter.godownId = kitchenId;
-  return (await populated(Issue.find(filter).sort({ createdAt: -1 }).limit(200)).lean()).map(presentIssue);
+  return (await populated(Issue.find(filter).sort({ createdAt: -1 }).limit(200).populate("raisedBy", "phone")).lean()).map(presentIssue);
 };
 
 /** How many issues are waiting for the office, per kind, and how long the oldest has waited (for tab counts and the alert strip). */
@@ -115,4 +125,38 @@ export const answerIssue = async ({ id, body, actor }) => {
   );
   if (!saved) throw fail(409, "This issue was already answered.", "ALREADY_RESOLVED");
   return { issue: presentIssue(await populated(Issue.findById(id)).lean()), godownId: saved.godownId };
+};
+
+/** The office's WhatsApp number, as "+91…" or "" when none is set (kitchens read it to message the office). */
+export const readOfficeContact = async () => ({ whatsapp: (await OfficeSetting.findById(OFFICE_SETTING_ID).lean())?.whatsapp || "" });
+
+/** A super admin sets (or clears) the office number. */
+export const writeOfficeContact = async ({ body, actor }) => {
+  const whatsapp = normalizePhone(body?.whatsapp);
+  if (whatsapp === null) throw fail(400, "Enter a WhatsApp number, e.g. 98765 43210 (or +country code and number).", "INVALID_PHONE");
+  await OfficeSetting.findOneAndUpdate({ _id: OFFICE_SETTING_ID }, { $set: { whatsapp, updatedBy: actor.sub } }, { upsert: true });
+  return { whatsapp };
+};
+
+/**
+ * Records that someone is about to tell the other side on WhatsApp, so the button can read "Sent ✓ by … · time" for everyone.
+ * A kitchen may tell the office about its own issue (stage "raised"). The super admin tells the kitchen: "raised" while it
+ * is still waiting, "answered" once it is resolved. One record per side and stage; a second tap changes nothing.
+ */
+export const recordWhatsapp = async ({ id, body, actor }) => {
+  await assertExists(id);
+  const kitchenSide = isKitchenRole(actor.role);
+  const side = kitchenSide ? "kitchen" : "office";
+  const stage = String(body?.stage || "raised");
+  if (!["raised", "answered"].includes(stage) || (kitchenSide && stage !== "raised")) throw fail(400, "That message is not available.", "INVALID_STAGE");
+  const issue = await Issue.findById(id).select("godownId status").lean();
+  if (kitchenSide && String(issue.godownId) !== String(actor.godownId)) throw fail(404, "Issue not found.", "NOT_FOUND");
+  if (stage === "answered" && issue.status !== "resolved") throw fail(409, "Answer the issue first.", "NOT_ANSWERED");
+  if (stage === "raised" && issue.status === "resolved") throw fail(409, "This issue is already answered. Send the answer instead.", "ALREADY_RESOLVED");
+  const name = await nameOf(actor);
+  await Issue.updateOne(
+    { _id: id, whatsapp: { $not: { $elemMatch: { side, stage } } } },
+    { $push: { whatsapp: { side, stage, by: actor.sub, byName: name, at: new Date() } } },
+  );
+  return presentIssue(await populated(Issue.findById(id)).lean());
 };

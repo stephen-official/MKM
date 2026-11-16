@@ -22,3 +22,6 @@
 .kis-answer svg { margin-top: 3px; color: var(--st-routine-fg); }
 .kis-answer small { grid-column: 2; color: var(--muted-2); }
 @media (prefers-reduced-motion: reduce) { .kis-spin { animation: none; } }
+.kis-wa { justify-self: start; margin-top: 6px; min-height: 36px; padding: 0 12px; font-size: 13px; }
+.kis-wa:disabled { opacity: .55; }
+.kis-sent { margin-top: 6px; color: var(--st-routine-fg); font-size: 12.5px; }

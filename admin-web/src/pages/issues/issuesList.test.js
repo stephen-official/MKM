@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionWords, canAcknowledge, canAnswer, exportColumns, filterIssues, itemsText, lookedAtText, metaOf, statusLabel, titleOf, waitingCount } from "./issuesList.js";
+import { actionWords, canAcknowledge, kitchenMessage, sentStep, sentText, whatsappLabel, whatsappStage, canAnswer, exportColumns, filterIssues, itemsText, lookedAtText, metaOf, statusLabel, titleOf, waitingCount } from "./issuesList.js";
 
 const issue = (status, extra = {}) => ({ number: 7, kind: "message", category: "Question", status, raisedBy: "Cook Asha", kitchen: { name: "Main Kitchen" }, createdAt: "2026-11-14T10:10:00Z", ...extra });
 
@@ -36,5 +36,22 @@ describe("issues list", () => {
     expect(exportColumns("equipment").map((c) => c.label)).toContain("Equipment");
     expect(exportColumns("damaged_stock").map((c) => c.label)).toContain("Items");
     expect(exportColumns("message").map((c) => c.label)).not.toContain("Items");
+  });
+  it("picks the WhatsApp stage and says who sent it", () => {
+    const sent = { officeRaised: { by: "Anand", at: "2026-11-14T11:00:00Z" }, officeAnswered: null, kitchenRaised: null };
+    expect(whatsappStage(issue("open"))).toBe("raised");
+    expect(whatsappStage(issue("resolved"))).toBe("answered");
+    expect(sentStep(issue("open", { sent }))).toEqual(sent.officeRaised);
+    expect(sentStep(issue("resolved", { sent }))).toBeNull();
+    expect(sentStep(issue("open"))).toBeNull();
+    expect(sentText(sent.officeRaised)).toBe("Sent ✓ by Anand · 14/11/2026, 16:30 IST");
+    expect(whatsappLabel(issue("open"))).toBe("WhatsApp the kitchen");
+    expect(whatsappLabel(issue("resolved"))).toBe("WhatsApp the answer");
+  });
+  it("writes the message: seen first, then the exact answer", () => {
+    expect(kitchenMessage(issue("open"))).toBe("Hello Cook Asha, this is the MKM office. We have seen your message (Issue #7: Question). We will look into it.");
+    expect(kitchenMessage(issue("acknowledged"))).toContain("We are looking into it.");
+    expect(kitchenMessage(issue("resolved", { answer: { text: "It arrives Monday.", by: "Anand" } }))).toBe("Hello Cook Asha, about your message (Issue #7: Question): It arrives Monday. — Anand, MKM office");
+    expect(kitchenMessage(issue("open", { kind: "equipment", category: "Fridge or freezer", equipmentName: "Walk-in fridge" }))).toContain("your repair request (Issue #7: Fridge or freezer · Walk-in fridge)");
   });
 });

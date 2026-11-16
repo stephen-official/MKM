@@ -23,6 +23,16 @@ const trailSchema = new mongoose.Schema({
   note: { type: String, default: "" },
 }, { _id: false });
 
+// Every "tell them on WhatsApp" tap, recorded before WhatsApp opens: the kitchen telling the office (stage "raised"), or the
+// office telling the kitchen it was seen ("raised") or the answer ("answered"). Append-only; one per side and stage.
+const whatsappSchema = new mongoose.Schema({
+  side: { type: String, enum: ["kitchen", "office"], required: true },
+  stage: { type: String, enum: ["raised", "answered"], required: true },
+  by: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  byName: { type: String, default: "" },
+  at: { type: Date, required: true },
+}, { _id: false });
+
 const issueSchema = new mongoose.Schema({
   number: { type: Number, required: true, unique: true },
   kind: { type: String, enum: ISSUE_KINDS, required: true },
@@ -43,6 +53,7 @@ const issueSchema = new mongoose.Schema({
   resolvedByName: { type: String, default: "" },
   resolvedAt: { type: Date, default: null },
   trail: { type: [trailSchema], default: [] },
+  whatsapp: { type: [whatsappSchema], default: [] },
 }, { timestamps: true });
 
 issueSchema.index({ kind: 1, status: 1, createdAt: -1 });

@@ -885,7 +885,7 @@ setEditIndentId(indent._id);
   return (
     <div className="kitchen-app-shell min-h-screen bg-[#F8F9FA] pb-24 font-sans text-slate-900">
       {confirmDialog}
-      {issueOpen && <KitchenIssueSheet items={items} onClose={() => setIssueOpen(false)} />}
+      {issueOpen && <KitchenIssueSheet items={items} kitchenName={userInfo?.godown?.name || ""} onClose={() => setIssueOpen(false)} />}
       <KitchenHeader
         kitchenName={userInfo?.godown?.name || "Kitchen"}
         kitchenLogo={userInfo?.godown?.logoUrl || ""}

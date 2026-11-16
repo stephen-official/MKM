@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
-import { Boxes, Clock, Layers, Ruler } from "lucide-react";
+import { Boxes, Clock, Layers, MessageCircle, Ruler } from "lucide-react";
 import { api } from "../api.js";
 import { PageHeader, Tabs } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import { SettingsList } from "./settings/SettingsList.jsx";
 import { OrderingRules } from "./settings/OrderingRules.jsx";
+import { OfficeContact } from "./settings/OfficeContact.jsx";
 import "./InventorySetup.css";
 import "./settings/settings.css";
 
@@ -18,7 +19,9 @@ const TABS = [
   { value: "groups", label: "Product groups", icon: <Layers size={14} />,
     hint: "How products are sorted in the kitchen's stock list and in reports. “Other” is always there. A group can be removed only when no product is in it." },
   { value: "ordering", label: "Ordering rules", icon: <Clock size={14} />,
-    hint: "The timings behind shared kitchen orders: when kitchens can say they need something, and how long other kitchens can join an order." }
+    hint: "The timings behind shared kitchen orders: when kitchens can say they need something, and how long other kitchens can join an order." },
+  { value: "office", label: "Office contact", icon: <MessageCircle size={14} />,
+    hint: "The WhatsApp number kitchens message when they tell the office about a problem. It is used by the “Tell the office on WhatsApp” button in the kitchen app." }
 ];
 const plural = (n, word) => (n === 1 ? `1 ${word}` : `${n} ${word}s`);
 const usedBy = (n) => (n ? `used by ${plural(n, "product")}` : "not used yet");
@@ -89,6 +92,7 @@ export function SettingsPage() {
             onAdd={(v) => api.post("/inventory/stock-groups", v)} />
         )}
         {tab === "ordering" && <OrderingRules />}
+        {tab === "office" && <OfficeContact />}
       </div>
       {dialog}
     </div>

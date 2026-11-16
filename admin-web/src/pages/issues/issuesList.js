@@ -58,3 +58,22 @@ export const exportColumns = (kind) => [
   { label: "Answered by", value: (i) => i.answer?.by || "" },
   { label: "Answered", value: (i) => (i.answer?.at ? formatDateTime(i.answer.at) : "") },
 ];
+
+/* --- WhatsApp: telling the kitchen it was seen, then the answer. Nothing kitchen-facing carries a price. --- */
+const KIND_WORD = { damaged_stock: "damaged stock report", message: "message", equipment: "repair request" };
+
+/** "answered" once the issue is resolved (send the answer); until then "raised" (tell them it was seen). */
+export const whatsappStage = (issue) => (issue.status === "resolved" ? "answered" : "raised");
+
+/** Who sent this stage and when, or null: { by, at }. */
+export const sentStep = (issue) => (issue.sent ? issue.sent[whatsappStage(issue) === "answered" ? "officeAnswered" : "officeRaised"] : null) || null;
+export const sentText = (step) => (step ? `Sent ✓ by ${step.by || "the office"} · ${formatDateTime(step.at)}` : "");
+
+/** The message prefilled for the kitchen: what it is about, and either "seen" or the exact answer. */
+export const kitchenMessage = (issue) => {
+  const about = `your ${KIND_WORD[issue.kind] || "issue"} (Issue #${issue.number}: ${titleOf(issue)})`;
+  if (issue.status === "resolved" && issue.answer) return `Hello ${issue.raisedBy}, about ${about}: ${issue.answer.text} — ${issue.answer.by || "the office"}, MKM office`;
+  return `Hello ${issue.raisedBy}, this is the MKM office. We have seen ${about}. ${issue.status === "acknowledged" ? "We are looking into it." : "We will look into it."}`;
+};
+
+export const whatsappLabel = (issue) => (issue.status === "resolved" ? "WhatsApp the answer" : "WhatsApp the kitchen");

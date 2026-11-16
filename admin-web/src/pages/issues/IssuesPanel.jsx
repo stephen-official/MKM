@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
+import { WhatsAppIcon } from "../kitchens/WhatsAppIcon.jsx";
 import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { Button, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
 import { formatDateTime } from "../../businessTime.js";
-import { KINDS, STATUS_TONE, actionWords, canAcknowledge, canAnswer, exportColumns, filterIssues, itemsText, lookedAtText, metaOf, statusLabel, titleOf, waitingCount } from "./issuesList.js";
+import { whatsappLink } from "../kitchens/kitchenUsers.js";
+import { KINDS, STATUS_TONE, actionWords, canAcknowledge, canAnswer, exportColumns, filterIssues, itemsText, kitchenMessage, lookedAtText, metaOf, sentStep, sentText, statusLabel, titleOf, waitingCount, whatsappLabel, whatsappStage } from "./issuesList.js";
 import "./issues.css";
 
 const errorOf = (error, fallback) => error?.response?.data?.message || fallback;
@@ -38,6 +40,25 @@ function IssueCard({ issue, onChanged }) {
     }
   };
 
+  // Record the tap first (who, when), then open WhatsApp with the message ready. The window opens at the tap so it is not blocked.
+  const tellKitchen = async () => {
+    if (busy) return;
+    setBusy(true);
+    const win = window.open("", "_blank");
+    try {
+      await api.post(`/issues/${issue._id}/whatsapp`, { stage: whatsappStage(issue) });
+      const url = whatsappLink(issue.raisedByPhone, kitchenMessage(issue));
+      if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
+    } catch (error) {
+      if (win) win.close();
+      showToast(errorOf(error, "Could not open WhatsApp. Try again."), "error");
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+
+  const sent = sentStep(issue);
   const items = itemsText(issue);
   return (
     <li className={`kg-glass iss-card${issue.status === "open" ? " kg-glass--rose" : ""}`}>
@@ -57,6 +78,12 @@ function IssueCard({ issue, onChanged }) {
           <small>{issue.kind === "equipment" ? "Completed" : "Answered"} by {issue.answer.by || "the office"} · {formatDateTime(issue.answer.at)}</small>
           <p>{issue.answer.text}</p>
         </div>
+      )}
+
+      {sent ? <p className="iss-card__sent">{sentText(sent)}</p> : (
+        <div><Button size="sm" variant="ghost" disabled={busy || !issue.raisedByPhone} onClick={tellKitchen} title={issue.raisedByPhone ? "Open WhatsApp with the message ready" : `${issue.raisedBy || "This person"} has no WhatsApp number. Add one on the Users page.`}>
+          <WhatsAppIcon size={15} /> {whatsappLabel(issue)}
+        </Button></div>
       )}
 
       {canAnswer(issue) && (answering ? (

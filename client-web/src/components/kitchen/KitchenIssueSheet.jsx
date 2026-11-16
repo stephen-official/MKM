@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, Loader2, MessageSquare, PackageX, Send, Wrench, X } from "lucide-react";
+import { Camera, Check, Loader2, MessageCircle, MessageSquare, PackageX, Send, Wrench, X } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { api } from "../../api";
 import { useKitchenChanges } from "../../liveUpdates";
 import Select from "../ui/Select";
 import { CATEGORIES, ISSUE_KINDS, NOTE_MAX, addLine, emptyIssue, issueErrors, issuePayload, issueStatus, removeLine, stockChoices } from "../../features/kitchen/issues";
+import { canTellOffice, officeMessage, sentLine, waLink } from "../../features/kitchen/whatsapp";
 import "./ProductRequestSheet.css";
 import "./KitchenIssueSheet.css";
 
@@ -42,15 +43,18 @@ function PhotoPicker({ url, onChange }) {
 }
 
 /** "Tell the office": damaged stock, a message or an equipment repair, and what the office answered. Opened from Home. */
-export default function KitchenIssueSheet({ items = [], onClose }) {
+export default function KitchenIssueSheet({ items = [], kitchenName = "", onClose }) {
   const [form, setForm] = useState(emptyIssue());
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState(null);
+  const [office, setOffice] = useState(null); // the office's WhatsApp number ("" when not set yet), null while loading
+  const [texting, setTexting] = useState("");
   const choices = useMemo(() => stockChoices(items), [items]);
 
   const loadHistory = useCallback(() => api.get("/issues/me").then(({ data }) => setHistory(data)).catch(() => setHistory((previous) => previous || [])), []);
   useEffect(() => { loadHistory(); }, [loadHistory]);
+  useEffect(() => { api.get("/issues/office-contact").then(({ data }) => setOffice(data.whatsapp || "")).catch(() => setOffice("")); }, []);
   // The office marking one as looked at or answering it arrives live.
   useKitchenChanges(["issues"], () => loadHistory());
   useEffect(() => {
@@ -77,6 +81,24 @@ export default function KitchenIssueSheet({ items = [], onClose }) {
       toast.error(errorText(error, "Could not send. Check the connection and try again."));
     } finally {
       setSaving(false);
+    }
+  };
+  // Record the tap (who, when) first, then open WhatsApp with the message ready. The window opens at the tap so it is not blocked;
+  // where the app cannot open one (some Android webviews) the page itself goes to the link.
+  const tellOffice = async (issue) => {
+    if (texting) return;
+    setTexting(issue._id);
+    const win = window.open("", "_blank");
+    try {
+      await api.post(`/issues/${issue._id}/whatsapp`, { stage: "raised" });
+      const url = waLink(office, officeMessage({ kitchen: kitchenName, issue }));
+      if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
+    } catch (error) {
+      if (win) win.close();
+      toast.error(errorText(error, "Could not open WhatsApp. Try again."));
+    } finally {
+      setTexting("");
+      loadHistory();
     }
   };
   const fieldError = (key) => errors[key] && <small className="kis-error" role="alert">{errors[key]}</small>;
@@ -175,6 +197,12 @@ export default function KitchenIssueSheet({ items = [], onClose }) {
                       <div>
                         <strong>{issue.kind === "equipment" && issue.equipmentName ? `${issue.category} · ${issue.equipmentName}` : issue.category}</strong>
                         <small>Sent {when(issue.createdAt)} · {ISSUE_KINDS.find((k) => k.id === issue.kind)?.label}</small>
+                        {canTellOffice(issue) && (issue.sent?.kitchenRaised
+                          ? <small className="kis-sent">{sentLine(issue.sent.kitchenRaised)}</small>
+                          : <button type="button" className="kg-chip kis-wa" disabled={Boolean(texting) || !office} onClick={() => tellOffice(issue)}
+                              title={office ? "Open WhatsApp with the message ready" : "The office has not set a WhatsApp number yet"}>
+                              <MessageCircle size={15} aria-hidden="true" />Tell the office on WhatsApp
+                            </button>)}
                         {issue.answer && <p className="kis-answer"><Check size={13} aria-hidden="true" /> <span>{issue.answer.text}</span><small>{issue.answer.by ? `${issue.answer.by} · ` : ""}{when(issue.answer.at)}</small></p>}
                       </div>
                       <span className={`kg-pill kg-pill--${status.tone}`}>{status.label}</span>
