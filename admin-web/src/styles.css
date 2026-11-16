@@ -600,3 +600,7 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .alert-strip__item strong { font-weight: 600; }
 .alert-strip__item--out, .alert-strip__item--expired { color: var(--st-expired-fg); }
 .alert-strip__item:hover, .alert-strip__item:focus-visible { text-decoration: underline; outline: none; }
+.alert-strip--issues { color: var(--st-expired-fg); background: var(--tint-rose); box-shadow: 0 0 0 1px var(--st-expired-line); }
+.alert-strip--issues .alert-strip__item { margin-left: auto; color: var(--st-expired-fg); }
+@media (max-width: 520px) { .alert-strip { border-radius: 22px; } .alert-strip--issues .alert-strip__item { margin-left: 0; } }
+.alert-strip--issues > span { flex: 1 1 200px; min-width: 0; }

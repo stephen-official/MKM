@@ -8,6 +8,7 @@ import { Banner, Button, LoadingState } from "./components/ui/index.jsx";
 import { Layout } from "./components/Layout.jsx";
 import { NAV, SUPER_NAV } from "./components/navItems.js";
 import { WORKSPACE_NAV, SUPER_WORKSPACE_NAV } from "./components/navItems.js";
+import { IssueAlertStrip } from "./components/IssueAlertStrip.jsx";
 import { StockAlertStrip } from "./components/StockAlertStrip.jsx";
 import { WorkspacePage } from "./components/WorkspacePage.jsx";
 import { FeatureFlagsProvider } from "./features/FeatureFlagsProvider.jsx";
@@ -64,6 +65,7 @@ function AdminShell({ onLogout, routeMap }) {
       {status === "error" && (
         <Banner variant="warn">Feature settings could not be loaded. Some pages may be unavailable.</Banner>
       )}
+      {isSuperAdmin(role) && <IssueAlertStrip />}
       {isSuperAdmin(role) && !disabledFeatureForPath("/godowns", { flags, role }) && <StockAlertStrip />}
       <Suspense fallback={<LoadingState label="Loading page…" />}>
       <Routes>
