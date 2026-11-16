@@ -17,6 +17,7 @@ export const buildSections = ({ flags, role }) => {
       hiddenFromAdmins: superAdmin && workspace.tabs.every((tab) => !enabled(flags, tab.feature))
     }));
   if (superAdmin) items.push(...SUPER_WORKSPACE_NAV);
+  items.sort((a, b) => Number(Boolean(b.first)) - Number(Boolean(a.first)));
   return SECTION_ORDER
     .map((title) => ({ title, items: items.filter((item) => item.section === title) }))
     .filter((section) => section.items.length > 0);

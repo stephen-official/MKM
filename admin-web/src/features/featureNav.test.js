@@ -46,6 +46,8 @@ describe("featureNav", () => {
     expect(firstAllowedPath({ flags: { ...all, products: false, inventory: false }, role: "admin" })).toBe("/purchasing");
     expect(firstAllowedPath({ flags: Object.fromEntries(Object.keys(all).map((k) => [k, false])), role: "admin" })).toBe("/no-access");
     expect(firstAllowedPath({ flags: null, role: "admin" })).toBe("/catalog");
+    expect(firstAllowedPath({ flags: null, role: "super_admin" })).toBe("/home");
+    expect(buildSections({ flags: null, role: "admin" }).flatMap((s) => s.items).some((item) => item.path === "/home")).toBe(false);
   });
   it("a phone keeps four fixed tabs, fewer when the account cannot open them", () => {
     expect(phoneTabs(buildSections({ flags: all, role: "admin" })).map((i) => i.path)).toEqual(["/purchasing", "/stock", "/usage", "/records"]);

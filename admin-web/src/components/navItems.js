@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert, ScrollText
+  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert, ScrollText, House
 } from "lucide-react";
 
 export const NAV = [
@@ -20,6 +20,7 @@ export const NAV = [
 
 /** Super-admin-only pages. They are not feature flags and cannot be disabled. */
 export const SUPER_NAV = [
+  { label: "Home", path: "/home", icon: House, section: "Workspace" },
   { label: "Executive Report", path: "/executive-report", icon: Gauge, section: "Executive" },
   { label: "Feature Visibility", path: "/feature-visibility", icon: ToggleRight, section: "Administration" },
   { label: "Users", path: "/users", icon: Users, section: "Administration" },
@@ -90,6 +91,8 @@ export const WORKSPACE_NAV = [
 ];
 
 export const SUPER_WORKSPACE_NAV = [
+  // The super admin's landing page: what needs attention, the latest changes, quick links. Listed first in the side menu.
+  { label: "Home", path: "/home", icon: House, section: "Workspace", superOnly: true, first: true },
   {
     // What the kitchens are telling the office: one queue, a tab per kind (HungerHunt Issues). Delivery problems and usage
     // corrections moved here from Purchasing and Usage; the new kinds (damaged stock, messages, repairs) join as tabs.
