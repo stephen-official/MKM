@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
@@ -10,12 +10,18 @@ import { KitchenItemsEditor } from "./KitchenItemsEditor.jsx";
 import { NewOrderDialog } from "./NewOrderDialog.jsx";
 import { ClosingTimeDialog } from "./ClosingTimeDialog.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
+import { kitchenNamesOf, matchesSearch } from "../store/storeOrders.js";
 import { lineLabel } from "../sharedOrders/sharedOrders.js";
-import { orderTitle, planningOrders } from "./planning.js";
+import { allItems, orderTitle, planningOrders } from "./planning.js";
 import "../InventorySetup.css";
 import "../kitchens/kitchens.css";
 import "./planning.css";
 
+// What each ticked filter reads from an order.
+const ORDER_FACETS = { kitchen: kitchenNamesOf, status: (order) => (order.status === "open" ? "Open to join" : "Needs approval"), urgent: (order) => (order.emergency ? "Urgent" : "") };
 const BASE = "/procurement/collaborative-purchase-orders";
 // The standard Export: one row per kitchen and item on each order being gathered.
 const exportRows = (orders) => orders.flatMap((order) => (order.contributions || []).flatMap((share) => (share.items || []).map((line) => ({ order, share, line }))));
@@ -157,6 +163,16 @@ export function PlanningPage({ superAdmin = false }) {
     }
   };
 
+  const filters = useListFilters({ multi: ["kitchen", "status", "urgent"] });
+  // The search narrows first (title, kitchens, items); the ticked kitchens, steps and Urgent narrow further.
+  const base = useMemo(() => orders.filter((order) => matchesSearch(order, filters.query, orderTitle(order), allItems(order).map((item) => item.name))), [orders, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, ORDER_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, ORDER_FACETS.kitchen) },
+    { key: "status", legend: "Step", chip: "", options: facetOptions(base, ORDER_FACETS.status) },
+    { key: "urgent", legend: "Urgency", chip: "", options: facetOptions(base, ORDER_FACETS.urgent) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
   const gathering = orders.filter((order) => order.status === "open").length;
   let body;
   if (loading && orders.length === 0) body = <div className="kg-glass setup-state" role="status"><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Loading…</div>;
@@ -167,10 +183,12 @@ export function PlanningPage({ superAdmin = false }) {
         When a kitchen starts an order, it shows up here until it is approved.
       </EmptyState>
     );
+  } else if (list.length === 0) {
+    body = <EmptyState className="kg-glass setup-state" title="No orders match">Try a different search or fewer filters.</EmptyState>;
   } else {
     body = (
       <ul className="pl-cards" aria-label="Orders being gathered">
-        {orders.map((order) => (
+        {list.map((order) => (
           <PlanningCard key={order._id} order={order} now={now} open={open.has(order._id)} onToggle={() => toggle(order._id)}
             superAdmin={superAdmin} busy={busy} onClose={closeNow} onChangeClosing={setClosingFor} onEditItems={(picked, share) => setEditing({ order: picked, share })} />
         ))}
@@ -183,7 +201,6 @@ export function PlanningPage({ superAdmin = false }) {
       <PageHeader title="Planning" subtitle="Kitchen orders still being gathered, soonest needed first. Other kitchens can add their items until an order closes."
         actions={(
           <>
-            <TableExport name="Planning orders" columns={EXPORT_COLUMNS} rows={exportRows(orders)} disabled={loading && orders.length === 0} />
             <Button onClick={() => setStarting(true)}><Plus size={16} aria-hidden="true" /> New order</Button>
           </>
         )} />
@@ -192,6 +209,16 @@ export function PlanningPage({ superAdmin = false }) {
           <strong>{orders.length}</strong> {orders.length === 1 ? "order" : "orders"}
           {orders.length > 0 && <> · {gathering} open to join · {orders.length - gathering} waiting for approval</>}
         </p>
+        {orders.length > 0 && (
+          <ListToolbar
+            search={{ value: filters.query, onChange: filters.setQuery, label: "Search orders", placeholder: "Search orders, kitchens or items" }}
+            groups={groups} multi={filters.multi} onToggle={filters.toggle}
+            chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+            shown={list.length} total={orders.length}>
+            <TableExport name="Planning orders" columns={EXPORT_COLUMNS} rows={exportRows(list)} disabled={list.length === 0}
+              filters={[...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+          </ListToolbar>
+        )}
         {body}
       </div>
       {editing && (

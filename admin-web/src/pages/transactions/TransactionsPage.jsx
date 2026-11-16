@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ChevronDown, Filter, Search, X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { api } from "../../api.js";
 import { Banner, Button, DateField, EmptyState, ErrorState, LoadingState, PageHeader, Tabs } from "../../components/ui/index.jsx";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
 import { errMsg, formatQty } from "../shared/format.js";
 import {
   KIND_LABELS, PERIODS, SOURCE_LABELS, TABS, activeFilterCount, emptyFilters, exportColumns, exportRows, filterOptions,
@@ -55,21 +56,6 @@ const linkedView = (params) => {
   const period = PERIODS.some((p) => p.value === params.get("period")) && params.get("period") !== "custom" ? params.get("period") : "month";
   return { tab, period, range: periodRange(period) };
 };
-
-const FilterGroup = ({ legend, options, selected, onToggle, labelOf = (o) => o.value }) => (
-  options.length > 0 && (
-    <fieldset className="tx-filter__group">
-      <legend>{legend}</legend>
-      {options.map((option) => (
-        <label key={option.value} className="tx-filter__option">
-          <input type="checkbox" checked={selected.includes(option.value)} onChange={() => onToggle(option.value)} />
-          <span>{labelOf(option)}</span>
-          <b>{option.count}</b>
-        </label>
-      ))}
-    </fieldset>
-  )
-);
 
 const RowDetails = ({ row }) => {
   const facts = [
@@ -131,10 +117,8 @@ export function TransactionsPage() {
   const [reloads, setReloads] = useState(0);
   const [query, setQuery] = useState("");
   const [filtersByTab, setFiltersByTab] = useState(() => Object.fromEntries(TABS.map((t) => [t.value, emptyFilters()])));
-  const [panelOpen, setPanelOpen] = useState(false);
   const [openRows, setOpenRows] = useState(() => new Set());
   const [sort, setSort] = useState({ key: "at", direction: "desc" });
-  const panelRef = useRef(null);
   const filters = filtersByTab[tab];
   const setFilters = (update) => setFiltersByTab((current) => ({ ...current, [tab]: typeof update === "function" ? update(current[tab]) : update }));
 
@@ -166,15 +150,6 @@ export function TransactionsPage() {
     if (period === "custom") Object.assign(next, applied); else next.period = period;
     setParams(next, { replace: true });
   }, [tab, period, applied, setParams]);
-
-  useEffect(() => {
-    if (!panelOpen) return undefined;
-    const onPointer = (event) => { if (!panelRef.current?.contains(event.target)) setPanelOpen(false); };
-    const onKey = (event) => { if (event.key === "Escape") setPanelOpen(false); };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("mousedown", onPointer); document.removeEventListener("keydown", onKey); };
-  }, [panelOpen]);
 
   const show = (range) => {
     setLoading(true);
@@ -269,7 +244,7 @@ export function TransactionsPage() {
         label="Transaction types"
         items={TABS.map((t) => ({ value: t.value, label: t.label, count: loading ? undefined : tabCount(t.value) }))}
         value={tab}
-        onChange={(next) => { setTab(next); setPanelOpen(false); }}
+        onChange={setTab}
       />
 
       <div className="tx-tiles">
@@ -283,50 +258,26 @@ export function TransactionsPage() {
         <div className="tx-tile kg-glass"><span className="kg-label">Kitchens</span><strong>{loading ? "…" : totals.kitchens}</strong></div>
       </div>
 
-      <div className="tx-toolbar">
-        <label className="ks-search tx-search">
-          <Search size={18} aria-hidden="true" />
-          <input type="search" aria-label="Search transactions" placeholder="Search reference, kitchen, product, person or supplier…" value={query} onChange={(e) => setQuery(e.target.value)} />
-          {query && <button type="button" aria-label="Clear search" onClick={() => setQuery("")}><X size={16} /></button>}
-        </label>
-        <div className="tx-filter" ref={panelRef}>
-          <button type="button" className={`ks-filter${activeFilters ? " ks-filter--active" : ""}`} aria-expanded={panelOpen} aria-controls="tx-filter-panel" onClick={() => setPanelOpen((open) => !open)}>
-            <Filter size={14} aria-hidden="true" /> Filters {activeFilters > 0 && <span>{activeFilters}</span>}
-          </button>
-          {panelOpen && (
-            <div className="tx-filter__panel kg-glass" id="tx-filter-panel" role="dialog" aria-label={`Filters for ${TABS.find((t) => t.value === tab)?.label}`}>
-              <div className="tx-filter__head"><strong>Filters</strong><small>{TABS.find((t) => t.value === tab)?.label}</small></div>
-              <FilterGroup legend="Kitchen" options={options.kitchens} selected={filters.kitchens} onToggle={(v) => toggleIn("kitchens", v)} />
-              <FilterGroup legend="Status" options={options.statuses} selected={filters.statuses} onToggle={(v) => toggleIn("statuses", v)} labelOf={(o) => o.label} />
-              <FilterGroup legend="Source" options={options.sources} selected={filters.sources} onToggle={(v) => toggleIn("sources", v)} labelOf={(o) => o.label} />
-              <FilterGroup legend="By" options={options.people} selected={filters.people} onToggle={(v) => toggleIn("people", v)} />
-              <fieldset className="tx-filter__group">
-                <legend>Value</legend>
-                <div className="tx-filter__range">
-                  <label><span>Min ₹</span><input inputMode="decimal" value={filters.min} onChange={(e) => setFilters({ ...filters, min: e.target.value.replace(/[^\d.]/g, "") })} /></label>
-                  <label><span>Max ₹</span><input inputMode="decimal" value={filters.max} onChange={(e) => setFilters({ ...filters, max: e.target.value.replace(/[^\d.]/g, "") })} /></label>
-                </div>
-              </fieldset>
-              <div className="tx-filter__actions">
-                <Button variant="ghost" size="sm" disabled={!activeFilters} onClick={() => setFilters(emptyFilters())}>Reset</Button>
-                <Button size="sm" onClick={() => setPanelOpen(false)}>Done</Button>
-              </div>
+      <ListToolbar
+        search={{ value: query, onChange: setQuery, label: "Search transactions", placeholder: "Search reference, kitchen, product, person or supplier…" }}
+        groups={[
+          { key: "kitchens", legend: "Kitchen", options: options.kitchens.map((o) => ({ ...o, label: o.value })) },
+          { key: "statuses", legend: "Status", options: options.statuses },
+          { key: "sources", legend: "Source", options: options.sources },
+          { key: "people", legend: "By", options: options.people.map((o) => ({ ...o, label: o.value })) },
+        ]}
+        multi={filters} onToggle={toggleIn}
+        chips={chips} onRemoveChip={(chip) => chip.clear()} activeCount={activeFilters} filtered={filtered} onClearAll={clearAll} onReset={() => setFilters(emptyFilters())}
+        shown={visible.length} total={tabCount(tab)} loading={loading}
+        panelExtra={(
+          <div className="lt-group">
+            <span className="lt-legend">Value</span>
+            <div className="tx-filter__range">
+              <label><span>Min ₹</span><input inputMode="decimal" value={filters.min} onChange={(e) => setFilters({ ...filters, min: e.target.value.replace(/[^\d.]/g, "") })} /></label>
+              <label><span>Max ₹</span><input inputMode="decimal" value={filters.max} onChange={(e) => setFilters({ ...filters, max: e.target.value.replace(/[^\d.]/g, "") })} /></label>
             </div>
-          )}
-        </div>
-        {filtered && <Button variant="ghost" size="sm" onClick={clearAll}>Clear all</Button>}
-        <span className="tx-count">{loading ? "Loading…" : `${visible.length} of ${tabCount(tab)} shown`}</span>
-      </div>
-
-      {chips.length > 0 && (
-        <div className="tx-chips" aria-label="Applied filters">
-          {chips.map((chip) => (
-            <button key={chip.key} type="button" className="kg-pill kg-pill--low tx-chip" onClick={chip.clear} aria-label={`Remove filter ${chip.label}`}>
-              {chip.label} <X size={12} aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-      )}
+          </div>
+        )} />
 
       {truncated && <Banner variant="warn">This period has too many records to show at once. Choose a shorter period to see them all.</Banner>}
 

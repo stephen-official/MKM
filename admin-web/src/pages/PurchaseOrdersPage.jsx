@@ -1,17 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
-import { Search, CheckCircle2, PackageCheck, History, Download, Users, Building2, Plus } from "lucide-react";
+import { CheckCircle2, PackageCheck, History, Download, Users, Building2, Plus } from "lucide-react";
 import * as XLSX from "xlsx";
 import {
   PageHeader, Button, Badge, EmptyState, Field, Tabs, StatusBadge, SplitView,
   RailList, RailItem, DetailPanel, Meta, LoadingState, ErrorState, Select
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
+import { ListToolbar } from "../components/ListToolbar.jsx";
+import { useListFilters } from "../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
 import { lineQuantityLabel, packagingLineFromSnapshot } from "./procurementPackaging.js";
 import { SharedOrdersPanel } from "./sharedOrders/SharedOrdersPanel.jsx";
 import { SuppliersPanel } from "./suppliers/SuppliersPanel.jsx";
 
+// What each ticked filter reads from a purchase order.
+const PO_FACETS = { status: (po) => po.status || "" };
 const VIEW_TABS = [
   { value: "history", label: "History", icon: <History size={14} /> },
   { value: "create", label: "Intake", icon: <PackageCheck size={14} /> },
@@ -30,7 +35,7 @@ export const PurchaseOrdersPage = () => {
   const [view, setView] = useState("history");
   // The Shared orders tab's "Raise order" dialog; the button lives in the page header like the other tabs' actions.
   const [raising, setRaising] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
+  const filters = useListFilters({ multi: ["status"] });
 
   const [indents, setIndents] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
@@ -83,10 +88,14 @@ export const PurchaseOrdersPage = () => {
     };
   }, [stockItems]);
 
-  const filteredPOs = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
+  // The search narrows first (indent number); the ticked statuses narrow further.
+  const searched = useMemo(() => {
+    const term = filters.query.trim().toLowerCase();
     return purchaseOrders.filter((po) => (po.indentId?.indentNo || "").toLowerCase().includes(term));
-  }, [purchaseOrders, searchTerm]);
+  }, [purchaseOrders, filters.query]);
+  const filteredPOs = useMemo(() => applyMulti(searched, filters.multi, PO_FACETS), [searched, filters.multi]);
+  const poGroups = useMemo(() => [{ key: "status", legend: "Status", chip: "", options: facetOptions(searched, PO_FACETS.status) }], [searched]);
+  const poChips = buildChips({ groups: poGroups, multi: filters.multi });
 
   const activePO = useMemo(
     () => purchaseOrders.find((p) => p._id === selectedPoId),
@@ -201,6 +210,12 @@ export const PurchaseOrdersPage = () => {
   const renderHistory = () => {
     if (loadError && !purchaseOrders.length) return <ErrorState message={loadError} onRetry={load} />;
     return (
+      <>
+      <ListToolbar
+        search={{ value: filters.query, onChange: filters.setQuery, label: "Search purchase orders by indent number", placeholder: "Search POs…" }}
+        groups={poGroups} multi={filters.multi} onToggle={filters.toggle}
+        chips={poChips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+        shown={filteredPOs.length} total={purchaseOrders.length} loading={loading && !purchaseOrders.length} />
       <SplitView
         rail={
           <RailList
@@ -277,6 +292,7 @@ export const PurchaseOrdersPage = () => {
           <EmptyState title="No order selected">Choose an order from the list to see its items.</EmptyState>
         )}
       </SplitView>
+      </>
     );
   };
 
@@ -383,19 +399,7 @@ export const PurchaseOrdersPage = () => {
         actions={
           view === "shared" ? (
             <Button onClick={() => setRaising(true)}><Plus size={18} /> Raise order</Button>
-          ) : view === "history" && (
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-              <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted-soft)" }} />
-              <input
-                type="search"
-                aria-label="Search purchase orders by indent number"
-                placeholder="Search POs…"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                style={{ paddingLeft: 36, width: 220 }}
-              />
-            </div>
-          )
+          ) : undefined
         }
       >
         <Tabs items={VIEW_TABS} value={view} onChange={setView} label="Purchase order views" />

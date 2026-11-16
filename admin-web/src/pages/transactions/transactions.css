@@ -13,25 +13,10 @@
 .tx-tile strong { color: var(--ink-2); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tx-tile small { color: var(--muted-2); font-size: 12px; }
 
-.tx-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tx-search { flex: 1 1 260px; min-width: 0; }
-.tx-count { margin-left: auto; color: var(--muted-2); font-size: 13px; white-space: nowrap; }
-.tx-filter { position: relative; }
-.tx-filter__panel { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; display: grid; gap: 12px; width: min(340px, calc(100vw - 32px)); max-height: min(70vh, 560px); padding: 14px; overflow-y: auto; background: #fff; }
-.tx-filter__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.tx-filter__head small { color: var(--muted-2); }
-.tx-filter__group { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
-.tx-filter__group legend { margin-bottom: 4px; color: var(--muted-2); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-.tx-filter__option { display: grid; grid-template-columns: 20px 1fr auto; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px; border-radius: 10px; cursor: pointer; }
-.tx-filter__option:hover { background: var(--blue-soft); }
-.tx-filter__option b { color: var(--muted-2); font-size: 12px; font-weight: 500; }
 .tx-filter__range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .tx-filter__range label { display: grid; gap: 4px; font-size: 12px; color: var(--muted-2); }
 .tx-filter__range input { min-width: 0; }
-.tx-filter__actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-.tx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.tx-chip { cursor: pointer; font: inherit; font-size: 12px; }
 
 .tx-table-wrap { padding: 4px; overflow-x: auto; }
 .tx-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -71,11 +56,6 @@
 @media (max-width: 640px) {
   /* The phone shell has no side padding; the page title brings its own 16px, so the rest matches it. */
   .tx-page > :not(.page-bar) { margin-inline: 16px; }
-  .tx-count { margin-left: 0; width: 100%; }
-  /* The Filters button wraps under the search box here, so the panel spans the toolbar instead. */
-  .tx-toolbar { position: relative; }
-  .tx-filter { position: static; }
-  .tx-filter__panel { left: 0; right: 0; width: auto; }
   .tx-table-wrap { padding: 8px; overflow-x: visible; }
   .tx-table, .tx-table tbody, .tx-table tr, .tx-table td { display: block; width: 100%; }
   .tx-table thead { display: none; }
