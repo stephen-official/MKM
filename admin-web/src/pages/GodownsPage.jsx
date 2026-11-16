@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
-import { Search, Trash2, Check, FileSpreadsheet, Plus, ChevronDown } from "lucide-react";
+import { Search, FileSpreadsheet, Plus, ChevronDown } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
 import { ALL_KITCHENS, getSelectedKitchen, useKitchenColumn, useKitchenRefetch } from "../kitchenScope.js";
@@ -18,6 +18,8 @@ import { daysLeftLabel, expiringBatches } from "./godowns/expiring.js";
 import { expiryKey, soonestExpiry } from "./store/storeStock.js";
 import { FILTERS, batchesFor, isFilter, levelCounts, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
 import { StockPivot } from "./godowns/StockPivot.jsx";
+import { AdjustDialog } from "./godowns/AdjustDialog.jsx";
+import { HistoryDialog } from "./godowns/HistoryDialog.jsx";
 
 const ROW_LIMIT = 100;
 
@@ -35,7 +37,7 @@ const CHIPS = [["all", "All"], ["low", "Low"], ["out", "Out"], ["expiring", "Exp
 
 export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const { showToast } = useToast();
-  const { confirm, dialog } = useConfirm();
+  const { confirm, dialog: confirmDialog } = useConfirm();
 
   const [godowns, setGodowns] = useState([]);
   const [stocks, setStocks] = useState([]);
@@ -50,7 +52,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const [layout, setLayout] = useState("side"); // under All kitchens: "side" (a column per kitchen) or "list" (one long list)
   const [openRows, setOpenRows] = useState(() => new Set());
   const [searchQuery, setSearchQuery] = useState("");
-  const [thresholds, setThresholds] = useState({});
+  const [dialog, setDialog] = useState(null); // { kind: "adjust" | "history", product, options, fixedKitchenId }
   const [busyRow, setBusyRow] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [openingForm, setOpeningForm] = useState(null);
@@ -114,32 +116,12 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const setFilter = (next) => setSearchParams((previous) => { const params = new URLSearchParams(previous); if (next === "all") params.delete("filter"); else params.set("filter", next); return params; }, { replace: true });
   const toggleRow = (id) => setOpenRows((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
-  const saveThreshold = async (event, stock) => {
-    event.preventDefault();
-    const rowId = stock._id;
-    const raw = thresholds[rowId];
-    if (raw === undefined || raw === "") return showToast("Enter a threshold first", "error");
-    const value = Number(raw);
-    if (!Number.isFinite(value) || value < 0) return showToast("Threshold must be zero or a positive number", "error");
-
-    setBusyRow(rowId);
-    try {
-      await api.post(`/procurement/godown-stocks/${rowId}/threshold`, { thresholdBaseUnit: value });
-      showToast("Threshold updated", "success");
-      setThresholds((prev) => {
-        const next = { ...prev };
-        delete next[rowId];
-        return next;
-      });
-      await loadData();
-    } catch (error) {
-      showToast(errorMessage(error, "Threshold update failed"), "error");
-    } finally {
-      setBusyRow("");
-    }
-  };
+  // Adjust and History: from a row (its kitchen is known) or from a side-by-side product (the kitchen is asked for).
+  const openForRow = (kind, row) => setDialog({ kind, product: row.stockItemId, options: [row], fixedKitchenId: String(idOf(row.godownId)) });
+  const openForProduct = (kind, entry) => setDialog({ kind, product: entry.product, options: [...entry.cells.values()], fixedKitchenId: "" });
 
   const deleteStockItem = async (stock) => {
+    if (busyRow) return false; // one removal at a time
     const name = stock.stockItemId?.name || "this item";
     const ok = await confirm({
       title: "Remove stock record",
@@ -147,15 +129,17 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
       confirmLabel: "Remove",
       variant: "danger"
     });
-    if (!ok) return;
+    if (!ok) return false;
 
     setBusyRow(stock._id);
     try {
       await api.delete(`/procurement/godown-stocks/${stock._id}`);
       showToast("Item removed from stock", "success");
       setStocks((prev) => prev.filter((s) => s._id !== stock._id));
+      return true;
     } catch (error) {
       showToast(errorMessage(error, "Failed to remove item"), "error");
+      return false;
     } finally {
       setBusyRow("");
     }
@@ -263,7 +247,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     body = (
       <>
         <p className="page-subtitle" style={{ marginBottom: 8 }}>Every kitchen side by side. Pick one kitchen in the side menu to change its stock.</p>
-        <StockPivot products={pivotShown} kitchens={pivotColumns} expiry={expiry} />
+        <StockPivot products={pivotShown} kitchens={pivotColumns} expiry={expiry} onAdjust={canSetOpeningBalance ? (entry) => openForProduct("adjust", entry) : undefined} onHistory={(entry) => openForProduct("history", entry)} />
         {!showAll && pivotRows.length > ROW_LIMIT && (
           <div style={{ display: "flex", justifyContent: "center", paddingTop: 12 }}>
             <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {pivotRows.length} products</Button>
@@ -285,16 +269,14 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
               <th scope="col">Low-stock level</th>
               <th scope="col">Use first</th>
               <th scope="col">Value</th>
-              <th scope="col"><span className="sr-only">Remove</span></th>
+              <th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody>
             {visibleStocks.map((it, index) => {
               const rowId = it._id;
               const unit = it.stockItemId?.unitId?.symbol || "";
-              const busy = busyRow === rowId;
-              const draft = thresholds[rowId] ?? "";
-              const itemName = it.stockItemId?.name || "Unknown item";
+                            const itemName = it.stockItemId?.name || "Unknown item";
               const days = expiry.get(expiryKey(it));
               const status = STATUS[rowStatus(it, days)];
               const rowValue = value.byRow.get(expiryKey(it));
@@ -314,37 +296,14 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
                     {showKitchen && <td>{it.godownId?.name || ""}</td>}
                     <td>{stockQuantityLabel(it.qtyBaseUnit, it.stockItemId, unit)}</td>
                     <td><Badge variant={status.variant}>{status.label}</Badge></td>
-                    <td>
-                      <div>{Number(it.thresholdBaseUnit) > 0 ? `${fmtQty(it.thresholdBaseUnit)} ${unit}` : "Never flags"}</div>
-                      <form onSubmit={(event) => saveThreshold(event, it)} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
-                        <input
-                          type="number" min="0" step="any" inputMode="decimal"
-                          aria-label={`New low-stock level for ${itemName}`}
-                          placeholder="Set"
-                          value={draft}
-                          disabled={busy}
-                          onChange={(e) => setThresholds((prev) => ({ ...prev, [rowId]: e.target.value }))}
-                          style={{ width: 72 }}
-                        />
-                        <Button
-                          type="submit" size="sm" variant={draft !== "" ? "dark" : "ghost"}
-                          disabled={busy || draft === ""}
-                          aria-label={`Save low-stock level for ${itemName}`} title="Save low-stock level"
-                        >
-                          <Check size={16} /> Save
-                        </Button>
-                      </form>
-                    </td>
+                    <td>{Number(it.thresholdBaseUnit) > 0 ? `${fmtQty(it.thresholdBaseUnit)} ${unit}` : "Never flags"}</td>
                     <td>{days === undefined ? "—" : <Badge variant={days < 0 ? "alert" : days <= 7 ? "warn" : "neutral"}>{daysLeftLabel(days)}</Badge>}</td>
                     <td>{rowValue === undefined ? "—" : fmtMoney(rowValue)}</td>
                     <td>
-                      <Button
-                        size="sm" variant="danger" disabled={busy}
-                        onClick={() => deleteStockItem(it)}
-                        aria-label={`Remove ${itemName} stock record`} title="Remove stock record"
-                      >
-                        <Trash2 size={16} />
-                      </Button>
+                      <div className="row-actions">
+                        {canSetOpeningBalance && <Button size="sm" variant="ghost" onClick={() => openForRow("adjust", it)}>Adjust</Button>}
+                        <Button size="sm" variant="ghost" onClick={() => openForRow("history", it)}>History</Button>
+                      </div>
                     </td>
                   </tr>
                   {open && (
@@ -497,7 +456,13 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
           </form>
         </Modal>
       )}
-      {dialog}
+      {dialog?.kind === "adjust" && (
+        <AdjustDialog product={dialog.product} options={dialog.options} fixedKitchenId={dialog.fixedKitchenId} onClose={() => setDialog(null)}
+          onDone={() => { setDialog(null); loadData(); }}
+          onRemove={async (row) => { if (await deleteStockItem(row)) setDialog(null); }} />
+      )}
+      {dialog?.kind === "history" && <HistoryDialog product={dialog.product} options={dialog.options} fixedKitchenId={dialog.fixedKitchenId} onClose={() => setDialog(null)} />}
+      {confirmDialog}
     </div>
   );
 };

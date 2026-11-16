@@ -1,4 +1,4 @@
-import { Badge, DataTable } from "../../components/ui/index.jsx";
+import { Badge, Button, DataTable } from "../../components/ui/index.jsx";
 import { stockQuantityLabel } from "../procurementPackaging.js";
 import { expiryKey } from "../store/storeStock.js";
 import { rowStatus } from "./levels.js";
@@ -10,7 +10,7 @@ const STATUS = {
 };
 
 /** Stock › Levels under "All kitchens": a column per kitchen (central store first) and the combined amount. Read-only. */
-export function StockPivot({ products, kitchens, expiry }) {
+export function StockPivot({ products, kitchens, expiry, onAdjust, onHistory }) {
   return (
     <DataTable className="table--compact levels-pivot">
       <thead>
@@ -19,6 +19,7 @@ export function StockPivot({ products, kitchens, expiry }) {
           <th scope="col">Product</th>
           {kitchens.map((kitchen) => <th key={kitchen._id} scope="col">{kitchen.name}</th>)}
           <th scope="col">Combined</th>
+          <th scope="col"><span className="sr-only">Actions</span></th>
         </tr>
       </thead>
       <tbody>
@@ -40,6 +41,12 @@ export function StockPivot({ products, kitchens, expiry }) {
                 );
               })}
               <td><strong>{stockQuantityLabel(entry.total, entry.product, unit)}</strong></td>
+              <td>
+                <div className="row-actions">
+                  {onAdjust && <Button size="sm" variant="ghost" onClick={() => onAdjust(entry)}>Adjust</Button>}
+                  <Button size="sm" variant="ghost" onClick={() => onHistory(entry)}>History</Button>
+                </div>
+              </td>
             </tr>
           );
         })}

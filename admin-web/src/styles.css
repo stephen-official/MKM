@@ -580,3 +580,8 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .levels-pivot td, .levels-pivot th { white-space: nowrap; }
 .levels-pivot__none { color: var(--muted-2); }
 .levels-pivot td .badge { margin-top: 4px; }
+.adjust-extra { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--glass-outline); display: grid; gap: 6px; }
+.adjust-extra h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.adjust-extra--danger h3 { color: var(--st-expired-fg); }
+.history-up { color: var(--st-ok-fg); font-weight: 600; }
+.history-down { color: var(--st-expired-fg); font-weight: 600; }
