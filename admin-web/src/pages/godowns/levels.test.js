@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { batchesFor, levelCounts, matchesFilter, rowStatus, stockValue, visibleLevels } from "./levels.js";
+import { soonestExpiry } from "../store/storeStock.js";
+
+const row = (name, qty, extra = {}, kitchen = "K1", threshold = 0) => ({
+  _id: `${kitchen}-${name}`, qtyBaseUnit: qty, thresholdBaseUnit: threshold, godownId: { _id: kitchen, name: kitchen },
+  stockItemId: { _id: name, name, archived: false, stockGroupId: { name: "Veg" }, ...extra }
+});
+const batch = (name, remaining, expiry, price = 10, kitchen = "K1") => ({
+  godownId: { _id: kitchen }, stockItemId: { _id: name }, remainingQtyBaseUnit: remaining, unitPrice: price, expiryDate: expiry, receivedAt: "2026-11-01T00:00:00Z"
+});
+
+describe("rowStatus", () => {
+  it("shows the worst status first", () => {
+    expect(rowStatus(row("a", 5, { archived: true }), -3)).toBe("archived");
+    expect(rowStatus(row("a", 5), -1)).toBe("expired");
+    expect(rowStatus(row("a", 0), undefined)).toBe("out");
+    expect(rowStatus(row("a", 2, {}, "K1", 3), undefined)).toBe("low");
+    expect(rowStatus(row("a", 5), 4)).toBe("expiring");
+    expect(rowStatus(row("a", 5), 20)).toBe("ok");
+    expect(rowStatus(row("a", 5), undefined)).toBe("ok");
+  });
+});
+
+describe("filters and counts", () => {
+  const rows = [row("Rice", 5), row("Dal", 0), row("Oil", 2, {}, "K1", 3), row("Salt", 9), row("Old", 4, { archived: true })];
+  const expiry = soonestExpiry([batch("Rice", 5, "2026-11-18T00:00:00Z"), batch("Salt", 9, "2026-11-10T00:00:00Z")], "2026-11-16");
+  it("keeps archived products out of everything but the Archived chip", () => {
+    expect(matchesFilter(rows[4], "all", undefined)).toBe(false);
+    expect(matchesFilter(rows[4], "archived", undefined)).toBe(true);
+    expect(visibleLevels(rows, { filter: "all", expiry }).map((r) => r.stockItemId.name)).toEqual(["Dal", "Oil", "Rice", "Salt"]);
+  });
+  it("counts every chip", () => {
+    expect(levelCounts(rows, expiry)).toEqual({ all: 4, low: 1, out: 1, expiring: 1, expired: 1, archived: 1 });
+  });
+  it("searches product and group, ignoring case", () => {
+    expect(visibleLevels(rows, { query: "rIC", expiry }).length).toBe(1);
+    expect(visibleLevels(rows, { query: "veg", expiry }).length).toBe(4);
+  });
+});
+
+describe("stockValue and batchesFor", () => {
+  const batches = [batch("Rice", 5, null, 10), batch("Rice", 2, "2026-11-20T00:00:00Z", 20), batch("Dal", 3, null, null), batch("Dal", 0, null, 5)];
+  it("adds up priced stock and counts unpriced batches", () => {
+    const value = stockValue(batches);
+    expect(value.total).toBe(90);
+    expect(value.unpriced).toBe(1);
+    expect(value.byRow.get("K1:Rice")).toBe(90);
+  });
+  it("lists a row's batches with stock, soonest expiry first", () => {
+    const list = batchesFor(batches, row("Rice", 7));
+    expect(list.map((b) => b.remainingQtyBaseUnit)).toEqual([2, 5]);
+  });
+});

@@ -1,0 +1,80 @@
+// Pure helpers behind Stock › Levels: what each stock row's status is, the filter chips, the tiles, and stock value.
+import { DEFAULT_EXPIRY_WINDOW } from "./expiring.js";
+import { expiryKey, stockHealth } from "../store/storeStock.js";
+
+const idOf = (ref) => String(ref?._id || ref || "");
+const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
+
+export const FILTERS = Object.freeze(["all", "low", "out", "expiring", "expired", "archived"]);
+export const isFilter = (value) => FILTERS.includes(value);
+
+/**
+ * The one status a row shows, worst first: archived, expired, out, low, expiring ("use first"), else ok.
+ * `days` is the whole days left on the row's soonest-expiring batch (undefined when none has an expiry date).
+ */
+export const rowStatus = (row, days, window = DEFAULT_EXPIRY_WINDOW) => {
+  if (row?.stockItemId?.archived) return "archived";
+  if (days !== undefined && days < 0) return "expired";
+  const health = stockHealth(row);
+  if (health === "out") return "out";
+  if (health === "low") return "low";
+  if (days !== undefined && days <= window) return "expiring";
+  return "ok";
+};
+
+/** A row matches a chip. Expired and expiring look at the batch dates even when another status is shown first. */
+export const matchesFilter = (row, filter, days, window = DEFAULT_EXPIRY_WINDOW) => {
+  if (filter === "all") return !row?.stockItemId?.archived;
+  if (filter === "archived") return Boolean(row?.stockItemId?.archived);
+  if (row?.stockItemId?.archived) return false;
+  if (filter === "expired") return days !== undefined && days < 0;
+  if (filter === "expiring") return days !== undefined && days >= 0 && days <= window;
+  return stockHealth(row) === filter;
+};
+
+/** Rows after the search box and the chosen chip, A to Z by product (then kitchen). */
+export const visibleLevels = (rows = [], { query = "", filter = "all", expiry = new Map() } = {}) => {
+  const needle = query.trim().toLowerCase();
+  return rows
+    .filter((row) => matchesFilter(row, filter, expiry.get(expiryKey(row))))
+    .filter((row) => !needle
+      || String(row.stockItemId?.name || "").toLowerCase().includes(needle)
+      || String(row.stockItemId?.stockGroupId?.name || "").toLowerCase().includes(needle))
+    .sort((a, b) => String(a.stockItemId?.name || "").localeCompare(String(b.stockItemId?.name || ""))
+      || String(a.godownId?.name || "").localeCompare(String(b.godownId?.name || "")));
+};
+
+/** Numbers on the chips and tiles, over every row (not narrowed by the search box). */
+export const levelCounts = (rows = [], expiry = new Map()) => {
+  const counts = { all: 0, low: 0, out: 0, expiring: 0, expired: 0, archived: 0 };
+  rows.forEach((row) => {
+    const days = expiry.get(expiryKey(row));
+    if (row?.stockItemId?.archived) { counts.archived += 1; return; }
+    counts.all += 1;
+    FILTERS.slice(1, 5).forEach((filter) => { if (matchesFilter(row, filter, days)) counts[filter] += 1; });
+  });
+  return counts;
+};
+
+/** Money still sitting in batches with stock left, per kitchen and product, plus the total. Unpriced batches add nothing and are counted. */
+export const stockValue = (batches = []) => {
+  const byRow = new Map();
+  let total = 0;
+  let unpriced = 0;
+  batches.forEach((batch) => {
+    const remaining = number(batch?.remainingQtyBaseUnit);
+    if (remaining <= 0) return;
+    if (batch.unitPrice === null || batch.unitPrice === undefined) { unpriced += 1; return; }
+    const value = remaining * number(batch.unitPrice);
+    const key = `${idOf(batch.godownId)}:${idOf(batch.stockItemId)}`;
+    byRow.set(key, (byRow.get(key) || 0) + value);
+    total += value;
+  });
+  return { byRow, total: Math.round(total * 100) / 100, unpriced };
+};
+
+/** Batches of one kitchen's product that still hold stock, soonest expiry first, undated last. */
+export const batchesFor = (batches = [], row) => batches
+  .filter((batch) => number(batch.remainingQtyBaseUnit) > 0 && expiryKey({ godownId: batch.godownId, stockItemId: batch.stockItemId }) === expiryKey(row))
+  .sort((a, b) => (a.expiryDate ? new Date(a.expiryDate).getTime() : Infinity) - (b.expiryDate ? new Date(b.expiryDate).getTime() : Infinity)
+    || new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());

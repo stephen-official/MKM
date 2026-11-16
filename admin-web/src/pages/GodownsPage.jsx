@@ -1,19 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
-import { Search, Trash2, Check, FileSpreadsheet, Plus } from "lucide-react";
+import { Search, Trash2, Check, FileSpreadsheet, Plus, ChevronDown } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
-import { ALL_KITCHENS, getSelectedKitchen, useKitchenRefetch } from "../kitchenScope.js";
+import { ALL_KITCHENS, getSelectedKitchen, useKitchenColumn, useKitchenRefetch } from "../kitchenScope.js";
 import {
   PageHeader, Button, Badge, Banner, EmptyState, ErrorState, LoadingState,
-  DataTable, Tabs, SplitView, RailList, RailItem, DetailPanel, Meta, Modal, Field
+  DataTable, Tabs, Modal, Field
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
 import { stockQuantityLabel } from "./procurementPackaging.js";
 import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } from "./openingBalance.js";
 import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
-import { expiringBatches } from "./godowns/expiring.js";
+import { daysLeftLabel, expiringBatches } from "./godowns/expiring.js";
+import { expiryKey, soonestExpiry } from "./store/storeStock.js";
+import { batchesFor, isFilter, levelCounts, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
 
 const ROW_LIMIT = 100;
 
@@ -21,7 +24,13 @@ const errorMessage = (error, fallback) => error?.response?.data?.message || fall
 const fmtQty = (value) => Number(value || 0).toLocaleString("en-IN");
 const isoToday = () => new Date().toISOString().split("T")[0];
 const idOf = (ref) => ref?._id || ref;
-const isLow = (stock) => Number(stock.qtyBaseUnit) <= Number(stock.thresholdBaseUnit || 0);
+const fmtMoney = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+// One badge per row, worst first (see godowns/levels.js rowStatus).
+const STATUS = {
+  archived: { label: "Archived", variant: "neutral" }, expired: { label: "Expired", variant: "alert" }, out: { label: "Out of stock", variant: "alert" },
+  low: { label: "Low", variant: "warn" }, expiring: { label: "Use first", variant: "warn" }, ok: { label: "In stock", variant: "success" }
+};
+const CHIPS = [["all", "All"], ["low", "Low"], ["out", "Out"], ["expiring", "Expiring"], ["expired", "Expired"], ["archived", "Archived"]];
 
 export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const { showToast } = useToast();
@@ -33,9 +42,11 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [viewMode, setViewMode] = useState("all");
-  const [selectedGodownId, setSelectedGodownId] = useState(null);
-  const [lowGodownId, setLowGodownId] = useState("");
+  const [view, setView] = useState("levels"); // "levels" or "expiring" (the batch list)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const filter = isFilter(searchParams.get("filter")) ? searchParams.get("filter") : "all"; // kept in the address so a link opens a filtered view
+  const showKitchen = useKitchenColumn();
+  const [openRows, setOpenRows] = useState(() => new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [thresholds, setThresholds] = useState({});
   const [busyRow, setBusyRow] = useState("");
@@ -64,9 +75,6 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
       setStocks(Array.isArray(stockRes.data) ? stockRes.data : []);
       setBatches(Array.isArray(batchRes.data) ? batchRes.data : []);
       setProducts(Array.isArray(productRes.data?.items) ? productRes.data.items : []);
-      setSelectedGodownId((current) =>
-        godownList.some((g) => g._id === current) ? current : godownList[0]?._id || null
-      );
     } catch (error) {
       if (requestId !== requestRef.current) return;
       const message = errorMessage(error, "Failed to load godown stock");
@@ -80,46 +88,20 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   useEffect(() => { loadData(); }, [loadData]);
   useKitchenRefetch(loadData);
 
-  useEffect(() => { setShowAll(false); }, [viewMode, selectedGodownId, lowGodownId, searchQuery]);
+  useEffect(() => { setShowAll(false); }, [view, filter, searchQuery]);
 
-  const lowStocks = useMemo(() => stocks.filter(isLow), [stocks]);
+  // Soonest expiry per kitchen and product (whole days), the chip numbers, and what the stock is worth.
+  const expiry = useMemo(() => soonestExpiry(batches), [batches]);
+  const counts = useMemo(() => levelCounts(stocks, expiry), [stocks, expiry]);
+  const value = useMemo(() => stockValue(batches), [batches]);
   // Expired or expiring within the default window, for the tab count; the panel itself lets the admin widen the window.
   const expiringCount = useMemo(() => expiringBatches(batches).length, [batches]);
-
-  const countsByGodown = useMemo(() => {
-    const total = {};
-    const low = {};
-    stocks.forEach((s) => {
-      const id = idOf(s.godownId);
-      total[id] = (total[id] || 0) + 1;
-      if (isLow(s)) low[id] = (low[id] || 0) + 1;
-    });
-    return { total, low };
-  }, [stocks]);
-
-  const activeStocks = useMemo(() => {
-    let list = viewMode === "low-stock"
-      ? lowStocks.filter((s) => !lowGodownId || idOf(s.godownId) === lowGodownId)
-      : stocks.filter((s) => idOf(s.godownId) === selectedGodownId);
-
-    const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      list = list.filter((s) =>
-        (s.stockItemId?.name || "").toLowerCase().includes(q) ||
-        (s.stockItemId?.stockGroupId?.name || "").toLowerCase().includes(q)
-      );
-    }
-    return list;
-  }, [stocks, lowStocks, selectedGodownId, lowGodownId, viewMode, searchQuery]);
-
+  const activeStocks = useMemo(() => visibleLevels(stocks, { query: searchQuery, filter, expiry }), [stocks, searchQuery, filter, expiry]);
   const visibleStocks = showAll ? activeStocks : activeStocks.slice(0, ROW_LIMIT);
-  const activeBatches = batches.filter((batch) => idOf(batch.godownId) === selectedGodownId);
   const openingProducts = eligibleOpeningProducts(products, stocks, batches, openingForm?.godownId);
-
-  const currentGodown = godowns.find((g) => g._id === (viewMode === "low-stock" ? lowGodownId : selectedGodownId));
-  const detailTitle = viewMode === "low-stock"
-    ? (currentGodown ? `Low stock: ${currentGodown.name}` : "Low stock alerts")
-    : currentGodown?.name || "Select a godown";
+  const kitchenName = !showKitchen ? godowns[0]?.name || "" : "";
+  const setFilter = (next) => setSearchParams((previous) => { const params = new URLSearchParams(previous); if (next === "all") params.delete("filter"); else params.set("filter", next); return params; }, { replace: true });
+  const toggleRow = (id) => setOpenRows((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const saveThreshold = async (event, stock) => {
     event.preventDefault();
@@ -184,7 +166,8 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     { label: "Current Qty", value: (it) => it.qtyBaseUnit, type: "number" },
     { label: "Unit", value: (it) => it.stockItemId?.unitId?.symbol || "" },
     { label: "Threshold", value: (it) => it.thresholdBaseUnit || 0, type: "number" },
-    { label: "Status", value: (it) => (isLow(it) ? "LOW" : "OK") }
+    { label: "Status", value: (it) => STATUS[rowStatus(it, expiry.get(expiryKey(it)))].label },
+    { label: "Use first", value: (it) => { const days = expiry.get(expiryKey(it)); return days === undefined ? "" : daysLeftLabel(days); } }
   ];
 
   const downloadMasterExcel = () => {
@@ -211,14 +194,14 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     worksheet["!cols"] = [{ wch: 5 }, { wch: 25 }, { wch: 15 }, { wch: 10 }, ...godownNames.map(() => ({ wch: 15 })) ];
   };
 
-  const switchMode = (mode) => {
-    setViewMode(mode);
+  const switchView = (next) => {
+    setView(next);
     setSearchQuery("");
   };
 
   const openOpeningBalance = () => {
     setOpeningErrors({});
-    setOpeningForm(emptyOpeningBalance(selectedGodownId || godowns[0]?._id || ""));
+    setOpeningForm(emptyOpeningBalance(godowns.length === 1 ? godowns[0]._id : ""));
   };
 
   const saveOpeningBalance = async (event) => {
@@ -234,8 +217,8 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         reason: openingForm.reason.trim(),
       });
       showToast("Opening balance recorded", "success");
-      setSelectedGodownId(openingForm.godownId);
-      setViewMode("all");
+      setView("levels");
+      setFilter("all");
       setOpeningForm(null);
       await loadData();
     } catch (error) {
@@ -245,42 +228,6 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     }
   };
 
-  const rail = viewMode === "low-stock" ? (
-    <RailList
-      title="Critical stock"
-      count={lowStocks.length}
-      loading={loading && godowns.length === 0}
-      empty={<EmptyState title="Nothing is running low" />}
-    >
-      {lowStocks.length > 0 && (
-        <RailItem active={!lowGodownId} onClick={() => setLowGodownId("")}>
-          <strong>All godowns</strong>
-          <div className="page-subtitle">{lowStocks.length} items low</div>
-        </RailItem>
-      )}
-      {lowStocks.length > 0 && godowns.filter((g) => countsByGodown.low[g._id]).map((g) => (
-        <RailItem key={g._id} active={lowGodownId === g._id} onClick={() => setLowGodownId(g._id)}>
-          <strong>{g.name}</strong>
-          <div className="page-subtitle">{countsByGodown.low[g._id]} items low</div>
-        </RailItem>
-      ))}
-    </RailList>
-  ) : (
-    <RailList
-      title="Godown locations"
-      count={godowns.length}
-      loading={loading && godowns.length === 0}
-      empty={<EmptyState title="No godowns yet">Add godowns in Inventory Setup.</EmptyState>}
-    >
-      {godowns.map((g) => (
-        <RailItem key={g._id} active={selectedGodownId === g._id} onClick={() => setSelectedGodownId(g._id)}>
-          <strong>{g.name}</strong>
-          <div className="page-subtitle">Monitoring {countsByGodown.total[g._id] || 0} items</div>
-        </RailItem>
-      ))}
-    </RailList>
-  );
-
   let body;
   if (loading && stocks.length === 0) {
     body = <LoadingState label="Loading stock…" />;
@@ -289,7 +236,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   } else if (activeStocks.length === 0) {
     body = (
       <EmptyState title={searchQuery.trim() ? "No items match your search" : "No stock items in this view"}>
-        {viewMode === "low-stock" ? "Everything is above its threshold." : "Stock appears here once it is distributed to this godown."}
+        {filter === "all" ? "Stock appears here once it is distributed to a kitchen." : "Nothing matches this filter."}
       </EmptyState>
     );
   } else {
@@ -298,63 +245,96 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         <DataTable className="table--compact">
           <thead>
             <tr>
-              <th scope="col">Stock item</th>
-              <th scope="col">Stock group</th>
-              <th scope="col">Current qty</th>
-              <th scope="col">Threshold</th>
-              <th scope="col">Set threshold</th>
-              <th scope="col">Remove</th>
+              <th scope="col">#</th>
+              <th scope="col">Product</th>
+              {showKitchen && <th scope="col">Kitchen</th>}
+              <th scope="col">In stock</th>
+              <th scope="col">Status</th>
+              <th scope="col">Low-stock level</th>
+              <th scope="col">Use first</th>
+              <th scope="col">Value</th>
+              <th scope="col"><span className="sr-only">Remove</span></th>
             </tr>
           </thead>
           <tbody>
-            {visibleStocks.map((it) => {
+            {visibleStocks.map((it, index) => {
               const rowId = it._id;
-              const low = isLow(it);
               const unit = it.stockItemId?.unitId?.symbol || "";
               const busy = busyRow === rowId;
               const draft = thresholds[rowId] ?? "";
               const itemName = it.stockItemId?.name || "Unknown item";
+              const days = expiry.get(expiryKey(it));
+              const status = STATUS[rowStatus(it, days)];
+              const rowValue = value.byRow.get(expiryKey(it));
+              const open = openRows.has(rowId);
+              const rowBatches = open ? batchesFor(batches, it) : [];
               return (
-                <tr key={rowId}>
-                  <td>
-                    <strong>{itemName}</strong>
-                    {viewMode === "low-stock" && <div className="page-subtitle">{it.godownId?.name}</div>}
-                  </td>
-                  <td><Badge variant="info">{it.stockItemId?.stockGroupId?.name || "General"}</Badge></td>
-                  <td>
-                    <Badge variant={low ? "alert" : "success"}>{stockQuantityLabel(it.qtyBaseUnit, it.stockItemId, unit)}</Badge>
-                  </td>
-                  <td>{fmtQty(it.thresholdBaseUnit)} {unit}</td>
-                  <td>
-                    <form onSubmit={(event) => saveThreshold(event, it)} style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                      <input
-                        type="number" min="0" step="any" inputMode="decimal"
-                        aria-label={`New threshold for ${itemName}`}
-                        placeholder="Set"
-                        value={draft}
-                        disabled={busy}
-                        onChange={(e) => setThresholds((prev) => ({ ...prev, [rowId]: e.target.value }))}
-                        style={{ width: 72 }}
-                      />
+                <Fragment key={rowId}>
+                  <tr>
+                    <td>{index + 1}</td>
+                    <td>
+                      <button type="button" className="levels-name" aria-expanded={open} onClick={() => toggleRow(rowId)}>
+                        <ChevronDown size={14} aria-hidden="true" className={open ? "levels-name__chevron levels-name__chevron--open" : "levels-name__chevron"} />
+                        <strong>{itemName}</strong>
+                      </button>
+                      <div className="page-subtitle">{it.stockItemId?.stockGroupId?.name || "General"}</div>
+                    </td>
+                    {showKitchen && <td>{it.godownId?.name || ""}</td>}
+                    <td>{stockQuantityLabel(it.qtyBaseUnit, it.stockItemId, unit)}</td>
+                    <td><Badge variant={status.variant}>{status.label}</Badge></td>
+                    <td>
+                      <div>{Number(it.thresholdBaseUnit) > 0 ? `${fmtQty(it.thresholdBaseUnit)} ${unit}` : "Never flags"}</div>
+                      <form onSubmit={(event) => saveThreshold(event, it)} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
+                        <input
+                          type="number" min="0" step="any" inputMode="decimal"
+                          aria-label={`New low-stock level for ${itemName}`}
+                          placeholder="Set"
+                          value={draft}
+                          disabled={busy}
+                          onChange={(e) => setThresholds((prev) => ({ ...prev, [rowId]: e.target.value }))}
+                          style={{ width: 72 }}
+                        />
+                        <Button
+                          type="submit" size="sm" variant={draft !== "" ? "dark" : "ghost"}
+                          disabled={busy || draft === ""}
+                          aria-label={`Save low-stock level for ${itemName}`} title="Save low-stock level"
+                        >
+                          <Check size={16} /> Save
+                        </Button>
+                      </form>
+                    </td>
+                    <td>{days === undefined ? "—" : <Badge variant={days < 0 ? "alert" : days <= 7 ? "warn" : "neutral"}>{daysLeftLabel(days)}</Badge>}</td>
+                    <td>{rowValue === undefined ? "—" : fmtMoney(rowValue)}</td>
+                    <td>
                       <Button
-                        type="submit" size="sm" variant={draft !== "" ? "dark" : "ghost"}
-                        disabled={busy || draft === ""}
-                        aria-label={`Save threshold for ${itemName}`} title="Save threshold"
+                        size="sm" variant="danger" disabled={busy}
+                        onClick={() => deleteStockItem(it)}
+                        aria-label={`Remove ${itemName} stock record`} title="Remove stock record"
                       >
-                        <Check size={16} /> Save
+                        <Trash2 size={16} />
                       </Button>
-                    </form>
-                  </td>
-                  <td>
-                    <Button
-                      size="sm" variant="danger" disabled={busy}
-                      onClick={() => deleteStockItem(it)}
-                      aria-label={`Remove ${itemName} stock record`} title="Remove stock record"
-                    >
-                      <Trash2 size={16} />
-                    </Button>
-                  </td>
-                </tr>
+                    </td>
+                  </tr>
+                  {open && (
+                    <tr className="levels-batches">
+                      <td colSpan={showKitchen ? 9 : 8}>
+                        {rowBatches.length === 0 ? <span className="page-subtitle">No batches with stock left.</span> : (
+                          <DataTable className="table--compact">
+                            <thead><tr><th>Received</th><th>Expiry</th><th>Lot</th><th>Condition</th><th>Remaining</th><th>Price / unit</th></tr></thead>
+                            <tbody>{rowBatches.map((batch) => <tr key={batch._id}>
+                              <td>{new Date(batch.receivedAt).toLocaleDateString("en-GB")}</td>
+                              <td>{batch.expiryDate ? new Date(batch.expiryDate).toLocaleDateString("en-GB") : "—"}</td>
+                              <td>{batch.lotNumber || "—"}</td>
+                              <td><Badge>{String(batch.condition || "unchecked").replace("_", " ")}</Badge></td>
+                              <td>{fmtQty(batch.remainingQtyBaseUnit)} {unit}</td>
+                              <td>{batch.unitPrice == null ? "Unpriced" : fmtMoney(batch.unitPrice)}</td>
+                            </tr>)}</tbody>
+                          </DataTable>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>
@@ -364,32 +344,19 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {activeStocks.length} items</Button>
           </div>
         )}
-        {viewMode === "all" && activeBatches.length > 0 && (
-          <div style={{ marginTop: 28 }}>
-            <h3 style={{ marginBottom: 10 }}>Active stock batches</h3>
-            <DataTable className="table--compact">
-              <thead><tr><th>Product</th><th>Received</th><th>Expiry</th><th>Lot</th><th>Condition</th><th>Remaining</th><th>Price / unit</th></tr></thead>
-              <tbody>{activeBatches.map((batch) => <tr key={batch._id}>
-                <td><strong>{batch.stockItemId?.name || "Unknown product"}</strong></td>
-                <td>{new Date(batch.receivedAt).toLocaleDateString("en-GB")}</td>
-                <td>{batch.expiryDate ? new Date(batch.expiryDate).toLocaleDateString("en-GB") : "—"}</td>
-                <td>{batch.lotNumber || "—"}</td>
-                <td><Badge>{String(batch.condition || "unchecked").replace("_", " ")}</Badge></td>
-                <td>{fmtQty(batch.remainingQtyBaseUnit)} {batch.stockItemId?.unitId?.symbol || ""}</td>
-                <td>{batch.unitPrice == null ? "Unpriced" : `₹${Number(batch.unitPrice).toLocaleString("en-IN")}`}</td>
-              </tr>)}</tbody>
-            </DataTable>
-          </div>
-        )}
       </>
     );
   }
 
+  const TILES = [
+    ["all", "Items tracked", counts.all], ["low", "Low", counts.low], ["out", "Out", counts.out],
+    ["expiring", "Expiring in 7 days", counts.expiring], ["expired", "Expired", counts.expired]
+  ];
   return (
     <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
       <PageHeader
         title="Stock Levels"
-        subtitle="Monitor quantities and low-stock thresholds by godown."
+        subtitle={`What each kitchen holds${kitchenName ? ` · ${kitchenName}` : ""}. Follows the kitchen chosen in the side menu.`}
         actions={
           <>
             {canSetOpeningBalance && (
@@ -402,8 +369,8 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             </Button>
             <TableExport name="Stock levels" columns={exportColumns} rows={activeStocks} disabled={loading}
               filters={[
-                { label: "View", value: viewMode === "low-stock" ? "Low stock" : "" },
-                { label: "Godown", value: currentGodown?.name || "" },
+                { label: "Kitchen", value: kitchenName },
+                { label: "Show", value: CHIPS.find(([key]) => key === filter)?.[1] && filter !== "all" ? CHIPS.find(([key]) => key === filter)[1] : "" },
                 { label: "Search", value: searchQuery.trim() }
               ]} />
           </>
@@ -411,34 +378,40 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
       >
         <Tabs
           label="Stock view"
-          value={viewMode}
-          onChange={switchMode}
+          value={view}
+          onChange={switchView}
           items={[
-            { value: "all", label: "All godowns" },
-            { value: "low-stock", label: "Low stock", count: lowStocks.length },
-            { value: "expiring", label: "Expiring", count: expiringCount }
+            { value: "levels", label: "Stock levels", count: counts.all },
+            { value: "expiring", label: "Expiring batches", count: expiringCount }
           ]}
         />
-        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-          <Search size={14} aria-hidden="true" style={{ position: "absolute", left: 10, color: "var(--muted-soft)" }} />
-          <input
-            type="search" aria-label="Search item or group" placeholder="Search item or group..."
-            value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-            style={{ paddingLeft: 30, width: 220 }}
-          />
-        </div>
       </PageHeader>
 
-      {viewMode === "expiring" ? <ExpiringPanel batches={batches} loading={loading} /> : <SplitView rail={rail}>
-        <DetailPanel
-          head={
-            <>
-              <Meta label={viewMode === "low-stock" ? "Alerts" : "Current monitoring"}>{detailTitle}</Meta>
-              <Meta label="Items" align="end">{fmtQty(activeStocks.length)}</Meta>
-            </>
-          }
-        >
-          <div style={{ paddingTop: 16 }}>
+      {view === "expiring" ? <ExpiringPanel batches={batches} loading={loading} /> : (
+        <>
+          <div className="levels-tiles" role="group" aria-label="Stock at a glance">
+            {TILES.map(([key, label, count]) => (
+              <button key={key} type="button" className={`levels-tile levels-tile--${key}${filter === key ? " levels-tile--active" : ""}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                <span>{label}</span><strong>{fmtQty(count)}</strong>
+              </button>
+            ))}
+            <div className="levels-tile levels-tile--value">
+              <span>Stock value</span><strong>{fmtMoney(value.total)}</strong>
+              {value.unpriced > 0 && <small>{value.unpriced} {value.unpriced === 1 ? "batch has" : "batches have"} no price</small>}
+            </div>
+          </div>
+          <div className="levels-controls">
+            <Tabs label="Stock filter" value={filter} onChange={setFilter} items={CHIPS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
+            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+              <Search size={14} aria-hidden="true" style={{ position: "absolute", left: 10, color: "var(--muted-soft)" }} />
+              <input
+                type="search" aria-label="Search item or group" placeholder="Search item or group..."
+                value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ paddingLeft: 30, width: 220 }}
+              />
+            </div>
+          </div>
+          <div style={{ paddingTop: 8 }}>
             {loadError && stocks.length > 0 && (
               <Banner variant="warn" style={{ marginBottom: 12 }}>
                 Could not refresh: {loadError} <Button variant="ghost" size="sm" onClick={loadData}>Retry</Button>
@@ -446,8 +419,8 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             )}
             {body}
           </div>
-        </DetailPanel>
-      </SplitView>}
+        </>
+      )}
       {openingForm && (
         <Modal title="Record opening balance" onClose={() => !savingOpening && setOpeningForm(null)} actions={(
           <>
