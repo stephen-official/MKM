@@ -40,6 +40,9 @@ export const ROUTE_RULES = Object.freeze([
   open("*", "/api/features"),
   open("*", "/api/executive/*"),
   open("POST", "/api/exports/table-pdf"),
+  // Issues: kitchens raise and read their own; the super admin reads and answers all (checked in the router).
+  open("*", "/api/issues/*"),
+  open("*", "/api/issues"),
   open("*", "/api/users/*"),
   open("*", "/api/users"),
   open("*", "/api/report-schedules/*"),

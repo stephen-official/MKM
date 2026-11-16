@@ -4,6 +4,7 @@ import { useToast } from "../../useToast.js";
 import { Button, Field, Modal, Select } from "../../components/ui/index.jsx";
 import { PasswordInput } from "../kitchens/KitchenUsers.jsx";
 import { phoneInput } from "../kitchens/kitchenUsers.js";
+import { isKitchenRole, isSuperAdmin } from "../../roles.js";
 import { newUserErrors, newUserPayload } from "./usersList.js";
 
 const KINDS = { user: "Kitchen staff", admin: "Admin", super_admin: "Super-admin" };
@@ -27,7 +28,7 @@ export function AddUserDialog({ kitchens, kitchenId = "", onClose, onAdded }) {
     setBusy(true);
     try {
       const { data } = await api.post("/users", newUserPayload(form));
-      showToast(form.role === "user" ? `${form.name.trim()} can now sign in` : data.inviteSent ? `Invitation sent to ${data.user.email}.` : "Account created, but the invitation email failed. Use “Send password link” to retry.", form.role !== "user" && !data.inviteSent ? "error" : "success");
+      showToast(isKitchenRole(form.role) ? `${form.name.trim()} can now sign in` : data.inviteSent ? `Invitation sent to ${data.user.email}.` : "Account created, but the invitation email failed. Use “Send password link” to retry.", !isKitchenRole(form.role) && !data.inviteSent ? "error" : "success");
       onAdded(data.user);
     } catch (e) {
       showToast(e?.response?.data?.message || "Could not add this person.", "error");
@@ -50,8 +51,8 @@ export function AddUserDialog({ kitchens, kitchenId = "", onClose, onAdded }) {
           </Select>
         </Field>
         <Field label="Name"><input value={form.name} maxLength={100} autoFocus onChange={(e) => set({ name: e.target.value })} />{error("name")}</Field>
-        <Field label={form.role === "user" ? "Login ID" : "Email"}><input type="email" value={form.email} placeholder="Their email address" onChange={(e) => set({ email: e.target.value })} />{error("email")}</Field>
-        {form.role === "user" && (
+        <Field label={isKitchenRole(form.role) ? "Login ID" : "Email"}><input type="email" value={form.email} placeholder="Their email address" onChange={(e) => set({ email: e.target.value })} />{error("email")}</Field>
+        {isKitchenRole(form.role) && (
           <>
             <Field label="Kitchen">
               <Select value={form.godownId} onChange={(e) => set({ godownId: e.target.value })}>
@@ -64,13 +65,13 @@ export function AddUserDialog({ kitchens, kitchenId = "", onClose, onAdded }) {
             <Field label="WhatsApp"><input type="tel" inputMode="numeric" placeholder="9876543210" value={form.phone} onChange={(e) => set({ phone: phoneInput(e.target.value) })} />{error("phone")}<span className="page-subtitle">The 10-digit mobile number, digits only.</span></Field>
           </>
         )}
-        {form.role === "super_admin" && (
+        {isSuperAdmin(form.role) && (
           <label className="checkbox">
             <input type="checkbox" checked={form.confirmSuperAdmin} onChange={(e) => set({ confirmSuperAdmin: e.target.checked })} />
             <span>This person should have full access, including user management and feature settings.{error("confirmSuperAdmin")}</span>
           </label>
         )}
-        {form.role !== "user" && <p className="exec-section__note">They will receive an email to set their password (valid 24 hours).</p>}
+        {!isKitchenRole(form.role) && <p className="exec-section__note">They will receive an email to set their password (valid 24 hours).</p>}
       </form>
     </Modal>
   );

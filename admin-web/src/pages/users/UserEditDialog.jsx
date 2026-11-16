@@ -85,7 +85,7 @@ export function UserEditDialog({ user, kitchens, isSelf, onClose, onSaved }) {
               {kitchens.filter((k) => k.active !== false || String(k._id) === String(form.godownId)).map((k) => <option key={k._id} value={k._id}>{k.name}</option>)}
             </Select>
             {error("godownId")}
-            {String(form.godownId) !== String(user.godownId || "") && user.role === "user" && <small className="kp-hint">Moving signs them out; they sign in again and see the new kitchen.</small>}
+            {String(form.godownId) !== String(user.godownId || "") && isKitchenRole(user.role) && <small className="kp-hint">Moving signs them out; they sign in again and see the new kitchen.</small>}
           </Field>
         )}
         {needsSuperAdminConfirm(user, form) && (
@@ -98,7 +98,7 @@ export function UserEditDialog({ user, kitchens, isSelf, onClose, onSaved }) {
           <input type="checkbox" checked={form.active} disabled={isSelf} onChange={(e) => set({ active: e.target.checked })} />
           <span>Account is on<small style={{ display: "block", color: "var(--muted)" }}>Untick to switch it off: they are signed out and cannot sign in. Their records stay.</small></span>
         </label>
-        {user.role === "user" ? (
+        {isKitchenRole(user.role) ? (
           <section className="adjust-extra" aria-label="Password">
             <h3>Password</h3>
             {shown !== null ? (

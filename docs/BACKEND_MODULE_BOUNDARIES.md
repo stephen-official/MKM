@@ -21,6 +21,7 @@ Services receive explicit inputs and actor information, not Express request/resp
 - `stock-requests`: request creation, queries and decisions with consumption/return effects.
 - `distributions`: allocations, leftover reuse and distribution queries.
 - `stock-adjustments`: opening balances, thresholds, stock removal and manual quantity adjustments (`POST /api/procurement/stock-adjustments`: a signed change with a required reason, on a balance that already exists; a decrease takes from batches soonest-expiry first, an increase makes a batch; saved as a `StockAdjustment` and shown as ADJUSTMENT rows in the Product Ledger).
+- `issues`: what kitchens tell the office: damaged stock, messages and complaints, equipment repairs (`/api/issues`). A kitchen raises one (fixed categories, a note of 10 to 1,000 characters, an optional photo) and reads its own with the answer; the super admin lists them, marks one "being looked at" and answers it (`open` -> `acknowledged` -> `resolved`, never reopened, an append-only `trail` with names). Records only: no stock changes. Delivery problems and usage corrections keep their own modules and records.
 - `operations`: population configuration shared by the domain routers.
 - `stock-commands`: durable command claims and retry results saved with the stock transaction. The HTTP header adapter lives in `shared/stockCommandHttp.js`; services receive a plain command context.
 

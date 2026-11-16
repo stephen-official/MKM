@@ -8,6 +8,7 @@ import TableExport from "../components/TableExport.jsx";
 import { useToast } from "../useToast.js";
 import { formatDateTime } from "../businessTime.js";
 import { jwtSubject } from "../jwt.js";
+import { isKitchenRole, isSuperAdmin } from "../roles.js";
 import { WhatsAppIcon } from "./kitchens/WhatsAppIcon.jsx";
 import { formatPhone, lastSeen, loginMessage, whatsappLink } from "./kitchens/kitchenUsers.js";
 import { UserEditDialog } from "./users/UserEditDialog.jsx";
@@ -80,7 +81,7 @@ export function UsersPage() {
     if (!ok) return;
     setBusyId(user._id);
     try {
-      await api.patch(`/users/${user._id}`, { active: !user.active, expectedVersion: user.version, ...(user.role === "super_admin" && !user.active ? { confirmSuperAdmin: true } : {}) });
+      await api.patch(`/users/${user._id}`, { active: !user.active, expectedVersion: user.version, ...(isSuperAdmin(user.role) && !user.active ? { confirmSuperAdmin: true } : {}) });
       showToast(turningOff ? `${user.name} is switched off` : `${user.name} is switched on`, "success");
     } catch (e) {
       const body = e?.response?.data;
@@ -134,7 +135,7 @@ export function UsersPage() {
                 </td>
                 <td>
                   <div className="row-actions">
-                    {u.role === "user" && (
+                    {isKitchenRole(u.role) && (
                       <Button size="sm" variant="ghost" disabled={!u.phone} onClick={() => sendOnWhatsApp(u)} title={u.phone ? "Send sign-in details on WhatsApp" : "Add a WhatsApp number first"} aria-label={`Send ${u.name} their sign-in details on WhatsApp`}><WhatsAppIcon size={16} /></Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>Edit</Button>
