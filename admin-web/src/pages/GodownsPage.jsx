@@ -267,7 +267,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     body = (
       <>
         <p className="page-subtitle" style={{ marginBottom: 8 }}>Every kitchen side by side. Pick one kitchen in the side menu to change its stock.</p>
-        <StockPivot products={pivotShown} kitchens={pivotColumns} expiry={expiry} onAdjust={canSetOpeningBalance ? (entry) => openForProduct("adjust", entry) : undefined} onHistory={(entry) => openForProduct("history", entry)} />
+        <StockPivot products={pivotShown} kitchens={pivotColumns} expiry={expiry} adjustLabel={canSetOpeningBalance ? "Adjust" : "Manage"} onAdjust={(entry) => openForProduct("adjust", entry)} onHistory={(entry) => openForProduct("history", entry)} />
         {!showAll && pivotRows.length > ROW_LIMIT && (
           <div style={{ display: "flex", justifyContent: "center", paddingTop: 12 }}>
             <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {pivotRows.length} products</Button>
@@ -324,7 +324,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
                     <td>{rowValue === undefined ? "—" : fmtMoney(rowValue)}</td>
                     <td>
                       <div className="row-actions">
-                        {canSetOpeningBalance && <Button size="sm" variant="ghost" onClick={() => openForRow("adjust", it)}>Adjust</Button>}
+                        <Button size="sm" variant="ghost" onClick={() => openForRow("adjust", it)}>{canSetOpeningBalance ? "Adjust" : "Manage"}</Button>
                         <Button size="sm" variant="ghost" onClick={() => openForRow("history", it)}>History</Button>
                       </div>
                     </td>
@@ -480,7 +480,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         </Modal>
       )}
       {dialog?.kind === "adjust" && (
-        <AdjustDialog product={dialog.product} options={dialog.options} fixedKitchenId={dialog.fixedKitchenId} onClose={() => setDialog(null)}
+        <AdjustDialog canAdjust={canSetOpeningBalance} product={dialog.product} options={dialog.options} fixedKitchenId={dialog.fixedKitchenId} onClose={() => setDialog(null)}
           onDone={() => { setDialog(null); loadData(); }}
           onRemove={async (row) => { if (await deleteStockItem(row)) setDialog(null); }} />
       )}

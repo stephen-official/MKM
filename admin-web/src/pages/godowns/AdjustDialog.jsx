@@ -5,12 +5,12 @@ import { Badge, Button, Field, Modal } from "../../components/ui/index.jsx";
 import { stockQuantityLabel } from "../procurementPackaging.js";
 import { adjustErrors, adjustMessage, adjustPayload, levelError, newTotal } from "./adjust.js";
 
-/* Stock › Levels › Adjust. Super admin only. Add or take away stock with a written reason (a stocktake, spoilage, a miscount);
+/* Stock › Levels › Adjust (super admin) or Manage (admin: only the low-stock level and removing a record). Add or take away stock with a written reason (a stocktake, spoilage, a miscount);
    every adjustment is saved with who did it and why, and shows in History. Also where a kitchen's low-stock level is set and
    where its stock record can be removed. `options` are the stock rows of this product, one per kitchen; `fixedKitchenId` is set
    when the page already shows one kitchen, otherwise the kitchen is asked for and never preselected, so stock cannot land
    on the wrong one. One Idempotency-Key per attempt, kept for a retry and replaced only after a refusal (as HungerHunt's Receive). */
-export function AdjustDialog({ product, options, fixedKitchenId = "", onClose, onDone, onRemove }) {
+export function AdjustDialog({ canAdjust = true, product, options, fixedKitchenId = "", onClose, onDone, onRemove }) {
   const { showToast } = useToast();
   const [kitchenId, setKitchenId] = useState(fixedKitchenId);
   const [change, setChange] = useState("");
@@ -63,10 +63,10 @@ export function AdjustDialog({ product, options, fixedKitchenId = "", onClose, o
   };
 
   return (
-    <Modal title={`Adjust stock · ${product?.name || "Product"}`} onClose={() => !busy && onClose()} dismissible={!busy} closeButton="right" actions={(
+    <Modal title={`${canAdjust ? "Adjust stock" : "Stock settings"} · ${product?.name || "Product"}`} onClose={() => !busy && onClose()} dismissible={!busy} closeButton="right" actions={(
       <>
-        <Button variant="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
-        <Button type="submit" form="adjust-form" disabled={busy || !row}>{busy ? "Saving…" : "Apply adjustment"}</Button>
+        <Button variant="ghost" onClick={onClose} disabled={busy}>{canAdjust ? "Cancel" : "Close"}</Button>
+        {canAdjust && <Button type="submit" form="adjust-form" disabled={busy || !row}>{busy ? "Saving…" : "Apply adjustment"}</Button>}
       </>
     )}>
       <form id="adjust-form" onSubmit={apply} noValidate style={{ display: "grid", gap: 14 }}>
@@ -80,6 +80,7 @@ export function AdjustDialog({ product, options, fixedKitchenId = "", onClose, o
           {errors.kitchenId && <span className="field__error" role="alert">{errors.kitchenId}</span>}
         </Field>
         {row && <p style={{ margin: 0, fontSize: 14 }}>Currently <Badge>{stockQuantityLabel(row.qtyBaseUnit, product, unit)}</Badge> in stock.</p>}
+        {canAdjust && <>
         <Field label={`Add or take away${unit ? ` (${unit})` : ""}`}>
           <input type="number" step="any" inputMode="decimal" placeholder="-3 or 12" value={change} onChange={(e) => { setChange(e.target.value); setErrors((previous) => ({ ...previous, change: undefined })); }} aria-invalid={Boolean(errors.change) || undefined} />
           {errors.change && <span className="field__error" role="alert">{errors.change}</span>}
@@ -90,6 +91,7 @@ export function AdjustDialog({ product, options, fixedKitchenId = "", onClose, o
           {errors.reason && <span className="field__error" role="alert">{errors.reason}</span>}
           <span className="page-subtitle">Every adjustment is recorded with your account and this reason.</span>
         </Field>
+        </>}
       </form>
       {row && (
         <section className="adjust-extra" aria-label="Low-stock level">

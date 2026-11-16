@@ -10,7 +10,7 @@ const STATUS = {
 };
 
 /** Stock › Levels under "All kitchens": a column per kitchen (central store first) and the combined amount. Read-only. */
-export function StockPivot({ products, kitchens, expiry, onAdjust, onHistory }) {
+export function StockPivot({ products, kitchens, expiry, onAdjust, adjustLabel = "Adjust", onHistory }) {
   return (
     <DataTable className="table--compact levels-pivot">
       <thead>
@@ -43,7 +43,7 @@ export function StockPivot({ products, kitchens, expiry, onAdjust, onHistory }) 
               <td><strong>{stockQuantityLabel(entry.total, entry.product, unit)}</strong></td>
               <td>
                 <div className="row-actions">
-                  {onAdjust && <Button size="sm" variant="ghost" onClick={() => onAdjust(entry)}>Adjust</Button>}
+                  {onAdjust && <Button size="sm" variant="ghost" onClick={() => onAdjust(entry)}>{adjustLabel}</Button>}
                   <Button size="sm" variant="ghost" onClick={() => onHistory(entry)}>History</Button>
                 </div>
               </td>
