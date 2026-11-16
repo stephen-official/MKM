@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
 import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal, Tabs } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { qtyText, reasonLabel, settleDefaults, settlePayload, shortfallFor, validateSettle } from "./problems.js";
 
 /** Always a new tab, so the admin keeps the problems list open. */
@@ -27,6 +30,8 @@ const EXPORT_COLUMNS = [
   { label: "Settled", value: (r) => (r.status === "open" ? "" : when(r.resolution?.settledAt)) },
   { label: "Settled by", value: (r) => (r.status === "open" ? "" : r.resolution?.settledBy?.name || "") }
 ];
+// What each ticked filter reads from a delivery problem.
+const PROBLEM_FACETS = { kitchen: (r) => r.godownId?.name || "", reason: (r) => r.reason || "" };
 const STATUS_TABS = [{ value: "open", label: "Open" }, { value: "settled", label: "Settled" }];
 
 /** Problems kitchens raised while receiving shared orders: see what arrived, accept a quantity, reorder the rest. */
@@ -39,6 +44,7 @@ export function ProblemsPanel() {
   const [settling, setSettling] = useState(null); // { ticket, form }
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const filters = useListFilters({ multi: ["kitchen", "reason"] });
 
   const fetchTickets = useCallback((which) => api.get("/delivery-tickets", { params: { status: which } })
     .then((res) => { setTickets(res.data || []); setLoadError(""); })
@@ -70,6 +76,17 @@ export function ProblemsPanel() {
     }
   };
 
+  // The search narrows first (kitchen, order, item or note); the ticked kitchens and reasons narrow further.
+  const base = useMemo(() => {
+    const needle = filters.query.trim().toLowerCase();
+    return tickets.filter((row) => !needle || [row.godownId?.name, row.orderNo, row.stockItemId?.name, row.note, row.raisedBy?.name].some((text) => String(text || "").toLowerCase().includes(needle)));
+  }, [tickets, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, PROBLEM_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, PROBLEM_FACETS.kitchen) },
+    { key: "reason", legend: "What went wrong", chip: "", options: facetOptions(base, PROBLEM_FACETS.reason, reasonLabel) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
   const ticket = settling?.ticket;
   const shortfall = ticket ? shortfallFor(ticket, settling.form.acceptedQty) : 0;
 
@@ -82,19 +99,28 @@ export function ProblemsPanel() {
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Raised by kitchens while receiving shared orders. Nothing enters their stock until you settle it.</p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <TableExport name="Delivery problems" columns={EXPORT_COLUMNS} rows={tickets} disabled={tickets.length === 0}
-              filters={[{ label: "Show", value: status === "open" ? "Open" : "Settled" }]} />
-            <Tabs items={STATUS_TABS} value={status} onChange={setStatus} label="Problem status" />
+            <Tabs items={STATUS_TABS} value={status} onChange={(next) => { setStatus(next); filters.resetMulti(); }} label="Problem status" />
           </div>
         </div>
+        {tickets.length > 0 && (
+          <ListToolbar
+            search={{ value: filters.query, onChange: filters.setQuery, label: "Search delivery problems", placeholder: "Search kitchen, order or item" }}
+            groups={groups} multi={filters.multi} onToggle={filters.toggle}
+            chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+            shown={list.length} total={tickets.length}>
+            <TableExport name="Delivery problems" columns={EXPORT_COLUMNS} rows={list} disabled={list.length === 0}
+              filters={[{ label: "Show", value: status === "open" ? "Open" : "Settled" }, ...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+          </ListToolbar>
+        )}
         {loadError && !tickets.length ? <ErrorState message={loadError} onRetry={load} />
           : loading && !tickets.length ? <LoadingState label="Loading problems…" />
+          : list.length === 0 && tickets.length > 0 ? <EmptyState title="No problems match">Try a different search or fewer filters.</EmptyState>
           : tickets.length === 0 ? <EmptyState title={status === "open" ? "No open problems" : "Nothing settled yet"}>{status === "open" ? "Kitchens have not reported any delivery problems." : "Settled problems will be listed here."}</EmptyState>
           : (
             <table className="table">
               <thead><tr><th scope="col">Kitchen</th><th scope="col">Item</th><th scope="col">What went wrong</th><th scope="col">Ordered</th><th scope="col">Usable arrived</th><th scope="col">Raised</th><th scope="col" style={{ textAlign: "right" }}>{status === "open" ? "Action" : "Outcome"}</th></tr></thead>
               <tbody>
-                {tickets.map((row) => (
+                {list.map((row) => (
                   <tr key={row._id}>
                     <td style={{ fontWeight: 650 }}>{row.godownId?.name || "Kitchen"}<div style={{ fontSize: 12, color: "var(--muted)" }}>{row.orderNo}</div></td>
                     <td>{row.stockItemId?.name || "Item"}</td>

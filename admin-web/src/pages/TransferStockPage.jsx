@@ -9,6 +9,9 @@ import {
   Meta, StatusBadge, ErrorState, DateField, Select } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
+import { ListToolbar } from "../components/ListToolbar.jsx";
+import { useListFilters } from "../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
 
 const MAX_RAIL_ROWS = 200;
 const EMPTY_FORM = { fromGodownId: "", toGodownId: "", stockGroupId: "", stockItemId: "", qtyBaseUnit: "" };
@@ -22,6 +25,8 @@ const fmtDateTime = (value) =>
     : "—";
 // Local calendar day as yyyy-mm-dd, so it compares correctly with <input type="date"> values.
 const dayKey = (value) => new Date(value).toLocaleDateString("en-CA");
+// What each ticked filter reads from a transfer.
+const TRANSFER_FACETS = { sender: (t) => t.fromGodownId?.name || "", receiver: (t) => t.toGodownId?.name || "", status: (t) => t.status || "" };
 const transferRef = (t) => `TRN-${t._id.slice(-6).toUpperCase()}`;
 
 export const TransferStockPage = () => {
@@ -36,8 +41,9 @@ export const TransferStockPage = () => {
   const [stockLoading, setStockLoading] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [itemSearch, setItemSearch] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const filters = useListFilters({ multi: ["sender", "receiver", "status"], scalar: ["from", "to"] });
+  const fromDate = filters.scalar.from;
+  const toDate = filters.scalar.to;
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -115,13 +121,24 @@ export const TransferStockPage = () => {
     });
   }, [stockItems, itemSearch, form.stockGroupId]);
 
-  const processedTransfers = useMemo(
-    () => transfers.filter((t) => {
+  // The search and dates narrow first; the ticked senders, receivers and statuses narrow further. The panel's options come from what is left.
+  const base = useMemo(() => {
+    const needle = filters.query.trim().toLowerCase();
+    return transfers.filter((t) => {
       const day = dayKey(t.createdAt);
-      return !(fromDate && day < fromDate) && !(toDate && day > toDate);
-    }),
-    [transfers, fromDate, toDate]
-  );
+      if ((fromDate && day < fromDate) || (toDate && day > toDate)) return false;
+      if (!needle) return true;
+      return [transferRef(t), t.fromGodownId?.name, t.toGodownId?.name, t.status, ...(t.items || []).map((item) => item.stockItemId?.name)]
+        .some((text) => String(text || "").toLowerCase().includes(needle));
+    });
+  }, [transfers, fromDate, toDate, filters.query]);
+  const processedTransfers = useMemo(() => applyMulti(base, filters.multi, TRANSFER_FACETS), [base, filters.multi]);
+  const facetGroups = useMemo(() => [
+    { key: "sender", legend: "From", chip: "From", options: facetOptions(base, TRANSFER_FACETS.sender) },
+    { key: "receiver", legend: "To", chip: "To", options: facetOptions(base, TRANSFER_FACETS.receiver) },
+    { key: "status", legend: "Status", chip: "", options: facetOptions(base, TRANSFER_FACETS.status) },
+  ], [base]);
+  const chips = buildChips({ groups: facetGroups, multi: filters.multi, scalar: filters.scalar, scalarLabels: { from: (v) => `From ${v}`, to: (v) => `To ${v}` } });
 
   const selectedTransfer = processedTransfers.find((t) => t._id === selectedId) || processedTransfers[0] || null;
 
@@ -291,8 +308,8 @@ export const TransferStockPage = () => {
   const railEmpty = transfersError ? (
     <ErrorState message={transfersError} onRetry={loadTransfers} />
   ) : (
-    <EmptyState title={transfers.length ? "No transfers in this range" : "No transfers yet"}>
-      {transfers.length ? "Clear or widen the date filter." : "Posted transfers will appear here."}
+    <EmptyState title={transfers.length ? "No transfers match" : "No transfers yet"}>
+      {transfers.length ? "Try a different search or fewer filters." : "Posted transfers will appear here."}
     </EmptyState>
   );
 
@@ -302,24 +319,11 @@ export const TransferStockPage = () => {
         title="Stock Transfers"
         subtitle="Move existing stock between godowns for the receiver to accept."
         actions={
-          <>
-            <TableExport name="Transfers" columns={exportColumns} rows={exportRows} disabled={!exportRows.length}
-              filters={[{ label: "From", value: fromDate }, { label: "To", value: toDate }]} />
-            <Button variant="success" size="sm" onClick={handleDownloadAllTransfersExcel} disabled={!processedTransfers.length}>
-              <FileSpreadsheet size={16} /> Transfer report
-            </Button>
-          </>
-        }
-      >
-        <DateField  aria-label="Transfers from date" title="From date" value={fromDate} max={toDate || undefined} onChange={(e) => setFromDate(e.target.value)} />
-        <span aria-hidden="true" style={{ color: "var(--muted)" }}>to</span>
-        <DateField  aria-label="Transfers to date" title="To date" value={toDate} min={fromDate || undefined} onChange={(e) => setToDate(e.target.value)} />
-        {(fromDate || toDate) && (
-          <Button variant="ghost" size="sm" aria-label="Clear dates" title="Clear dates" onClick={() => { setFromDate(""); setToDate(""); }}>
-            <X size={14} />
+          <Button variant="success" size="sm" onClick={handleDownloadAllTransfersExcel} disabled={!processedTransfers.length}>
+            <FileSpreadsheet size={16} /> Transfer report
           </Button>
-        )}
-      </PageHeader>
+        }
+      />
 
       <div style={{ padding: "20px 32px 0" }}>
         <Card as="form" onSubmit={handleTransfer} noValidate tight style={{ marginTop: 0 }} aria-label="New transfer">
@@ -398,6 +402,26 @@ export const TransferStockPage = () => {
             </Button>
           </div>
         </Card>
+      </div>
+
+      <div style={{ padding: "16px 32px 0" }}>
+        <ListToolbar
+          search={{ value: filters.query, onChange: filters.setQuery, label: "Search transfers", placeholder: "Search reference, kitchen or item" }}
+          groups={facetGroups} multi={filters.multi} onToggle={filters.toggle}
+          chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+          shown={processedTransfers.length} total={transfers.length} loading={transfersLoading && !transfers.length}
+          panelExtra={(
+            <div className="lt-group">
+              <span className="lt-legend">Dates</span>
+              <div style={{ display: "grid", gap: 8 }}>
+                <DateField aria-label="Transfers from date" value={fromDate} max={toDate || undefined} onChange={(e) => filters.setScalar("from", e.target.value)} />
+                <DateField aria-label="Transfers to date" value={toDate} min={fromDate || undefined} onChange={(e) => filters.setScalar("to", e.target.value)} />
+              </div>
+            </div>
+          )}>
+          <TableExport name="Transfers" columns={exportColumns} rows={exportRows} disabled={!exportRows.length}
+            filters={[...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+        </ListToolbar>
       </div>
 
       <SplitView

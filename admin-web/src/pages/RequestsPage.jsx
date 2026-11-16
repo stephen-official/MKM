@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle, Search, XCircle } from "lucide-react";
+import { CheckCircle, XCircle } from "lucide-react";
 import { api } from "../api.js";
 import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
@@ -8,8 +8,13 @@ import {
   RailItem, RailList, SplitView, StatusBadge, DateField } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
+import { ListToolbar } from "../components/ListToolbar.jsx";
+import { useListFilters } from "../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
 import { errMsg, fmtDate, fmtDateTime, fmtTime, formatQty, inDateRange } from "./shared/format.js";
 
+// What each ticked filter reads from a request.
+const REQUEST_FACETS = { kitchen: (r) => r.godownId?.name || "", status: (r) => r.status || "", by: (r) => r.userId?.name || r.requestedBy || "" };
 const PAGE = 100;
 const rowStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 };
 const mutedStyle = { color: "var(--muted)", fontSize: 12 };
@@ -40,12 +45,13 @@ export const RequestsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedId, setSelectedId] = useState(null);
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
+  const filters = useListFilters({ multi: ["kitchen", "status", "by"], scalar: ["from", "to"] });
+  const searchQuery = filters.query;
+  const fromDate = filters.scalar.from;
+  const toDate = filters.scalar.to;
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [limit, setLimit] = useState(PAGE);
+  const [pageState, setPageState] = useState({ key: "", limit: PAGE });
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -68,7 +74,8 @@ export const RequestsPage = () => {
   useEffect(() => { load(); }, [load]);
   useKitchenRefetch(load);
 
-  const rows = useMemo(() => {
+  // The search and dates narrow first; the ticked kitchens, statuses and people narrow further. The panel's options come from what is left.
+  const base = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return requests
       .filter((r) => inDateRange(r.createdAt, fromDate, toDate))
@@ -85,6 +92,16 @@ export const RequestsPage = () => {
         return new Date(b.createdAt) - new Date(a.createdAt);
       });
   }, [requests, fromDate, toDate, searchQuery]);
+  const rows = useMemo(() => applyMulti(base, filters.multi, REQUEST_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, REQUEST_FACETS.kitchen) },
+    { key: "status", legend: "Status", chip: "", options: facetOptions(base, REQUEST_FACETS.status) },
+    { key: "by", legend: "Requested by", chip: "By", options: facetOptions(base, REQUEST_FACETS.by) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi, scalar: filters.scalar, scalarLabels: { from: (v) => `From ${v}`, to: (v) => `To ${v}` } });
+  // How many show: back to the first page whenever a filter changes (the count belongs to one filter set).
+  const filterKey = JSON.stringify([filters.query, filters.multi, filters.scalar]);
+  const limit = pageState.key === filterKey ? pageState.limit : PAGE;
 
   const active = rows.find((r) => r._id === selectedId) || rows[0] || null;
   const activeId = active?._id;
@@ -114,7 +131,7 @@ export const RequestsPage = () => {
     }
   };
 
-  const filtered = Boolean(searchQuery.trim() || fromDate || toDate);
+  const filtered = filters.filtered;
   const pending = active?.status === "pending";
 
   const rail = (
@@ -145,7 +162,7 @@ export const RequestsPage = () => {
         </RailItem>
       ))}
       {rows.length > limit && (
-        <Button variant="ghost" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+        <Button variant="ghost" size="sm" onClick={() => setPageState({ key: filterKey, limit: limit + PAGE })}>
           Show more ({rows.length - limit} left)
         </Button>
       )}
@@ -221,26 +238,25 @@ export const RequestsPage = () => {
       <PageHeader
         title="Usage Approvals"
         subtitle="Approve or reject kitchen requests to record stock usage."
-        actions={
-          <>
-            <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-              <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted-soft)" }} />
-              <input
-                type="search" aria-label="Search requests" placeholder="Search requests…" value={searchQuery}
-                onChange={(e) => { setSearchQuery(e.target.value); setLimit(PAGE); }} style={{ paddingLeft: 36, width: 200 }}
-              />
-            </div>
-            <DateField  aria-label="From date" value={fromDate} max={toDate || undefined} onChange={(e) => { setFromDate(e.target.value); setLimit(PAGE); }} />
-            <span style={mutedStyle}>to</span>
-            <DateField  aria-label="To date" value={toDate} min={fromDate || undefined} onChange={(e) => { setToDate(e.target.value); setLimit(PAGE); }} />
-            {(fromDate || toDate) && (
-              <Button variant="ghost" size="sm" onClick={() => { setFromDate(""); setToDate(""); }}>Clear</Button>
-            )}
-            <TableExport name="Requests" columns={EXPORT_COLUMNS} rows={lineRows(rows)} disabled={!rows.length}
-              filters={[{ label: "Search", value: searchQuery.trim() }, { label: "From", value: fromDate }, { label: "To", value: toDate }]} />
-          </>
-        }
       />
+
+      <ListToolbar
+        search={{ value: filters.query, onChange: filters.setQuery, label: "Search requests", placeholder: "Search requests…" }}
+        groups={groups} multi={filters.multi} onToggle={filters.toggle}
+        chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+        shown={rows.length} total={requests.length} loading={loading && !requests.length}
+        panelExtra={(
+          <div className="lt-group">
+            <span className="lt-legend">Dates</span>
+            <div style={{ display: "grid", gap: 8 }}>
+              <DateField aria-label="From date" value={fromDate} max={toDate || undefined} onChange={(e) => filters.setScalar("from", e.target.value)} />
+              <DateField aria-label="To date" value={toDate} min={fromDate || undefined} onChange={(e) => filters.setScalar("to", e.target.value)} />
+            </div>
+          </div>
+        )}>
+        <TableExport name="Requests" columns={EXPORT_COLUMNS} rows={lineRows(rows)} disabled={!rows.length}
+          filters={[...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: searchQuery.trim() }]} />
+      </ListToolbar>
       <SplitView rail={rail}>{detail}</SplitView>
       {dialog}
     </div>

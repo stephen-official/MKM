@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { Badge, Button, Card, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { emptySupplierForm, formFromSupplier, formatLicence, payloadFromSupplierForm, validateSupplierForm } from "./suppliers.js";
 
+// What each ticked filter reads from a supplier.
+const SUPPLIER_FACETS = { status: (s) => (s.active ? "Active" : "Archived") };
 const EXPORT_COLUMNS = [
   { label: "Name", value: (s) => s.name },
   { label: "FSSAI licence", value: (s) => formatLicence(s.fssaiLicence) },
@@ -24,6 +29,7 @@ export function SuppliersPanel() {
   const [editing, setEditing] = useState(null); // null | { supplier: null | {...}, form }
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
+  const filters = useListFilters({ multi: ["status"] });
 
   const fetchSuppliers = useCallback(() => api.get("/suppliers", { params: { status: "all" } })
     .then((res) => { setSuppliers(res.data || []); setLoadError(""); })
@@ -57,6 +63,15 @@ export function SuppliersPanel() {
     }
   };
 
+  // The search narrows first (name, licence or phone); the ticked status narrows further.
+  const base = useMemo(() => {
+    const needle = filters.query.trim().toLowerCase();
+    return suppliers.filter((supplier) => !needle || [supplier.name, supplier.fssaiLicence, supplier.phone].some((text) => String(text || "").toLowerCase().includes(needle)));
+  }, [suppliers, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, SUPPLIER_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [{ key: "status", legend: "Status", chip: "", options: facetOptions(base, SUPPLIER_FACETS.status) }], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
+
   if (loadError && !suppliers.length) return <ErrorState message={loadError} onRetry={load} />;
   if (loading && !suppliers.length) return <LoadingState label="Loading suppliers…" />;
 
@@ -69,17 +84,28 @@ export function SuppliersPanel() {
             <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)" }}>Kitchens see the supplier's name and FSSAI licence on every delivery they receive.</p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <TableExport name="Suppliers" columns={EXPORT_COLUMNS} rows={suppliers} disabled={suppliers.length === 0} />
             <Button onClick={() => open()}><Plus size={16} /> Add supplier</Button>
           </div>
         </div>
+        {suppliers.length > 0 && (
+          <ListToolbar
+            search={{ value: filters.query, onChange: filters.setQuery, label: "Search suppliers", placeholder: "Search name, licence or phone" }}
+            groups={groups} multi={filters.multi} onToggle={filters.toggle}
+            chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+            shown={list.length} total={suppliers.length}>
+            <TableExport name="Suppliers" columns={EXPORT_COLUMNS} rows={list} disabled={list.length === 0}
+              filters={[...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+          </ListToolbar>
+        )}
         {suppliers.length === 0 ? (
           <EmptyState title="No suppliers yet">Add the vendors you buy from, with their FSSAI licence numbers.</EmptyState>
+        ) : list.length === 0 ? (
+          <EmptyState title="No suppliers match">Try a different search or fewer filters.</EmptyState>
         ) : (
           <table className="table">
             <thead><tr><th scope="col">Name</th><th scope="col">FSSAI licence</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col" style={{ textAlign: "right" }}>Actions</th></tr></thead>
             <tbody>
-              {suppliers.map((supplier) => (
+              {list.map((supplier) => (
                 <tr key={supplier._id}>
                   <td style={{ fontWeight: 650 }}>{supplier.name}</td>
                   <td style={{ fontVariantNumeric: "tabular-nums" }}>{formatLicence(supplier.fssaiLicence)}</td>

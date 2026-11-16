@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
 import { WhatsAppIcon } from "../kitchens/WhatsAppIcon.jsx";
 import { api } from "../../api.js";
@@ -6,12 +6,17 @@ import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
 import { Button, Card, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { formatDateTime } from "../../businessTime.js";
 import { whatsappLink } from "../kitchens/kitchenUsers.js";
 import { KINDS, STATUS_TONE, actionWords, canAcknowledge, canAnswer, exportColumns, filterIssues, itemsText, kitchenMessage, lookedAtText, metaOf, sentStep, sentText, statusLabel, titleOf, waitingCount, whatsappLabel, whatsappStage } from "./issuesList.js";
 import "./issues.css";
 
 const errorOf = (error, fallback) => error?.response?.data?.message || fallback;
+// What each ticked filter reads from an issue.
+const ISSUE_FACETS = { kitchen: (i) => i.kitchen?.name || "", reason: (i) => i.category || "", by: (i) => i.raisedBy || "" };
 const ANSWER_MAX = 500; // backend ANSWER_MAX
 const openPhoto = (url) => window.open(url, "_blank", "noopener");
 
@@ -114,6 +119,7 @@ export function IssuesPanel({ kind }) {
   const [loadError, setLoadError] = useState("");
   const [show, setShow] = useState("waiting");
   const latest = useRef(0);
+  const filters = useListFilters({ multi: ["kitchen", "reason", "by"] });
 
   const load = useCallback(async () => {
     const mine = ++latest.current;
@@ -135,8 +141,21 @@ export function IssuesPanel({ kind }) {
   useKitchenRefetch(load);
 
   const waiting = waitingCount(issues);
-  const list = filterIssues(issues, show);
   const info = KINDS[kind];
+  // "Needs handling" or "Everything" first, then the search (reason, note, kitchen, person, equipment or items); the ticked
+  // kitchens, reasons and people narrow further. The panel's options come from what is left.
+  const inShow = useMemo(() => filterIssues(issues, show), [issues, show]);
+  const base = useMemo(() => {
+    const needle = filters.query.trim().toLowerCase();
+    return inShow.filter((i) => !needle || [i.category, i.note, i.kitchen?.name, i.raisedBy, i.equipmentName, i.answer?.text, `issue #${i.number}`, itemsText(i)].some((text) => String(text || "").toLowerCase().includes(needle)));
+  }, [inShow, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, ISSUE_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, ISSUE_FACETS.kitchen) },
+    { key: "reason", legend: "Reason", chip: "", options: facetOptions(base, ISSUE_FACETS.reason) },
+    { key: "by", legend: "Raised by", chip: "By", options: facetOptions(base, ISSUE_FACETS.by) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
   return (
     <Card>
       <div className="iss-head">
@@ -145,12 +164,22 @@ export function IssuesPanel({ kind }) {
           <p>{waiting === 0 ? "Nothing is waiting on the office." : `${waiting} ${waiting === 1 ? "issue is" : "issues are"} waiting on the office.`}</p>
         </div>
         <div className="iss-head__tools">
-          <TableExport name={info.label} columns={exportColumns(kind)} rows={list} disabled={list.length === 0} filters={[{ label: "Show", value: show === "waiting" ? "Needs handling" : "" }]} />
           <Tabs label="Filter" value={show} onChange={setShow} items={[{ value: "waiting", label: "Needs handling", count: waiting || undefined }, { value: "all", label: "Everything", count: issues.length || undefined }]} />
         </div>
       </div>
+      {issues.length > 0 && (
+        <ListToolbar
+          search={{ value: filters.query, onChange: filters.setQuery, label: `Search ${info.label.toLowerCase()}`, placeholder: "Search reason, note, kitchen or person" }}
+          groups={groups} multi={filters.multi} onToggle={filters.toggle}
+          chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+          shown={list.length} total={inShow.length}>
+          <TableExport name={info.label} columns={exportColumns(kind)} rows={list} disabled={list.length === 0}
+            filters={[{ label: "Show", value: show === "waiting" ? "Needs handling" : "" }, ...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+        </ListToolbar>
+      )}
       {loadError && !issues.length ? <ErrorState message={loadError} onRetry={() => { setLoading(true); load(); }} />
         : loading && !issues.length ? <LoadingState label="Loading…" />
+        : list.length === 0 && filters.filtered && inShow.length > 0 ? <EmptyState title="Nothing matches">Try a different search or fewer filters.</EmptyState>
         : list.length === 0 ? <EmptyState title={show === "waiting" ? "Nothing is waiting on the office" : "Nothing here yet"}>{info.empty}</EmptyState>
         : <ul className="iss-cards" aria-label={info.label}>{list.map((issue) => <IssueCard key={issue._id} issue={issue} onChanged={load} />)}</ul>}
     </Card>

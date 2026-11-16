@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
@@ -7,6 +7,9 @@ import { formatDateTime } from "../../businessTime.js";
 import { Button, EmptyState, ErrorState, Field, LoadingState, Modal } from "../../components/ui/index.jsx";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { errMsg } from "../shared/format.js";
 import { correctionChanges, describeCorrection, longDay } from "./correctionSummary.js";
 import "./corrections.css";
@@ -21,6 +24,8 @@ const exportRows = (rows) => rows.flatMap((row) => {
   const changes = correctionChanges(row);
   return (changes.length ? changes : [null]).map((change) => ({ row, change }));
 });
+// What each ticked filter reads from a correction.
+const CORRECTION_FACETS = { kitchen: (r) => r.kitchen?.name || "", status: (r) => r.status || "pending", what: (r) => whatOf(r) };
 const EXPORT_COLUMNS = [
   { label: "Kitchen", value: ({ row }) => row.kitchen?.name || "Kitchen" },
   { label: "Usage date", value: ({ row }) => longDay(row.date) },
@@ -72,6 +77,7 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(null); // { row, note }
   const [open, setOpen] = useState(null); // the row whose ticket is open
+  const filters = useListFilters({ multi: ["kitchen", "status", "what"] });
 
   const load = useCallback(async () => {
     try {
@@ -129,6 +135,19 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
     }
   };
 
+  // The search narrows first (kitchen, person, note or item); the ticked kitchens, statuses and kinds narrow further.
+  const base = useMemo(() => {
+    const needle = filters.query.trim().toLowerCase();
+    return (rows || []).filter((r) => !needle || [r.kitchen?.name, r.requestedBy, r.note, r.decisionNote, ...(r.items || []).map((i) => i.name), ...(r.before || []).map((i) => i.name)].some((text) => String(text || "").toLowerCase().includes(needle)));
+  }, [rows, filters.query]);
+  const list = useMemo(() => applyMulti(base, filters.multi, CORRECTION_FACETS), [base, filters.multi]);
+  const groups = useMemo(() => [
+    { key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(base, CORRECTION_FACETS.kitchen) },
+    { key: "status", legend: "Status", chip: "", options: facetOptions(base, CORRECTION_FACETS.status, (key) => (STATUS[key] || STATUS.pending).label) },
+    { key: "what", legend: "What", chip: "", options: facetOptions(base, CORRECTION_FACETS.what) },
+  ], [base]);
+  const chips = buildChips({ groups, multi: filters.multi });
+
   let body;
   if (rows === null) body = <LoadingState label="Loading corrections…" />;
   else if (error) body = <ErrorState message={error} onRetry={load} />;
@@ -136,11 +155,17 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
   else {
     body = (
       <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
-        <TableExport name="Corrections" columns={EXPORT_COLUMNS} rows={exportRows(rows)} />
-      </div>
+      <ListToolbar
+        search={{ value: filters.query, onChange: filters.setQuery, label: "Search corrections", placeholder: "Search kitchen, person or item" }}
+        groups={groups} multi={filters.multi} onToggle={filters.toggle}
+        chips={chips} onRemoveChip={filters.removeChip} activeCount={filters.activeCount} filtered={filters.filtered} onClearAll={filters.clearAll}
+        shown={list.length} total={rows.length}>
+        <TableExport name="Corrections" columns={EXPORT_COLUMNS} rows={exportRows(list)} disabled={list.length === 0}
+          filters={[...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: filters.query.trim() }]} />
+      </ListToolbar>
+      {list.length === 0 ? <EmptyState className="kg-glass corrections-empty" title="No corrections match">Try a different search or fewer filters.</EmptyState> : (
       <ul className="corrections" aria-label="Corrections">
-        {rows.map((r) => {
+        {list.map((r) => {
           const { lines } = describeCorrection(r);
           const status = STATUS[r.status] || STATUS.pending;
           const what = r.kind === "reopen_day" ? "Record usage" : (r.items || []).length === 0 ? "Cancel usage record" : "Change usage";
@@ -168,6 +193,7 @@ export const CorrectionsPanel = ({ onCount, onApplied }) => {
           );
         })}
       </ul>
+      )}
       </>
     );
   }

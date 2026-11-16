@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { useKitchenColumn, useKitchenRefetch } from "../../kitchenScope.js";
 import { Badge, Card, DataTable, EmptyState, ErrorState, LoadingState, Tabs } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
+import { ListToolbar } from "../../components/ListToolbar.jsx";
+import { useListFilters } from "../../components/useListFilters.js";
+import { applyMulti, buildChips, facetOptions } from "../../components/listFilters.js";
 import { stockQuantityLabel } from "../procurementPackaging.js";
 import { daysLeftLabel } from "../godowns/expiring.js";
 import { chipCounts, expiryKey, soonestExpiry, stockHealth, visibleRows } from "./storeStock.js";
 
 const ROW_LIMIT = 100;
+// What each ticked filter reads from a stock row.
+const STOCK_FACETS = { group: (row) => row.stockItemId?.stockGroupId?.name || "General", kitchen: (row) => row.godownId?.name || "" };
 const HEALTH = { out: { label: "Out", variant: "alert" }, low: { label: "Low", variant: "warn" }, ok: { label: "In stock", variant: "success" } };
 const FILTER_LABELS = { all: "", low: "Low", out: "Out", expiring: "Use first" };
 
@@ -23,7 +27,8 @@ export const StoreStock = () => {
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [query, setQuery] = useState("");
+  const filters = useListFilters({ multi: ["group", "kitchen"] });
+  const query = filters.query;
   const [filter, setFilter] = useState("all");
   const [showAll, setShowAll] = useState(false);
   const latest = useRef(0);
@@ -51,8 +56,15 @@ export const StoreStock = () => {
   useKitchenRefetch(load);
 
   const expiry = useMemo(() => soonestExpiry(batches), [batches]);
-  const counts = useMemo(() => chipCounts(rows, expiry), [rows, expiry]);
-  const list = useMemo(() => visibleRows(rows, { query, filter, expiry }), [rows, query, filter, expiry]);
+  // The ticked groups and kitchens narrow the rows first; the chips' numbers, the table and the export all follow them.
+  const scoped = useMemo(() => applyMulti(rows, { group: filters.multi.group, kitchen: showKitchen ? filters.multi.kitchen : [] }, STOCK_FACETS), [rows, filters.multi, showKitchen]);
+  const counts = useMemo(() => chipCounts(scoped, expiry), [scoped, expiry]);
+  const list = useMemo(() => visibleRows(scoped, { query, filter, expiry }), [scoped, query, filter, expiry]);
+  const groups = useMemo(() => [
+    { key: "group", legend: "Group", chip: "", options: facetOptions(rows, STOCK_FACETS.group) },
+    ...(showKitchen ? [{ key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(rows, STOCK_FACETS.kitchen) }] : []),
+  ], [rows, showKitchen]);
+  const chips = buildChips({ groups, multi: { group: filters.multi.group, kitchen: showKitchen ? filters.multi.kitchen : [] } });
   const shown = showAll ? list : list.slice(0, ROW_LIMIT);
   const lead = rows.length && !showKitchen ? rows[0].godownId?.name : "";
   // The Export file: every row the search and chip leave (not only the first 100 on screen), in the table's own columns.
@@ -74,14 +86,6 @@ export const StoreStock = () => {
             {showKitchen ? "Every kitchen together. Pick one in the side menu to see just that kitchen." : "Following the kitchen chosen in the side menu."}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-            <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
-            <input type="search" placeholder="Search items" aria-label="Search items" value={query} onChange={(event) => { setQuery(event.target.value); setShowAll(false); }} style={{ width: 210, paddingLeft: 36 }} />
-          </div>
-          <TableExport name="Stock" columns={exportColumns} rows={list} disabled={loading && !rows.length}
-            filters={[{ label: "Kitchen", value: lead }, { label: "Search", value: query.trim() }, { label: "Show", value: FILTER_LABELS[filter] }]} />
-        </div>
       </div>
       <Tabs label="Stock filter" value={filter} onChange={(next) => { setFilter(next); setShowAll(false); }} items={[
         { value: "all", label: "All", count: counts.all },
@@ -89,7 +93,17 @@ export const StoreStock = () => {
         { value: "out", label: "Out", count: counts.out },
         { value: "expiring", label: "Use first", count: counts.expiring }
       ]} />
-      <div style={{ paddingTop: 16 }}>
+      <div style={{ paddingTop: 12 }}>
+        <ListToolbar
+          search={{ value: filters.query, onChange: (value) => { filters.setQuery(value); setShowAll(false); }, label: "Search items", placeholder: "Search items" }}
+          groups={groups} multi={filters.multi} onToggle={filters.toggle}
+          chips={chips} onRemoveChip={filters.removeChip} activeCount={chips.length} filtered={filters.filtered} onClearAll={filters.clearAll}
+          shown={list.length} total={counts[filter]} loading={loading && !rows.length}>
+          <TableExport name="Stock" columns={exportColumns} rows={list} disabled={loading && !rows.length}
+            filters={[{ label: "Kitchen", value: lead }, ...chips.map((chip) => ({ label: "Filter", value: chip.label })), { label: "Search", value: query.trim() }, { label: "Show", value: FILTER_LABELS[filter] }]} />
+        </ListToolbar>
+      </div>
+      <div style={{ paddingTop: 4 }}>
         {loadError && !rows.length ? <ErrorState message={loadError} onRetry={load} />
           : loading && !rows.length ? <LoadingState label="Loading stock…" />
           : list.length === 0 ? <EmptyState title="Nothing to show">{rows.length ? "No item matches this search or filter." : "No stock is recorded here yet."}</EmptyState>
