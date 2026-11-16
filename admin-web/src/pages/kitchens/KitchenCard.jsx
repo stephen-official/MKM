@@ -1,15 +1,15 @@
 import { useId, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Check, ChevronDown, Edit3, ImagePlus, Trash2, Users, X } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
-import { KitchenUsers } from "./KitchenUsers.jsx";
 import { phoneInput } from "./kitchenUsers.js";
 
 const errorOf = (error, fallback) => error?.response?.data?.message || fallback;
 const initial = (name) => String(name || "").trim().charAt(0).toUpperCase() || "?";
 
 /** One kitchen as a fold-out glass card: its logo and name; opened, its details (Edit / Delete kitchen) and its users. */
-export function KitchenCard({ kitchen, kitchens, users, canManageUsers, open, onToggle, onChanged, onUsersChanged, confirm }) {
+export function KitchenCard({ kitchen, users, canManageUsers, open, onToggle, onChanged, confirm }) {
   const { showToast } = useToast();
   const bodyId = useId();
   const fileRef = useRef(null);
@@ -143,7 +143,13 @@ export function KitchenCard({ kitchen, kitchens, users, canManageUsers, open, on
             )}
           </section>
 
-          {canManageUsers && <KitchenUsers kitchen={kitchen} kitchens={kitchens} users={users} onChanged={onUsersChanged} confirm={confirm} />}
+          {canManageUsers && (
+            <section className="kp-section" aria-label={`People of ${kitchen.name}`}>
+              <div className="kp-section__head"><h3>People</h3></div>
+              <p className="kp-hint">{users.length === 0 ? "No one signs in here yet." : `${users.length} ${users.length === 1 ? "person" : "people"} sign in here${active < users.length ? `, ${users.length - active} switched off` : ""}.`} Logins, passwords and WhatsApp numbers are managed on the Users page.</p>
+              <Link className="kg-chip" to={`/administration/users?kitchen=${kitchen._id}`}><Users size={14} aria-hidden="true" /> Open in Users</Link>
+            </section>
+          )}
         </div>
       )}
     </li>

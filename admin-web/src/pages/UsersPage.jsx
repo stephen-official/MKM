@@ -1,172 +1,185 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Search } from "lucide-react";
 import { api } from "../api.js";
-import { Badge, Banner, Button, Card, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, Select } from "../components/ui/index.jsx";
+import { Badge, Button, Card, DataTable, EmptyState, ErrorState, LoadingState, PageHeader, Select, Tabs } from "../components/ui/index.jsx";
+import { useConfirm } from "../components/ui/useConfirm.jsx";
+import TableExport from "../components/TableExport.jsx";
 import { useToast } from "../useToast.js";
 import { formatDateTime } from "../businessTime.js";
-import { ROLES, isKitchenRole } from "../roles.js";
 import { jwtSubject } from "../jwt.js";
-import TableExport from "../components/TableExport.jsx";
-import { UserForm } from "./users/UserForm.jsx";
-import { patchFromForm } from "./users/userForm.js";
-import { createRequestTracker } from "./executive/requestTracker.js";
-import "./executive/executive.css";
+import { WhatsAppIcon } from "./kitchens/WhatsAppIcon.jsx";
+import { formatPhone, lastSeen, loginMessage, whatsappLink } from "./kitchens/kitchenUsers.js";
+import { UserEditDialog } from "./users/UserEditDialog.jsx";
+import { AddUserDialog } from "./users/AddUserDialog.jsx";
+import { TABS, filterUsers, switchOffBlock, tabCounts } from "./users/usersList.js";
 
 const ROLE_BADGE = { super_admin: ["info", "Super-admin"], admin: ["neutral", "Admin"], user: ["neutral", "Kitchen"] };
-const EMPTY = { name: "", email: "", role: ROLES.USER, godownId: "", active: true, confirmSuperAdmin: false };
-
-const SEARCH_DEBOUNCE_MS = 250;
+const errorOf = (error, fallback) => error?.response?.data?.message || fallback;
 const EXPORT_COLUMNS = [
   { label: "Name", value: (u) => u.name },
-  { label: "Email", value: (u) => u.email },
+  { label: "Login ID", value: (u) => u.email },
+  { label: "WhatsApp", value: (u) => (u.phone ? formatPhone(u.phone) : "") },
   { label: "Role", value: (u) => ROLE_BADGE[u.role]?.[1] || u.role },
   { label: "Kitchen", value: (u) => u.kitchenName || "" },
-  { label: "Status", value: (u) => (u.active ? "Active" : "Inactive") },
+  { label: "Status", value: (u) => (u.active ? "Active" : "Switched off") },
+  { label: "Last signed in", value: (u) => (u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "") },
   { label: "Updated", value: (u) => (u.updatedAt ? formatDateTime(u.updatedAt) : "") }
 ];
-const ROLE_FILTER = { super_admin: "Super-admins", admin: "Admins", user: "Kitchen users" };
 
+/* Users: everyone who signs in, in one place (super admin). Tabs: Kitchen staff, Admins, Switched off. Search and a kitchen
+   filter; a row opens its edit popup, sends sign-in details on WhatsApp, or switches the account off and on. The list is kept
+   in the address (?tab=, ?kitchen=) so a Kitchens card can link straight to its people. Laid out like HungerHunt's Users. */
 export function UsersPage() {
   const { showToast } = useToast();
-  const [filters, setFilters] = useState({ q: "", role: "", active: "", page: 1 });
-  const [search, setSearch] = useState("");
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const { confirm, dialog } = useConfirm();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some((t) => t.value === params.get("tab")) ? params.get("tab") : "staff";
+  const kitchenId = params.get("kitchen") || "";
+  const [users, setUsers] = useState(null);
   const [kitchens, setKitchens] = useState([]);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [busyId, setBusyId] = useState("");
+  const latest = useRef(0);
+  const selfId = jwtSubject(localStorage.getItem("accessToken"));
 
-  const [tracker] = useState(createRequestTracker);
-
-  // Only the newest request may update the list, so a slow earlier search cannot overwrite a newer one.
   const load = useCallback(async () => {
-    const request = tracker.start();
+    const mine = ++latest.current;
     try {
-      const params = Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== ""));
-      const { data: next } = await api.get("/users", { params, signal: request.signal });
-      if (!request.isLatest()) return;
-      setData(next);
-      setError(null);
+      const [people, places] = await Promise.all([api.get("/users", { params: { pageSize: "all" } }), api.get("/inventory/godowns")]);
+      if (mine !== latest.current) return;
+      setUsers(people.data.items || []);
+      setKitchens(Array.isArray(places.data) ? places.data : []);
+      setError("");
     } catch (e) {
-      if (!request.isLatest()) return;
-      setError(e.response?.data?.message || "Could not load users.");
+      if (mine !== latest.current) return;
+      setError(errorOf(e, "Could not load users."));
     }
-  }, [filters, tracker]);
-
-  useEffect(() => {
-    if (search === filters.q) return undefined;
-    const timer = setTimeout(() => setFilters((prev) => ({ ...prev, q: search, page: 1 })), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [search, filters.q]);
-
-  useEffect(() => () => tracker.cancel(), [tracker]);
-
+  }, []);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { api.get("/inventory/godowns").then(({ data: rows }) => setKitchens(rows)).catch(() => setKitchens([])); }, []);
 
-  // The list is paged by the server; the file holds every user the filters match, not just this page.
-  const loadAllUsers = async () => {
-    const params = { ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== "")), page: 1, pageSize: "all" };
-    const { data: all } = await api.get("/users", { params });
-    return all.items;
-  };
+  const setView = (patch) => setParams((previous) => {
+    const next = new URLSearchParams(previous);
+    Object.entries(patch).forEach(([key, value]) => { if (value) next.set(key, value); else next.delete(key); });
+    return next;
+  }, { replace: true });
 
-  const save = async (form) => {
-    setBusy(true);
+  const counts = useMemo(() => tabCounts(users || []), [users]);
+  const list = useMemo(() => filterUsers(users || [], { tab, query, kitchenId: tab === "admins" ? "" : kitchenId }), [users, tab, query, kitchenId]);
+  const kitchenName = kitchens.find((k) => String(k._id) === kitchenId)?.name || "";
+
+  const switchAccount = async (user) => {
+    if (busyId) return;
+    const turningOff = user.active;
+    const ok = await confirm(turningOff
+      ? { title: `Switch off ${user.name}?`, message: "They are signed out and cannot sign in until you switch them on again. Their records stay.", confirmLabel: "Switch off", variant: "danger" }
+      : { title: `Switch on ${user.name}?`, message: "They can sign in again.", confirmLabel: "Switch on" });
+    if (!ok) return;
+    setBusyId(user._id);
     try {
-      if (editing.isNew) {
-        const { data: res } = await api.post("/users", { ...form, godownId: isKitchenRole(form.role) ? form.godownId : undefined });
-        setNotice(res.inviteSent ? `Invitation sent to ${res.user.email}.` : "Account created, but the invitation email failed. Use “Send password link” to retry.");
-      } else {
-        await api.patch(`/users/${editing.user._id}`, patchFromForm(editing.user, form));
-        showToast("Account updated.", "success");
-      }
-      setEditing(null);
-      load();
+      await api.patch(`/users/${user._id}`, { active: !user.active, expectedVersion: user.version, ...(user.role === "super_admin" && !user.active ? { confirmSuperAdmin: true } : {}) });
+      showToast(turningOff ? `${user.name} is switched off` : `${user.name} is switched on`, "success");
     } catch (e) {
-      const body = e.response?.data;
-      showToast(body?.code === "VERSION_CONFLICT" ? "Someone else changed this account. The list has been reloaded." : body?.message || "Could not save.", "error");
-      if (body?.code === "VERSION_CONFLICT") { setEditing(null); load(); }
+      const body = e?.response?.data;
+      showToast(body?.code === "VERSION_CONFLICT" ? "Someone else changed this account. The list has been reloaded." : errorOf(e, "That did not work. Try again."), "error");
     } finally {
-      setBusy(false);
+      setBusyId("");
+      load();
     }
   };
 
-  const sendReset = async (user) => {
-    try {
-      const { data: res } = await api.post(`/users/${user._id}/send-reset`);
-      showToast(res.sent ? `Password link sent to ${user.email}.` : "The email could not be sent.", res.sent ? "success" : "error");
-    } catch (e) {
-      showToast(e.response?.data?.message || "Could not send the link.", "error");
+  // Opens WhatsApp with their sign-in details. The window opens at the tap (so it is not blocked), then gets the link.
+  const sendOnWhatsApp = async (user) => {
+    const win = window.open("", "_blank");
+    let password = null;
+    if (user.passwordViewable) {
+      try { password = (await api.get(`/users/${user._id}/password`)).data.password; } catch { password = null; }
     }
+    const url = whatsappLink(user.phone, loginMessage({ name: user.name, kitchen: user.kitchenName || "your kitchen", email: user.email, password }));
+    if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
   };
+
+  let body;
+  if (error && !users) body = <ErrorState message={error} onRetry={load} />;
+  else if (!users) body = <LoadingState label="Loading users…" />;
+  else if (list.length === 0) {
+    body = <EmptyState title={query || kitchenId ? "No one matches" : tab === "off" ? "No one is switched off" : "No users here yet"}>{query || kitchenId ? "Try a different search or kitchen." : tab === "off" ? "Anyone you switch off appears here." : "Use Add user to add someone."}</EmptyState>;
+  } else {
+    body = (
+      <DataTable className="table--compact">
+        <thead>
+          <tr>
+            <th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Role</th><th scope="col">Kitchen</th><th scope="col">Status</th>
+            <th scope="col"><span className="sr-only">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((u) => {
+            const block = switchOffBlock(u, selfId);
+            return (
+              <tr key={u._id}>
+                <th scope="row">{u.name}{String(u._id) === String(selfId) && <span className="page-subtitle"> · you</span>}</th>
+                <td>
+                  <div>{u.email}</div>
+                  <div className="page-subtitle">{u.phone ? formatPhone(u.phone) : "No WhatsApp number"}</div>
+                </td>
+                <td><Badge variant={ROLE_BADGE[u.role]?.[0] || "neutral"}>{ROLE_BADGE[u.role]?.[1] || u.role}</Badge></td>
+                <td>{u.kitchenName || "—"}</td>
+                <td>
+                  {u.active ? <Badge variant="success">Active</Badge> : <Badge variant="warn">Switched off</Badge>}
+                  <div className="page-subtitle">{u.active ? `Signed in: ${lastSeen(u.lastLoginAt)}` : ""}</div>
+                </td>
+                <td>
+                  <div className="row-actions">
+                    {u.role === "user" && (
+                      <Button size="sm" variant="ghost" disabled={!u.phone} onClick={() => sendOnWhatsApp(u)} title={u.phone ? "Send sign-in details on WhatsApp" : "Add a WhatsApp number first"} aria-label={`Send ${u.name} their sign-in details on WhatsApp`}><WhatsAppIcon size={16} /></Button>
+                    )}
+                    <Button size="sm" variant="ghost" onClick={() => setEditing(u)}>Edit</Button>
+                    <Button size="sm" variant={u.active ? "danger" : "ghost"} disabled={Boolean(busyId) || (u.active && Boolean(block))} title={u.active ? block || "Switch this account off" : "Switch this account on"} onClick={() => switchAccount(u)}>
+                      {u.active ? "Switch off" : "Switch on"}
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </DataTable>
+    );
+  }
 
   return (
     <>
-      <PageHeader title="Users" subtitle="Create accounts, change roles and kitchens, and deactivate access."
+      <PageHeader title="Users" subtitle="Everyone who signs in: kitchen staff and admins. Change details, passwords and kitchens here."
         actions={(
           <>
-            <TableExport name="Users" columns={EXPORT_COLUMNS} loadRows={loadAllUsers} count={data?.total} disabled={!data || data.total === 0}
-              filters={[{ label: "Search", value: filters.q }, { label: "Role", value: ROLE_FILTER[filters.role] || "" }, { label: "Status", value: filters.active === "" ? "" : filters.active === "true" ? "Active" : "Inactive" }]} />
-            <Button onClick={() => setEditing({ isNew: true, user: EMPTY })}>Add user</Button>
+            <TableExport name="Users" columns={EXPORT_COLUMNS} rows={list} disabled={!users || list.length === 0}
+              filters={[{ label: "Tab", value: TABS.find((t) => t.value === tab)?.label }, { label: "Kitchen", value: kitchenName }, { label: "Search", value: query.trim() }]} />
+            <Button onClick={() => setAdding(true)}>Add user</Button>
           </>
-        )} />
-      {notice && <Banner variant="info">{notice}</Banner>}
-      <div className="exec-filters">
-        <input aria-label="Search by name or email" placeholder="Search name or email" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Select aria-label="Role" value={filters.role} onChange={(e) => setFilters({ ...filters, role: e.target.value, page: 1 })}>
-          <option value="">All roles</option><option value="super_admin">Super-admins</option><option value="admin">Admins</option><option value="user">Kitchen users</option>
-        </Select>
-        <Select aria-label="Status" value={filters.active} onChange={(e) => setFilters({ ...filters, active: e.target.value, page: 1 })}>
-          <option value="">Active and inactive</option><option value="true">Active</option><option value="false">Inactive</option>
-        </Select>
+        )}>
+        <Tabs label="Users" value={tab} onChange={(next) => setView({ tab: next === "staff" ? "" : next })} items={TABS.map((t) => ({ ...t, count: users ? counts[t.value] : undefined }))} />
+      </PageHeader>
+      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "0 0 12px" }}>
+        <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+          <Search size={14} aria-hidden="true" style={{ position: "absolute", left: 10, color: "var(--muted-soft)" }} />
+          <input type="search" aria-label="Search name, Login ID or WhatsApp number" placeholder="Search name, Login ID or number" value={query} onChange={(e) => setQuery(e.target.value)} style={{ paddingLeft: 30, width: 260 }} />
+        </div>
+        {tab !== "admins" && (
+          <Select aria-label="Kitchen" value={kitchenId} onChange={(e) => setView({ kitchen: e.target.value })}>
+            <option value="">All kitchens</option>
+            {kitchens.map((k) => <option key={k._id} value={k._id}>{k.name}</option>)}
+          </Select>
+        )}
+        {users && <span className="page-subtitle" aria-live="polite">{list.length} {list.length === 1 ? "person" : "people"}</span>}
       </div>
-      {error && <ErrorState message={error} onRetry={load} />}
-      {!data && !error && <LoadingState />}
-      {data && (
-        <Card>
-          {data.total === 0 ? <EmptyState title="No users match these filters" /> : (
-            <DataTable>
-              <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Kitchen</th><th scope="col">Status</th><th scope="col">Updated</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
-              <tbody>
-                {data.items.map((u) => (
-                  <tr key={u._id}>
-                    <th scope="row">{u.name}</th>
-                    <td>{u.email}</td>
-                    <td><Badge variant={ROLE_BADGE[u.role][0]}>{ROLE_BADGE[u.role][1]}</Badge></td>
-                    <td>{u.kitchenName || "—"}</td>
-                    <td>{u.active ? "Active" : <Badge variant="warn">Inactive</Badge>}</td>
-                    <td>{formatDateTime(u.updatedAt)}</td>
-                    <td>
-                      <div className="row-actions">
-                        <Button size="sm" variant="ghost" onClick={() => setEditing({ isNew: false, user: u })}>Edit</Button>
-                        <Button size="sm" variant="ghost" onClick={() => sendReset(u)}>Send password link</Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          )}
-          <div className="pager">
-            <Button size="sm" variant="ghost" disabled={data.page <= 1} onClick={() => setFilters({ ...filters, page: data.page - 1 })}>Previous</Button>
-            <span>Page {data.page} of {Math.max(1, Math.ceil(data.total / data.pageSize))}</span>
-            <Button size="sm" variant="ghost" disabled={data.page * data.pageSize >= data.total} onClick={() => setFilters({ ...filters, page: data.page + 1 })}>Next</Button>
-          </div>
-        </Card>
-      )}
-      {editing && (
-        <UserForm
-          title={editing.isNew ? "Add user" : `Edit ${editing.user.name}`}
-          initial={editing.isNew ? EMPTY : { ...editing.user, godownId: editing.user.godownId || "", confirmSuperAdmin: false }}
-          kitchens={kitchens}
-          isNew={editing.isNew}
-          isSelf={!editing.isNew && String(editing.user._id) === jwtSubject(localStorage.getItem("accessToken"))}
-          busy={busy}
-          onCancel={() => setEditing(null)}
-          onSubmit={save}
-        />
-      )}
+      <Card>{body}</Card>
+      {editing && <UserEditDialog user={editing} kitchens={kitchens} isSelf={String(editing._id) === String(selfId)} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
+      {adding && <AddUserDialog kitchens={kitchens} kitchenId={tab === "staff" ? kitchenId : ""} onClose={() => setAdding(false)} onAdded={() => { setAdding(false); load(); }} />}
+      {dialog}
     </>
   );
 }

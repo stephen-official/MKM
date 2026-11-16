@@ -11,8 +11,8 @@ import "./InventorySetup.css";
 import "./kitchens/kitchens.css";
 
 // Master data › Kitchens: every kitchen and the central store (stored as godowns; that word is not shown here) as a fold-out
-// card. Opened: the logo (shown in the kitchen app), the name, and for super-admins the people who sign in there, their
-// passwords and their details — the one place to manage kitchen users.
+// card. Opened: the logo (shown in the kitchen app), the name, and for super-admins a count of the people who sign in there with
+// a link to the Users page, where they are managed.
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 
 export const InventoryPage = ({ canManageUsers = false }) => {
@@ -93,8 +93,8 @@ export const InventoryPage = ({ canManageUsers = false }) => {
     body = (
       <ul className="kp-cards" aria-label="Kitchens">
         {kitchens.map((k) => (
-          <KitchenCard key={k._id} kitchen={k} kitchens={kitchens} users={usersByKitchen.get(String(k._id)) || []} canManageUsers={canManageUsers}
-            open={open.has(k._id)} onToggle={() => toggle(k._id)} onChanged={load} onUsersChanged={loadUsers} confirm={confirm} />
+          <KitchenCard key={k._id} kitchen={k} users={usersByKitchen.get(String(k._id)) || []} canManageUsers={canManageUsers}
+            open={open.has(k._id)} onToggle={() => toggle(k._id)} onChanged={load} confirm={confirm} />
         ))}
       </ul>
     );
