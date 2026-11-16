@@ -22,6 +22,7 @@ import { reportRoutes } from "./routes/reportRoutes.js";
 import { indentRequestRoutes } from "./routes/indentRequestRoutes.js";
 import { productLedgerRoutes } from "./routes/productLedgerRoutes.js";
 import { executiveRoutes } from "./routes/executiveRoutes.js";
+import { exportRoutes } from "./routes/exportRoutes.js";
 import { userRoutes } from "./routes/userRoutes.js";
 import { reportScheduleRoutes } from "./routes/reportScheduleRoutes.js";
 import { productRoutes } from "./routes/productRoutes.js";
@@ -109,6 +110,8 @@ app.options("*", cors({
 
 
 // --- 3. STANDARD MIDDLEWARE ---
+// The table-PDF route takes a whole table (up to 3,000 rows) in its body, so it gets its own bigger limit before the global 100kb one.
+app.use("/api/exports/table-pdf", express.json({ limit: "5mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 if (process.env.NODE_ENV !== "test") app.use(morgan("dev"));
@@ -155,6 +158,7 @@ export const PROTECTED_MOUNTS = [
   ["/api/product-ledger", productLedgerRoutes],
   ["/api/features", featureRoutes],
   ["/api/executive", executiveRoutes],
+  ["/api/exports", exportRoutes],
   ["/api/users", userRoutes],
   ["/api/report-schedules", reportScheduleRoutes]
 ];

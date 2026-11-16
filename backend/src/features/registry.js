@@ -38,6 +38,7 @@ export const ROUTE_RULES = Object.freeze([
   open("*", "/api/features/*"),
   open("*", "/api/features"),
   open("*", "/api/executive/*"),
+  open("POST", "/api/exports/table-pdf"),
   open("*", "/api/users/*"),
   open("*", "/api/users"),
   open("*", "/api/report-schedules/*"),
