@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_EXPIRY_WINDOW, daysLeft, daysLeftLabel, expiringBatches } from "./expiring.js";
+import { DEFAULT_EXPIRY_WINDOW, daysLeft, daysLeftLabel, expiringBatches, shelfTone, shelfUsedPercent } from "./expiring.js";
 
 const today = "2026-10-20";
 const batch = (kitchen, product, expiryDate, remaining = 10) =>
@@ -33,5 +33,29 @@ describe("expiring stock", () => {
     const rows = expiringBatches([batch("A", "Wheat", "2026-11-10T00:00:00+05:30")], { todayKey: today, days: 30 });
     expect(rows).toHaveLength(1);
     expect(expiringBatches([batch("A", "Wheat", "2026-11-10T00:00:00+05:30")], { todayKey: today, days: 14 })).toHaveLength(0);
+  });
+});
+
+describe("shelf life used up", () => {
+  const b = (received, expiry) => ({ receivedAt: received, expiryDate: expiry });
+  it("is how far today is between the day it arrived and the day it expires", () => {
+    const batch = b("2026-11-01T00:00:00+05:30", "2026-11-30T00:00:00+05:30");
+    expect(shelfUsedPercent(batch, "2026-11-01")).toBe(0);
+    expect(shelfUsedPercent(batch, "2026-11-15")).toBe(48);
+    expect(shelfUsedPercent(batch, "2026-11-30")).toBe(100);
+    expect(shelfUsedPercent(batch, "2026-12-05")).toBeGreaterThan(100);
+    expect(shelfUsedPercent(batch, "2026-10-20")).toBe(0);
+  });
+  it("uses Indian days, whatever instant was stored", () => {
+    expect(shelfUsedPercent(b("2026-10-31T18:30:00.000Z", "2026-11-10T18:30:00.000Z"), "2026-11-06")).toBe(50);
+  });
+  it("has no bar without an expiry date and handles a one-day span", () => {
+    expect(shelfUsedPercent({ receivedAt: "2026-11-01T00:00:00Z" }, "2026-11-05")).toBeNull();
+    const same = b("2026-11-01T00:00:00+05:30", "2026-11-01T00:00:00+05:30");
+    expect(shelfUsedPercent(same, "2026-11-01")).toBe(100);
+    expect(shelfUsedPercent(same, "2026-10-30")).toBe(0);
+  });
+  it("is green under 60, amber to 85, red above", () => {
+    expect([0, 59, 60, 85, 86, 130].map(shelfTone)).toEqual(["green", "green", "amber", "amber", "red", "red"]);
   });
 });

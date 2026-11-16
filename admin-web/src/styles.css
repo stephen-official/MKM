@@ -585,3 +585,11 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .adjust-extra--danger h3 { color: var(--st-expired-fg); }
 .history-up { color: var(--st-ok-fg); font-weight: 600; }
 .history-down { color: var(--st-expired-fg); font-weight: 600; }
+
+/* ---- shelf-life bar (pages/godowns/ShelfBar.jsx) ---- */
+.shelf-bar { --shelf: #2f9d5c; display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 96px; }
+.shelf-bar--amber { --shelf: #d99a2b; }
+.shelf-bar--red { --shelf: #c9534a; }
+.shelf-bar__track { flex: 1; height: 6px; overflow: hidden; background: rgba(140, 160, 190, .28); border-radius: 999px; }
+.shelf-bar__fill { display: block; height: 100%; background: var(--shelf); border-radius: 999px; transition: width .3s var(--ease-glass); }
+.shelf-bar small { font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }

@@ -32,3 +32,20 @@ export const expiringBatches = (batches = [], { todayKey = todayInBusinessTz(), 
     .sort((a, b) => a.daysLeft - b.daysLeft
       || nameOf(a.batch.godownId).localeCompare(nameOf(b.batch.godownId))
       || nameOf(a.batch.stockItemId).localeCompare(nameOf(b.batch.stockItemId)));
+
+/**
+ * How much of a batch's shelf life is used up, as a whole percent: (today - received) / (expiry - received), in Indian
+ * business days. 0 on the day it arrived, 100 or more once it has expired. Null when the batch has no expiry date.
+ * A batch that expires the day it arrived (no span) counts as 100 from that day and 0 before.
+ */
+export const shelfUsedPercent = (batch, todayKey = todayInBusinessTz()) => {
+  if (!batch?.expiryDate) return null;
+  const received = utcOf(todayInBusinessTz(new Date(batch.receivedAt || batch.createdAt || batch.expiryDate)));
+  const expiry = utcOf(todayInBusinessTz(new Date(batch.expiryDate)));
+  const today = utcOf(todayKey);
+  if (expiry <= received) return today >= expiry ? 100 : 0;
+  return Math.max(0, Math.round(((today - received) / (expiry - received)) * 100));
+};
+
+/** The bar's colour: green under 60%, amber up to 85%, red above that (and once expired). */
+export const shelfTone = (percent) => (percent > 85 ? "red" : percent >= 60 ? "amber" : "green");

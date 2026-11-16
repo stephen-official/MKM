@@ -1,5 +1,5 @@
 // Pure helpers behind Stock › Levels: what each stock row's status is, the filter chips, the tiles, and stock value.
-import { DEFAULT_EXPIRY_WINDOW } from "./expiring.js";
+import { DEFAULT_EXPIRY_WINDOW, shelfUsedPercent } from "./expiring.js";
 import { expiryKey, stockHealth } from "../store/storeStock.js";
 
 const idOf = (ref) => String(ref?._id || ref || "");
@@ -103,4 +103,17 @@ export const pivotLevels = (rows = [], { query = "", filter = "all", expiry = ne
     entry.total += number(row.qtyBaseUnit);
   });
   return [...products.values()].sort((a, b) => a.name.localeCompare(b.name));
+};
+
+/** Per kitchen and product, the batch with the most shelf life used up (among batches with stock and an expiry date): Map key → { percent, batch }. */
+export const mostUsedShelf = (batches = [], todayKey) => {
+  const best = new Map();
+  batches.forEach((batch) => {
+    if (number(batch?.remainingQtyBaseUnit) <= 0) return;
+    const percent = shelfUsedPercent(batch, todayKey);
+    if (percent === null) return;
+    const key = `${idOf(batch.godownId)}:${idOf(batch.stockItemId)}`;
+    if (!best.has(key) || percent > best.get(key).percent) best.set(key, { percent, batch });
+  });
+  return best;
 };

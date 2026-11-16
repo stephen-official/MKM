@@ -16,7 +16,9 @@ import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } fr
 import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
 import { daysLeftLabel, expiringBatches } from "./godowns/expiring.js";
 import { expiryKey, soonestExpiry } from "./store/storeStock.js";
-import { FILTERS, batchesFor, isFilter, levelCounts, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
+import { FILTERS, batchesFor, isFilter, levelCounts, mostUsedShelf, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
+import { ShelfBar } from "./godowns/ShelfBar.jsx";
+import { shelfUsedPercent } from "./godowns/expiring.js";
 import { StockPivot } from "./godowns/StockPivot.jsx";
 import { AdjustDialog } from "./godowns/AdjustDialog.jsx";
 import { HistoryDialog } from "./godowns/HistoryDialog.jsx";
@@ -98,6 +100,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const expiry = useMemo(() => soonestExpiry(batches), [batches]);
   const rowCounts = useMemo(() => levelCounts(stocks, expiry), [stocks, expiry]);
   const value = useMemo(() => stockValue(batches), [batches]);
+  const shelf = useMemo(() => mostUsedShelf(batches), [batches]);
   // Expired or expiring within the default window, for the tab count; the panel itself lets the admin widen the window.
   const expiringCount = useMemo(() => expiringBatches(batches).length, [batches]);
   const activeStocks = useMemo(() => visibleLevels(stocks, { query: searchQuery, filter, expiry }), [stocks, searchQuery, filter, expiry]);
@@ -297,7 +300,10 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
                     <td>{stockQuantityLabel(it.qtyBaseUnit, it.stockItemId, unit)}</td>
                     <td><Badge variant={status.variant}>{status.label}</Badge></td>
                     <td>{Number(it.thresholdBaseUnit) > 0 ? `${fmtQty(it.thresholdBaseUnit)} ${unit}` : "Never flags"}</td>
-                    <td>{days === undefined ? "—" : <Badge variant={days < 0 ? "alert" : days <= 7 ? "warn" : "neutral"}>{daysLeftLabel(days)}</Badge>}</td>
+                    <td>
+                      {days === undefined ? "—" : <Badge variant={days < 0 ? "alert" : days <= 7 ? "warn" : "neutral"}>{daysLeftLabel(days)}</Badge>}
+                      <ShelfBar percent={shelf.get(expiryKey(it))?.percent} />
+                    </td>
                     <td>{rowValue === undefined ? "—" : fmtMoney(rowValue)}</td>
                     <td>
                       <div className="row-actions">
@@ -311,12 +317,13 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
                       <td colSpan={showKitchen ? 9 : 8}>
                         {rowBatches.length === 0 ? <span className="page-subtitle">No batches with stock left.</span> : (
                           <DataTable className="table--compact">
-                            <thead><tr><th>Received</th><th>Expiry</th><th>Lot</th><th>Condition</th><th>Remaining</th><th>Price / unit</th></tr></thead>
+                            <thead><tr><th>Received</th><th>Expiry</th><th>Lot</th><th>Condition</th><th>Shelf life</th><th>Remaining</th><th>Price / unit</th></tr></thead>
                             <tbody>{rowBatches.map((batch) => <tr key={batch._id}>
                               <td>{new Date(batch.receivedAt).toLocaleDateString("en-GB")}</td>
                               <td>{batch.expiryDate ? new Date(batch.expiryDate).toLocaleDateString("en-GB") : "—"}</td>
                               <td>{batch.lotNumber || "—"}</td>
                               <td><Badge>{String(batch.condition || "unchecked").replace("_", " ")}</Badge></td>
+                              <td>{batch.expiryDate ? <ShelfBar percent={shelfUsedPercent(batch)} /> : "—"}</td>
                               <td>{fmtQty(batch.remainingQtyBaseUnit)} {unit}</td>
                               <td>{batch.unitPrice == null ? "Unpriced" : fmtMoney(batch.unitPrice)}</td>
                             </tr>)}</tbody>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchesFor, levelCounts, matchesFilter, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./levels.js";
+import { batchesFor, levelCounts, matchesFilter, mostUsedShelf, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./levels.js";
 import { soonestExpiry } from "../store/storeStock.js";
 
 const row = (name, qty, extra = {}, kitchen = "K1", threshold = 0) => ({
@@ -71,5 +71,22 @@ describe("pivotLevels", () => {
   it("puts the central store first, then kitchens A to Z", () => {
     const names = pivotKitchens([{ name: "B" }, { name: "Store", isCentralStore: true }, { name: "A" }]).map((g) => g.name);
     expect(names).toEqual(["Store", "A", "B"]);
+  });
+});
+
+describe("mostUsedShelf", () => {
+  const dated = (name, remaining, received, expiry) => ({ ...batch(name, remaining, expiry), receivedAt: received });
+  it("keeps the batch with the most shelf life used, ignoring empty and undated batches", () => {
+    const list = [
+      dated("Milk", 5, "2026-11-01T00:00:00+05:30", "2026-11-21T00:00:00+05:30"),
+      dated("Milk", 2, "2026-11-10T00:00:00+05:30", "2026-11-20T00:00:00+05:30"),
+      dated("Milk", 0, "2026-10-01T00:00:00+05:30", "2026-10-10T00:00:00+05:30"),
+      batch("Milk", 4, null),
+      dated("Rice", 9, "2026-11-01T00:00:00+05:30", "2027-11-01T00:00:00+05:30")
+    ];
+    const best = mostUsedShelf(list, "2026-11-16");
+    expect(best.get("K1:Milk").percent).toBe(75);
+    expect(best.get("K1:Milk").batch.remainingQtyBaseUnit).toBe(5);
+    expect(best.get("K1:Rice").percent).toBe(4);
   });
 });
