@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store
+  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert
 } from "lucide-react";
 
 export const NAV = [
@@ -90,6 +90,15 @@ export const WORKSPACE_NAV = [
 ];
 
 export const SUPER_WORKSPACE_NAV = [
+  {
+    // What the kitchens are telling the office: one queue, a tab per kind (HungerHunt Issues). Delivery problems and usage
+    // corrections moved here from Purchasing and Usage; the new kinds (damaged stock, messages, repairs) join as tabs.
+    label: "Issues", path: "/issues", icon: TriangleAlert, section: "Workspace", superOnly: true,
+    tabs: [
+      { label: "Delivery problems", slug: "delivery", route: "/issues-delivery", pendingCount: { path: "/delivery-tickets?status=open", count: (data) => (Array.isArray(data) ? data.length : 0) } },
+      { label: "Corrections", slug: "corrections", route: "/issues-corrections", pendingCount: "/usage-corrections" }
+    ]
+  },
   { label: "Executive Report", path: "/executive-report", icon: Gauge, section: "Super admin" },
   {
     // `flat`: the side menu lists these tabs directly (Users, Feature visibility…) instead of folding them under one entry.

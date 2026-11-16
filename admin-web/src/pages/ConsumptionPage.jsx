@@ -19,7 +19,6 @@ import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
 import { fmtDate } from "./shared/format.js";
 import { ConsumptionDetail } from "./consumption/ConsumptionDetail.jsx";
-import { CorrectionsPanel } from "./consumption/CorrectionsPanel.jsx";
 import { exportAllRecords, exportRecord } from "./consumption/exportExcel.js";
 import { deleteUsageMessage } from "./usageRecord.js";
 import {
@@ -53,16 +52,7 @@ export const ConsumptionPage = () => {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  // "records" (the usage log) or "corrections" (kitchens asking to reopen a day they marked "no usage" by mistake).
-  const [view, setView] = useState("records");
-  const [openCorrections, setOpenCorrections] = useState(0);
-  // The tab label counts open corrections from the first paint; the panel keeps it current once opened.
-  const loadOpenCorrections = useCallback(() => {
-    api.get("/usage-corrections", { params: { status: "pending" } })
-      .then((res) => setOpenCorrections((res.data || []).length))
-      .catch(() => {});
-  }, []);
-  useEffect(() => { loadOpenCorrections(); }, [loadOpenCorrections]);
+  // Kitchens' corrections (reopening a "no usage" day, changing a record) are answered on the Issues page.
 
   const load = useCallback(async (isCancelled = () => false) => {
     setLoading(true);
@@ -92,7 +82,7 @@ export const ConsumptionPage = () => {
       cancelled = true;
     };
   }, [load]);
-  useKitchenRefetch(() => { load(); loadOpenCorrections(); });
+  useKitchenRefetch(() => { load(); });
 
   const processedRows = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -273,7 +263,7 @@ export const ConsumptionPage = () => {
       <PageHeader
         title="Usage Records"
         subtitle="Review, correct and export kitchen usage."
-        actions={view === "records" && (
+        actions={(
           <>
             <TableExport name="Usage records" columns={exportColumns} rows={exportRows} disabled={loading || Boolean(loadError) || !exportRows.length}
               filters={[{ label: "Search", value: searchQuery.trim() }, { label: "From", value: fromDate }, { label: "To", value: toDate }]} />
@@ -283,11 +273,6 @@ export const ConsumptionPage = () => {
           </>
         )}
       >
-        <Tabs label="Usage sections" value={view} onChange={setView} items={[
-          { value: "records", label: "Usage records" },
-          { value: "corrections", label: openCorrections ? `Corrections (${openCorrections} new)` : "Corrections" }
-        ]} />
-        {view === "records" && <>
         <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
           <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, color: "var(--muted)" }} />
           <input
@@ -326,10 +311,8 @@ export const ConsumptionPage = () => {
             Clear
           </Button>
         )}
-        </>}
       </PageHeader>
 
-      {view === "corrections" ? <CorrectionsPanel onCount={setOpenCorrections} onApplied={() => load()} /> : (
       <SplitView
         rail={
           <RailList
@@ -367,7 +350,6 @@ export const ConsumptionPage = () => {
       >
         {detail}
       </SplitView>
-      )}
       {dialog}
     </div>
   );
