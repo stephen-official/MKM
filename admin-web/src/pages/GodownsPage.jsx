@@ -16,7 +16,8 @@ import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } fr
 import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
 import { daysLeftLabel, expiringBatches } from "./godowns/expiring.js";
 import { expiryKey, soonestExpiry } from "./store/storeStock.js";
-import { batchesFor, isFilter, levelCounts, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
+import { FILTERS, batchesFor, isFilter, levelCounts, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
+import { StockPivot } from "./godowns/StockPivot.jsx";
 
 const ROW_LIMIT = 100;
 
@@ -46,6 +47,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = isFilter(searchParams.get("filter")) ? searchParams.get("filter") : "all"; // kept in the address so a link opens a filtered view
   const showKitchen = useKitchenColumn();
+  const [layout, setLayout] = useState("side"); // under All kitchens: "side" (a column per kitchen) or "list" (one long list)
   const [openRows, setOpenRows] = useState(() => new Set());
   const [searchQuery, setSearchQuery] = useState("");
   const [thresholds, setThresholds] = useState({});
@@ -88,17 +90,26 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   useEffect(() => { loadData(); }, [loadData]);
   useKitchenRefetch(loadData);
 
-  useEffect(() => { setShowAll(false); }, [view, filter, searchQuery]);
+  useEffect(() => { setShowAll(false); }, [view, filter, searchQuery, layout]);
 
   // Soonest expiry per kitchen and product (whole days), the chip numbers, and what the stock is worth.
   const expiry = useMemo(() => soonestExpiry(batches), [batches]);
-  const counts = useMemo(() => levelCounts(stocks, expiry), [stocks, expiry]);
+  const rowCounts = useMemo(() => levelCounts(stocks, expiry), [stocks, expiry]);
   const value = useMemo(() => stockValue(batches), [batches]);
   // Expired or expiring within the default window, for the tab count; the panel itself lets the admin widen the window.
   const expiringCount = useMemo(() => expiringBatches(batches).length, [batches]);
   const activeStocks = useMemo(() => visibleLevels(stocks, { query: searchQuery, filter, expiry }), [stocks, searchQuery, filter, expiry]);
   const visibleStocks = showAll ? activeStocks : activeStocks.slice(0, ROW_LIMIT);
   const openingProducts = eligibleOpeningProducts(products, stocks, batches, openingForm?.godownId);
+  const pivoted = showKitchen && layout === "side";
+  const pivotColumns = useMemo(() => pivotKitchens(godowns), [godowns]);
+  const pivotRows = useMemo(() => (pivoted ? pivotLevels(stocks, { query: searchQuery, filter, expiry }) : []), [pivoted, stocks, searchQuery, filter, expiry]);
+  // Side by side, every number counts products (a row each), not kitchen-by-product rows.
+  const counts = useMemo(() => (pivoted
+    ? Object.fromEntries(FILTERS.map((key) => [key, pivotLevels(stocks, { filter: key, expiry }).length]))
+    : rowCounts), [pivoted, stocks, expiry, rowCounts]);
+  const pivotShown = showAll ? pivotRows : pivotRows.slice(0, ROW_LIMIT);
+  const shownCount = pivoted ? pivotRows.length : activeStocks.length;
   const kitchenName = !showKitchen ? godowns[0]?.name || "" : "";
   const setFilter = (next) => setSearchParams((previous) => { const params = new URLSearchParams(previous); if (next === "all") params.delete("filter"); else params.set("filter", next); return params; }, { replace: true });
   const toggleRow = (id) => setOpenRows((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -170,6 +181,15 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     { label: "Use first", value: (it) => { const days = expiry.get(expiryKey(it)); return days === undefined ? "" : daysLeftLabel(days); } }
   ];
 
+  // Side by side, the file is the same table: a column of quantity (in the product's unit) per kitchen, then Combined.
+  const pivotExportColumns = [
+    { label: "Product", value: (entry) => entry.name },
+    { label: "Stock Group", value: (entry) => entry.group },
+    { label: "Unit", value: (entry) => entry.product?.unitId?.symbol || "" },
+    ...pivotColumns.map((kitchen) => ({ label: kitchen.name, type: "number", value: (entry) => entry.cells.get(String(kitchen._id))?.qtyBaseUnit ?? "" })),
+    { label: "Combined", type: "number", value: (entry) => entry.total }
+  ];
+
   const downloadMasterExcel = () => {
     if (stocks.length === 0) return showToast("No data to export", "error");
 
@@ -233,11 +253,23 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     body = <LoadingState label="Loading stock…" />;
   } else if (loadError && stocks.length === 0) {
     body = <ErrorState message={loadError} onRetry={loadData} />;
-  } else if (activeStocks.length === 0) {
+  } else if (shownCount === 0) {
     body = (
       <EmptyState title={searchQuery.trim() ? "No items match your search" : "No stock items in this view"}>
         {filter === "all" ? "Stock appears here once it is distributed to a kitchen." : "Nothing matches this filter."}
       </EmptyState>
+    );
+  } else if (pivoted) {
+    body = (
+      <>
+        <p className="page-subtitle" style={{ marginBottom: 8 }}>Every kitchen side by side. Pick one kitchen in the side menu to change its stock.</p>
+        <StockPivot products={pivotShown} kitchens={pivotColumns} expiry={expiry} />
+        {!showAll && pivotRows.length > ROW_LIMIT && (
+          <div style={{ display: "flex", justifyContent: "center", paddingTop: 12 }}>
+            <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {pivotRows.length} products</Button>
+          </div>
+        )}
+      </>
     );
   } else {
     body = (
@@ -367,7 +399,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             <Button variant="dark" size="sm" onClick={downloadMasterExcel} disabled={loading}>
               <FileSpreadsheet size={14} /> Master Excel
             </Button>
-            <TableExport name="Stock levels" columns={exportColumns} rows={activeStocks} disabled={loading}
+            <TableExport name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
               filters={[
                 { label: "Kitchen", value: kitchenName },
                 { label: "Show", value: CHIPS.find(([key]) => key === filter)?.[1] && filter !== "all" ? CHIPS.find(([key]) => key === filter)[1] : "" },
@@ -400,6 +432,9 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
               {value.unpriced > 0 && <small>{value.unpriced} {value.unpriced === 1 ? "batch has" : "batches have"} no price</small>}
             </div>
           </div>
+          {showKitchen && (
+            <Tabs label="Stock layout" value={layout} onChange={setLayout} items={[{ value: "side", label: "Side by side" }, { value: "list", label: "One long list" }]} />
+          )}
           <div className="levels-controls">
             <Tabs label="Stock filter" value={filter} onChange={setFilter} items={CHIPS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
             <div style={{ position: "relative", display: "flex", alignItems: "center" }}>

@@ -78,3 +78,29 @@ export const batchesFor = (batches = [], row) => batches
   .filter((batch) => number(batch.remainingQtyBaseUnit) > 0 && expiryKey({ godownId: batch.godownId, stockItemId: batch.stockItemId }) === expiryKey(row))
   .sort((a, b) => (a.expiryDate ? new Date(a.expiryDate).getTime() : Infinity) - (b.expiryDate ? new Date(b.expiryDate).getTime() : Infinity)
     || new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());
+
+/** Kitchens as columns: the central store first, then A to Z. */
+export const pivotKitchens = (godowns = []) => [...godowns].sort((a, b) =>
+  Number(Boolean(b.isCentralStore)) - Number(Boolean(a.isCentralStore)) || String(a.name || "").localeCompare(String(b.name || "")));
+
+/**
+ * The "All kitchens" side-by-side shape: one row per product, a cell per kitchen that holds it, and the combined amount.
+ * A product is listed when any kitchen's row matches the chip and the search; its cells then show every kitchen's
+ * stock, so the badges say which kitchen is low or out.
+ * Returns [{ id, name, group, product, cells: Map(godownId → stock row), total }], A to Z.
+ */
+export const pivotLevels = (rows = [], { query = "", filter = "all", expiry = new Map() } = {}) => {
+  const shown = new Set(visibleLevels(rows, { query, filter, expiry }).map((row) => idOf(row.stockItemId)));
+  const products = new Map();
+  rows.forEach((row) => {
+    const id = idOf(row.stockItemId);
+    if (!shown.has(id)) return;
+    if (!products.has(id)) {
+      products.set(id, { id, name: row.stockItemId?.name || "Unknown item", group: row.stockItemId?.stockGroupId?.name || "General", product: row.stockItemId, cells: new Map(), total: 0 });
+    }
+    const entry = products.get(id);
+    entry.cells.set(idOf(row.godownId), row);
+    entry.total += number(row.qtyBaseUnit);
+  });
+  return [...products.values()].sort((a, b) => a.name.localeCompare(b.name));
+};

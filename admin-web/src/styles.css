@@ -577,3 +577,6 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .levels-name__chevron--open { transform: rotate(180deg); }
 .levels-batches > td { padding: 0 12px 12px 32px; background: var(--blue-soft); }
 @media (max-width: 520px) { .levels-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.levels-pivot td, .levels-pivot th { white-space: nowrap; }
+.levels-pivot__none { color: var(--muted-2); }
+.levels-pivot td .badge { margin-top: 4px; }

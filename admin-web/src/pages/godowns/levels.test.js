@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchesFor, levelCounts, matchesFilter, rowStatus, stockValue, visibleLevels } from "./levels.js";
+import { batchesFor, levelCounts, matchesFilter, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./levels.js";
 import { soonestExpiry } from "../store/storeStock.js";
 
 const row = (name, qty, extra = {}, kitchen = "K1", threshold = 0) => ({
@@ -50,5 +50,26 @@ describe("stockValue and batchesFor", () => {
   it("lists a row's batches with stock, soonest expiry first", () => {
     const list = batchesFor(batches, row("Rice", 7));
     expect(list.map((b) => b.remainingQtyBaseUnit)).toEqual([2, 5]);
+  });
+});
+
+describe("pivotLevels", () => {
+  const rows = [row("Rice", 5, {}, "K2"), row("Rice", 0, {}, "K1"), row("Dal", 9, {}, "K1"), row("Old", 3, { archived: true }, "K1")];
+  it("makes one row per product with a cell per kitchen and the combined total", () => {
+    const list = pivotLevels(rows);
+    expect(list.map((p) => p.name)).toEqual(["Dal", "Rice"]);
+    const rice = list[1];
+    expect([...rice.cells.keys()].sort()).toEqual(["K1", "K2"]);
+    expect(rice.total).toBe(5);
+  });
+  it("lists a product when any kitchen matches, and still shows every kitchen's cell", () => {
+    const out = pivotLevels(rows, { filter: "out" });
+    expect(out.map((p) => p.name)).toEqual(["Rice"]);
+    expect(out[0].cells.size).toBe(2);
+    expect(pivotLevels(rows, { filter: "archived" }).map((p) => p.name)).toEqual(["Old"]);
+  });
+  it("puts the central store first, then kitchens A to Z", () => {
+    const names = pivotKitchens([{ name: "B" }, { name: "Store", isCentralStore: true }, { name: "A" }]).map((g) => g.name);
+    expect(names).toEqual(["Store", "A", "B"]);
   });
 });
