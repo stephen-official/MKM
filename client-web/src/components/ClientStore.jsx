@@ -8,6 +8,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { UserTransferPage } from "./UserTransferPage";
 import KitchenHome from "./kitchen/KitchenHome";
+import KitchenIssueSheet from "./kitchen/KitchenIssueSheet";
 import KitchenHeader from "./kitchen/KitchenHeader";
 import KitchenBottomNav from "./kitchen/KitchenBottomNav";
 import KitchenStock from "./kitchen/KitchenStock";
@@ -129,6 +130,7 @@ const [godowns, setGodowns] = useState([]);
   const [requestDate, setRequestDate] = useState(new Date());
 
   const [isReceiveView, setIsReceiveView] = useState(false);
+  const [issueOpen, setIssueOpen] = useState(false); // the "Tell the office" sheet
   const [activeReceiveIndent, setActiveReceiveIndent] = useState(null);
   const [receiveItems, setReceiveItems] = useState({});
   const [receiveDetails, setReceiveDetails] = useState({});
@@ -883,6 +885,7 @@ setEditIndentId(indent._id);
   return (
     <div className="kitchen-app-shell min-h-screen bg-[#F8F9FA] pb-24 font-sans text-slate-900">
       {confirmDialog}
+      {issueOpen && <KitchenIssueSheet items={items} onClose={() => setIssueOpen(false)} />}
       <KitchenHeader
         kitchenName={userInfo?.godown?.name || "Kitchen"}
         kitchenLogo={userInfo?.godown?.logoUrl || ""}
@@ -908,6 +911,7 @@ setEditIndentId(indent._id);
           orderDraft={orderDraft}
           onAddToOrder={addToOrderDraft}
           onOpenOrderDraft={goToOrderDraft}
+          onTellOffice={() => setIssueOpen(true)}
         />
       ) : activeTab === "stock" ? (
         <>

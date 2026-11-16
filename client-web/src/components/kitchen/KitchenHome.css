@@ -121,3 +121,7 @@
   .kh-top, .kh-cols, .kh-col { gap: 28px; }
   .kh-card { padding: 8px 10px; }
 }
+
+/* "Something wrong? Tell the office": a full-width glass chip under today's card. */
+.kh-tell { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; margin: 14px 0 4px; padding: 0 16px; font-size: 14px; text-align: left; }
+.kh-tell span { flex: 1; }

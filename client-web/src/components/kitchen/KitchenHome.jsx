@@ -1,4 +1,4 @@
-import { AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, CalendarDays, CalendarOff, Check, CheckCircle2, ChevronDown, Pencil, Plus } from "lucide-react";
+import { AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, CalendarDays, CalendarOff, Check, CheckCircle2, ChevronDown, MessageSquareWarning, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useConfirm } from "../ui/ConfirmDialog";
 import { useWide } from "./useWide";
@@ -194,6 +194,7 @@ export default function KitchenHome({
   orderDraft = {},
   onAddToOrder,
   onOpenOrderDraft,
+  onTellOffice,
 }) {
   // Views whose feature is off for this kitchen are not offered at all (rather than toasting on tap).
   const canRecordUsage = !hidden.has("usage");
@@ -292,6 +293,12 @@ export default function KitchenHome({
           </div>}
         </div>}
       </section>
+
+      {onTellOffice && (
+        <button type="button" className="kg-chip kh-tell" onClick={onTellOffice}>
+          <MessageSquareWarning size={18} aria-hidden="true" /><span>Something wrong? Tell the office</span><ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
 
       <div className="kh-cols">
         <div className="kh-col">

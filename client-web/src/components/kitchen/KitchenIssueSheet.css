@@ -1,0 +1,24 @@
+/* "Tell the office" (opened from Home): shares the Request-a-product sheet's layer, panel, form and history styles (.kpr-*). */
+.kis-kinds { display: grid; gap: 8px; }
+.kis-kind { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: center; padding: 12px 14px; text-align: left; color: var(--ink-2); background: rgba(255,255,255,.6); border: 1px solid var(--glass-border); border-radius: 18px; box-shadow: 0 0 0 1px rgba(170,186,210,.32), inset 0 1px 0 #fff; }
+.kis-kind svg { grid-row: 1 / span 2; color: var(--blue-deep); }
+.kis-kind strong { font-size: 15px; font-weight: 500; }
+.kis-kind small { color: var(--muted-2); font-size: 12.5px; font-weight: 300; }
+.kis-kind.is-on { background: var(--blue-soft); box-shadow: 0 0 0 2px var(--blue-deep), inset 0 1px 0 #fff; }
+.kis-error { padding-left: 14px; color: var(--st-expired-fg); font-size: 12.5px; }
+.kis-lines { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.kis-lines li { display: grid; grid-template-columns: 1fr 84px 34px 36px; align-items: center; gap: 8px; padding: 6px 10px 6px 14px; background: rgba(255,255,255,.6); border: 1px solid var(--glass-border); border-radius: 999px; }
+.kis-lines strong { overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.kis-lines input { width: 100%; min-height: 34px; padding: 0 10px; text-align: right; border: 1px solid var(--glass-border); border-radius: 999px; background: #fff; font: inherit; }
+.kis-lines em { color: var(--muted-2); font-size: 12.5px; font-style: normal; }
+.kis-x { width: 32px; height: 32px; padding: 0; border-radius: 50%; }
+.kis-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kis-photo img { width: 56px; height: 56px; object-fit: cover; border-radius: 12px; border: 1px solid var(--glass-border); }
+.kis-link { padding: 0; color: var(--st-expired-fg); background: none; border: 0; font-size: 13px; text-decoration: underline; }
+.kis-spin { animation: kis-rot 1s linear infinite; }
+@keyframes kis-rot { to { transform: rotate(360deg); } }
+.kis-history li { align-items: flex-start; }
+.kis-answer { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; margin: 6px 0 0; padding: 8px 10px; background: var(--st-routine-bg); border-radius: 12px; font-size: 13.5px; }
+.kis-answer svg { margin-top: 3px; color: var(--st-routine-fg); }
+.kis-answer small { grid-column: 2; color: var(--muted-2); }
+@media (prefers-reduced-motion: reduce) { .kis-spin { animation: none; } }
