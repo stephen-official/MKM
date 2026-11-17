@@ -33,7 +33,7 @@ export const PDF_COLUMNS = [
   ["Status", 0.13, "Available, archived, or what it still needs."]
 ];
 
-const NEEDS = { group: "group", unit: "unit", price: "price", packs: "packs", packDetails: "pack details", packPrice: "pack price" };
+const NEEDS = { group: "category", unit: "unit", price: "price", packs: "packs", packDetails: "pack details", packPrice: "pack price" };
 const statusText = (p) => {
   if (p.archived) return "Archived";
   const needs = [...(p.missing || []).map((code) => NEEDS[code] || code), ...(p.fssaiMissing ? ["food facts"] : []), ...(p.imageUrl ? [] : ["photo"])];
@@ -131,7 +131,7 @@ export const renderProductsPdf = (products, { generatedAt = new Date().toISOStri
   newPage();
   // Title and the column guide (first page only).
   const groups = new Map();
-  products.forEach((p) => { const name = p.group?.name || "No group"; groups.set(name, [...(groups.get(name) || []), p]); });
+  products.forEach((p) => { const name = p.group?.name || "No category"; groups.set(name, [...(groups.get(name) || []), p]); });
   doc.font("Inter-SemiBold").fontSize(22).fillColor(C.ink).text("Products", left, doc.y, { lineBreak: false });
   doc.font("Inter").fontSize(9).fillColor(C.muted)
     .text(`${products.length} products in ${groups.size} ${groups.size === 1 ? "group" : "groups"} · prices are kept in the app only`, left, doc.y + 28, { lineBreak: false });

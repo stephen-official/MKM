@@ -65,8 +65,10 @@ const MenuGroup = ({ item, pathname, folds, onFold }) => {
 const SideMenu = ({ sections, pathname, open, onClose }) => {
   const [folds, setFolds] = useState({});
   const onFold = (path, value) => setFolds((current) => ({ ...current, [path]: value }));
+  // The track: invisible on phones (the drawer works as before); on a laptop, a strip under the header in which the rail
+  // sticks 22px from the top, so it rises with the page as the header scrolls away (moved by the browser, no script).
   return (
-    <>
+    <div className="side-menu-track">
       <button type="button" className={`side-menu__backdrop${open ? " side-menu__backdrop--open" : ""}`} aria-label="Close menu" tabIndex={-1} onClick={onClose} />
       <nav className={`side-menu${open ? " side-menu--open" : ""}`} id="side-menu" aria-label="Main navigation" onClick={(event) => { if (event.target.closest("a")) onClose(); }}>
         <div className="side-menu__top">
@@ -87,7 +89,7 @@ const SideMenu = ({ sections, pathname, open, onClose }) => {
           </div>
         ))}
       </nav>
-    </>
+    </div>
   );
 };
 

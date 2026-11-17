@@ -20,7 +20,7 @@ export const isPresetPackName = (name) => PACK_TYPES.some((type) => type.name.to
 export const capitalizeFirst = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const MISSING_LABELS = {
-  group: "product group",
+  group: "product category",
   unit: "preset unit",
   price: "price per unit",
   packs: "a pack",
@@ -47,7 +47,7 @@ export const newPack = () => ({ key: `new-${Math.random().toString(36).slice(2)}
 const asText = (value) => (value === null || value === undefined ? "" : String(value));
 
 export const emptyProductForm = () => ({
-  name: "", imageUrl: "", itemType: "stock", stockGroupId: "", unitId: "", brand: "", productCode: "",
+  name: "", imageUrl: "", itemType: "stock", stockGroupId: "", unitId: "", brand: "", noBrand: false, productCode: "",
   pricePerUnit: "", defaultThreshold: "0", expiryRequired: true,
   // Food safety (FSSAI): kind must be chosen; the rest applies to food only.
   kind: "", form: "", vegMark: "", allergens: [], storage: "",
@@ -64,6 +64,7 @@ export const formFromProduct = (product, { units = [] } = {}) => ({
   unitId: product.unit?.preset ? product.unit._id : (units.find((u) => u.symbol === product.unitSymbol)?._id || ""),
   legacyUnit: product.unit && !product.unit.preset ? product.unit.symbol : "",
   brand: product.brand || "",
+  noBrand: Boolean(product.noBrand) && !product.brand,
   productCode: product.productCode || "",
   pricePerUnit: asText(product.pricePerUnit),
   defaultThreshold: asText(product.defaultThreshold ?? 0),
@@ -78,7 +79,6 @@ export const formFromProduct = (product, { units = [] } = {}) => ({
 });
 
 /** True when any field behind the "More details" fold has something in it, so the fold opens on edit. */
-export const hasMoreDetails = (form) => Boolean(form.brand || form.productCode || form.itemType === "daily_use" || Number(form.defaultThreshold) > 0);
 
 const positive = (text) => {
   const value = Number(text);
@@ -90,10 +90,12 @@ export const validateProductForm = (form, { canPrice }) => {
   const errors = {};
   if (!String(form.imageUrl || "").trim()) errors.imageUrl = "Add a photo. Kitchen staff pick products by their picture.";
   if (!form.name.trim()) errors.name = "Enter a product name.";
-  if (!form.stockGroupId) errors.stockGroupId = "Choose a product group.";
+  if (!form.stockGroupId) errors.stockGroupId = "Choose a product category.";
   if (!form.unitId) errors.unitId = "Choose a unit.";
   const threshold = Number(form.defaultThreshold);
   if (String(form.defaultThreshold).trim() === "" || !Number.isFinite(threshold) || threshold < 0) errors.defaultThreshold = "Enter zero or more.";
+  // A brand, or "No brand" ticked (loose / unbranded items); the server checks the same (2026-11-17).
+  if (!form.brand.trim() && !form.noBrand) errors.brand = "Enter the brand, or tick No brand.";
   if (canPrice && !positive(form.pricePerUnit)) errors.pricePerUnit = "Enter a price per unit greater than zero.";
   if (!form.kind) errors.kind = "Say whether this is food or not.";
   if (form.kind === "food") {
@@ -102,7 +104,7 @@ export const validateProductForm = (form, { canPrice }) => {
     if (form.allergens.length === 0) errors.allergens = "Tick the allergens, or None, or Not sure.";
   }
   if (form.soldInPacks) {
-    if (form.packs.length === 0) errors.packs = "Add at least one pack, or answer No.";
+    if (form.packs.length === 0) errors.packs = "Choose a pack, or choose Individual.";
     const seen = new Set();
     const packList = form.packs.map((pack) => {
       const problems = {};
@@ -111,7 +113,7 @@ export const validateProductForm = (form, { canPrice }) => {
       else if (seen.has(name)) problems.name = "Use a different name.";
       seen.add(name);
       if (!positive(pack.size)) problems.size = "Enter the pack size.";
-      if (canPrice && !positive(pack.price)) problems.price = "Enter the pack price.";
+      if (canPrice && !positive(pack.price)) problems.price = "Enter the price of one pack.";
       return problems;
     });
     if (packList.some((problems) => Object.keys(problems).length)) errors.packList = packList;
@@ -127,7 +129,7 @@ export const payloadFromForm = (form, { canPrice }) => ({
   stockGroupId: form.stockGroupId,
   unitId: form.unitId,
   brand: form.brand.trim(),
-  productCode: form.productCode.trim(),
+  noBrand: !form.brand.trim() && form.noBrand,
   defaultThreshold: Number(form.defaultThreshold),
   ...(canPrice ? { pricePerUnit: Number(form.pricePerUnit) } : {}),
   // No expiry here: the server sets it from the food answers (packaged food asks the kitchen for a date; the rest do not).
@@ -145,4 +147,21 @@ export const payloadFromForm = (form, { canPrice }) => ({
 });
 
 /** Price of one unit implied by a pack, for the hint beside each pack price. */
+/** The product code the server will make from a name (mkm_ + the name in lower case, other characters as "_"). Shown before a new
+ *  product is saved. Keep in step with backend/src/catalog/productService.js (codeFromName); the server's code is the one kept. */
+export const codeFromName = (name) => {
+  const slug = String(name || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+  return `mkm_${slug || "product"}`;
+};
+
 export const unitPriceFromPack = (pack) => (positive(pack.size) && positive(pack.price) ? Number(pack.price) / Number(pack.size) : null);
+
+/**
+ * One Price box for a packed product (Anand, 2026-11-17): it is the price of ONE pack (the first). A change to that pack's price or
+ * size returns the form patch: the pack updated and, when both are known, the price per unit worked out from them (2 decimals).
+ */
+export const firstPackPatch = (form, patch) => {
+  const first = { ...form.packs[0], ...patch };
+  const perUnit = unitPriceFromPack(first);
+  return { packs: [first, ...form.packs.slice(1)], ...(perUnit !== null ? { pricePerUnit: String(Math.round(perUnit * 100) / 100) } : {}) };
+};

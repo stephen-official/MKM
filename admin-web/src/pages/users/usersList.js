@@ -1,31 +1,14 @@
-// Pure helpers behind the Users page: which tab a person is on, filtering, and the checks for adding someone.
+// Pure helpers behind the Users page: searching, and the checks for adding someone.
 import { isKitchenRole, isSuperAdmin } from "../../roles.js";
 import { isMobile } from "../kitchens/kitchenUsers.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const MIN_PASSWORD = 8; // backend MIN_PASSWORD_LENGTH
 
-export const TABS = Object.freeze([
-  { value: "staff", label: "Kitchen staff" },
-  { value: "admins", label: "Admins" },
-  { value: "off", label: "Switched off" },
-]);
-
-/** Anyone switched off is on "Switched off"; otherwise kitchen accounts are staff and the rest are admins. */
-export const tabOf = (user) => (user.active === false ? "off" : isKitchenRole(user.role) ? "staff" : "admins");
-
-export const tabCounts = (users = []) => {
-  const counts = { staff: 0, admins: 0, off: 0 };
-  users.forEach((user) => { counts[tabOf(user)] += 1; });
-  return counts;
-};
-
-/** A tab's people after the search box (name, login ID or WhatsApp number) and the kitchen filter, A to Z. */
-export const filterUsers = (users = [], { tab = "staff", query = "", kitchenId = "" } = {}) => {
+/** Everyone matching the search box (name, login ID or WhatsApp number), A to Z. */
+export const searchUsers = (users = [], query = "") => {
   const needle = query.trim().toLowerCase();
   return users
-    .filter((user) => tabOf(user) === tab)
-    .filter((user) => !kitchenId || String(user.godownId || "") === String(kitchenId))
     .filter((user) => !needle || [user.name, user.email, user.phone].some((text) => String(text || "").toLowerCase().includes(needle)))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 };

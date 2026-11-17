@@ -16,8 +16,8 @@ const TABS = [
     hint: "What a product is counted in, e.g. kg, L or bunch. Kitchens always record a product in its own unit, with no conversion. The 7 built-in units stay; a unit you add can be removed only while no product uses it." },
   { value: "packs", label: "Pack names", icon: <Boxes size={14} />,
     hint: "How the store buys a product, e.g. Bag or Tin. A product still counts in its own unit; the pack only says how much comes in one. Removing a name takes that pack off every product that has it." },
-  { value: "groups", label: "Product groups", icon: <Layers size={14} />,
-    hint: "How products are sorted in the kitchen's stock list and in reports. “Other” is always there. A group can be removed only when no product is in it." },
+  { value: "groups", label: "Product categories", icon: <Layers size={14} />,
+    hint: "How products are sorted in the kitchen's stock list and in reports. “Other” is always there. A category can be removed only when no product is in it." },
   { value: "ordering", label: "Ordering rules", icon: <Clock size={14} />,
     hint: "The timings behind shared kitchen orders: when kitchens can say they need something, and how long other kitchens can join an order." },
   { value: "office", label: "Office contact", icon: <MessageCircle size={14} />,
@@ -64,7 +64,7 @@ export function SettingsPage() {
     return true;
   };
   const removeGroup = async (row) => {
-    if (!(await confirm({ title: `Remove group “${row.title}”?`, message: "No product is in it. It just leaves the list.", confirmLabel: "Remove", variant: "danger" }))) return false;
+    if (!(await confirm({ title: `Remove category “${row.title}”?`, message: "No product is in it. It just leaves the list.", confirmLabel: "Remove", variant: "danger" }))) return false;
     await api.delete(`/inventory/stock-groups/${row.id}`);
     return true;
   };
@@ -88,7 +88,7 @@ export function SettingsPage() {
         {tab === "groups" && (
           <SettingsList key="groups" label="Product groups" singular="Group" load={loadGroups} onDelete={removeGroup}
             onRename={(row, name) => api.put(`/inventory/stock-groups/${row.id}`, { name })}
-            addFields={[{ key: "name", placeholder: "New group name, e.g. Spices", maxLength: 60, required: true }]}
+            addFields={[{ key: "name", placeholder: "New category name, e.g. Spices", maxLength: 60, required: true }]}
             onAdd={(v) => api.post("/inventory/stock-groups", v)} />
         )}
         {tab === "ordering" && <OrderingRules />}

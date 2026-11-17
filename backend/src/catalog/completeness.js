@@ -4,7 +4,7 @@ import { foodSafetyMissing } from "./foodSafety.js";
 // A product is offered to kitchens only when nothing below is missing and it is not archived.
 // The same rule applies to every product, old or new; the products page lists the codes.
 export const MISSING_LABELS = Object.freeze({
-  group: "Product group",
+  group: "Product category",
   unit: "A preset unit",
   price: "Price per unit",
   packs: "At least one pack",

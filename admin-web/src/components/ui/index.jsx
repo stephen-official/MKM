@@ -321,19 +321,28 @@ export function Modal({ title, onClose, children, actions, wide = false, dismiss
 }
 
 /* An in-app stand-in for window.confirm. */
-export function ConfirmDialog({ title, message, confirmLabel = "Confirm", variant = "primary", busy = false, onCancel, onConfirm }) {
+/* `details`: a short list under the message (what will happen). `confirmIcon`: a lucide icon; the two buttons become round icons
+   (a cross to cancel) whose words show on hover or focus. Both are optional; without them the popup is as before. */
+/* `cancel: false` leaves only the confirm button (a popup that just explains). */
+export function ConfirmDialog({ title, message, details, confirmLabel = "Confirm", confirmIcon: ConfirmIcon, cancel = true, variant = "primary", busy = false, onCancel, onConfirm }) {
   return (
     <Modal
       title={title}
       onClose={() => !busy && onCancel()}
-      actions={
+      actions={ConfirmIcon ? (
+        <>
+          {cancel && <Button variant="ghost" className="icon-tip icon-tip--up" aria-label="Cancel" data-tip="Cancel" disabled={busy} onClick={onCancel}><X size={18} aria-hidden="true" /></Button>}
+          <Button variant={variant} className="icon-tip icon-tip--up" aria-label={confirmLabel} data-tip={confirmLabel} disabled={busy} onClick={onConfirm}><ConfirmIcon size={18} aria-hidden="true" /></Button>
+        </>
+      ) : (
         <>
           <Button variant="ghost" block disabled={busy} onClick={onCancel}>Cancel</Button>
           <Button variant={variant} block disabled={busy} onClick={onConfirm}>{confirmLabel}</Button>
         </>
-      }
+      )}
     >
       <p className="confirm-message">{message}</p>
+      {details?.length > 0 && <ul className="confirm-details">{details.map((line) => <li key={line}>{line}</li>)}</ul>}
     </Modal>
   );
 }

@@ -90,7 +90,7 @@ export const transferSummary = (kind, from, to, itemCount) => {
   return `${to} rejected a transfer of ${things} from ${from}`;
 };
 
-const FIELD_WORDS = { name: "the name", pricePerUnit: "the price", defaultThreshold: "the low-stock level", stockGroupId: "the group", unitId: "the unit", packs: "the packs", brand: "the brand", imageUrl: "the photo", itemType: "the item type", kind: "the food facts", allergens: "the allergens", storage: "the storage", expiryRequired: "the expiry rule" };
+const FIELD_WORDS = { name: "the name", pricePerUnit: "the price", defaultThreshold: "the low-stock level", stockGroupId: "the category", unitId: "the unit", packs: "the packs", brand: "the brand", imageUrl: "the photo", itemType: "the item type", kind: "the food facts", allergens: "the allergens", storage: "the storage", expiryRequired: "the expiry rule" };
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** A product edit as one sentence: what changed (the price with its old and new value). `existing` is the product before, `update` what was saved. */
 export const productChangeSummary = (existing, update) => {

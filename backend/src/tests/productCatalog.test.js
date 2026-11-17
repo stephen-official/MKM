@@ -31,7 +31,7 @@ beforeEach(async () => {
 });
 
 const as = (who, method, url) => request(app)[method](url).set("Authorization", `Bearer ${ctx[who].token}`);
-const base = (extra = {}) => ({ name: "Rice", stockGroupId: ctx.group._id, unitId: ctx.kg._id, itemType: "stock", defaultThreshold: 5, kind: "food", vegMark: "veg", storage: "room", imageUrl: "https://img.test/rice.jpg", ...extra });
+const base = (extra = {}) => ({ name: "Rice", stockGroupId: ctx.group._id, unitId: ctx.kg._id, itemType: "stock", noBrand: true, defaultThreshold: 5, kind: "food", vegMark: "veg", storage: "room", imageUrl: "https://img.test/rice.jpg", ...extra });
 
 test("preset aliases map common spellings and nothing vague", () => {
   assert.equal(presetFor({ symbol: "Kgs" }).symbol, "kg");
@@ -59,6 +59,7 @@ test("preset units are created once and listed in order", async () => {
 test("an admin creates a product without a price; it stays hidden from kitchens until a super-admin prices it", async () => {
   const created = await as("admin", "post", "/api/products").send(base({ brand: "India Gate", productCode: "RICE-01" }));
   assert.equal(created.status, 201);
+  assert.equal(created.body.productCode, "mkm_rice", "the app makes the code from the name; a typed one is ignored");
   assert.equal(created.body.available, false);
   assert.deepEqual(created.body.missing, ["price"]);
 
@@ -90,8 +91,14 @@ test("a photo is required on the form; products without one are flagged and coun
   const listed = await as("root", "get", "/api/products?status=nophoto");
   assert.deepEqual(listed.body.items.map((p) => [p.name, p.available]), [["Old Dal", true]]);
   assert.equal(listed.body.counts.noPhoto, 1);
+  // Kitchens may still use it, but the admin tabs count it as unfinished, not complete.
+  assert.equal(listed.body.counts.unfinished, 1);
+  assert.equal(listed.body.counts.complete, 0);
+  assert.deepEqual((await as("root", "get", "/api/products?status=available")).body.items.map((p) => p.name), ["Old Dal"]);
   assert.match((await as("admin", "put", `/api/products/${old._id}`).send({ brand: "Tata" })).body.errors.imageUrl, /Add a photo/);
-  assert.equal((await as("admin", "put", `/api/products/${old._id}`).send({ imageUrl: "https://img.test/dal.jpg" })).status, 200);
+  // An older product with no brand must now say one, or tick No brand (2026-11-17).
+  assert.equal((await as("admin", "put", `/api/products/${old._id}`).send({ imageUrl: "https://img.test/dal.jpg" })).body.errors.brand, "Enter the brand, or tick No brand.");
+  assert.equal((await as("admin", "put", `/api/products/${old._id}`).send({ imageUrl: "https://img.test/dal.jpg", noBrand: true })).status, 200);
 });
 
 test("only a super-admin may set or change a price", async () => {
@@ -129,10 +136,35 @@ test("an admin resizing a pack clears that pack's price for the super-admin to s
   assert.deepEqual(res.body.missing, ["packPrice"]);
 });
 
-test("names and product codes are unique regardless of case", async () => {
-  await as("admin", "post", "/api/products").send(base({ productCode: "R-1" }));
-  const dup = await as("admin", "post", "/api/products").send(base({ name: "RICE", productCode: "r-1" }));
-  assert.ok(dup.body.errors.name && dup.body.errors.productCode);
+test("the product form must give a brand or tick No brand; a typed brand clears No brand; imports may leave both out", async () => {
+  const blank = await as("admin", "post", "/api/products").send(base({ noBrand: false }));
+  assert.equal(blank.body.errors.brand, "Enter the brand, or tick No brand.");
+  const loose = (await as("admin", "post", "/api/products").send(base({ name: "Onion" }))).body;
+  assert.deepEqual([loose.brand, loose.noBrand], ["", true]);
+  const branded = (await as("admin", "put", `/api/products/${loose._id}`).send({ brand: "Farm Fresh" })).body;
+  assert.deepEqual([branded.brand, branded.noBrand], ["Farm Fresh", false]);
+});
+
+test("names are unique regardless of case", async () => {
+  await as("admin", "post", "/api/products").send(base());
+  const dup = await as("admin", "post", "/api/products").send(base({ name: "RICE" }));
+  assert.ok(dup.body.errors.name);
+});
+
+test("product codes: mkm_<name>, fixed after the first save, _2 when two names make the same code, older codes replaced", async () => {
+  const first = (await as("root", "post", "/api/products").send(base({ name: "Basmati Rice (5 kg)", pricePerUnit: 60 }))).body;
+  assert.equal(first.productCode, "mkm_basmati_rice_5_kg");
+  const twin = (await as("root", "post", "/api/products").send(base({ name: "Basmati rice 5-kg", pricePerUnit: 60 }))).body;
+  assert.equal(twin.productCode, "mkm_basmati_rice_5_kg_2");
+  const renamed = (await as("root", "put", `/api/products/${first._id}`).send({ name: "Premium Basmati", pricePerUnit: 65, productCode: "typed" })).body;
+  assert.equal(renamed.productCode, "mkm_basmati_rice_5_kg", "a rename or price change keeps the code");
+  const old = await StockItem.create({ name: "Toor Dal", stockGroupId: ctx.group._id, unitId: ctx.kg._id, pricePerUnit: 90, kind: "non_food", productCode: "MKM-003" });
+  const none = await StockItem.create({ name: "Jaggery", stockGroupId: ctx.group._id, unitId: ctx.kg._id, pricePerUnit: 70, kind: "non_food" });
+  const listed = (await as("root", "get", "/api/products")).body.items;
+  const code = (id) => listed.find((p) => p._id === String(id)).productCode;
+  assert.equal(code(old._id), "mkm_toor_dal", "an older typed code is replaced");
+  assert.equal(code(none._id), "mkm_jaggery");
+  assert.equal(code(first._id), "mkm_basmati_rice_5_kg");
 });
 
 test("archiving is super-admin only and refused while any kitchen holds stock", async () => {
@@ -154,7 +186,7 @@ test("the list filters by status and search and always returns the counts", asyn
   await as("admin", "post", "/api/products").send(base({ name: "Dal", brand: "Tata" }));
   const res = await as("admin", "get", "/api/products?status=incomplete");
   assert.deepEqual(res.body.items.map((p) => p.name), ["Dal"]);
-  assert.deepEqual(res.body.counts, { all: 2, available: 1, incomplete: 1, archived: 0, needsPrice: 1, fssai: 0, noPhoto: 0 });
+  assert.deepEqual(res.body.counts, { all: 2, available: 1, incomplete: 1, archived: 0, needsPrice: 1, fssai: 0, noPhoto: 0, complete: 1, unfinished: 1 });
   assert.deepEqual((await as("admin", "get", "/api/products?q=tata")).body.items.map((p) => p.name), ["Dal"]);
   assert.equal((await as("cook", "get", "/api/products")).status, 403);
 });
@@ -281,7 +313,7 @@ test("food safety: a new product must say whether it is food; food needs a veg m
   assert.equal(listed.body.counts.fssai, 1);
   // Editing it must now say the kind; a food kind without its facts is refused, and once given the product is complete.
   assert.equal((await as("root", "put", `/api/products/${old._id}`).send({ kind: "food" })).body.errors.vegMark, "Choose veg, non-veg or egg.");
-  const fixed = await as("root", "put", `/api/products/${old._id}`).send({ kind: "food", vegMark: "veg", storage: "room" });
+  const fixed = await as("root", "put", `/api/products/${old._id}`).send({ kind: "food", vegMark: "veg", storage: "room", noBrand: true });
   assert.equal(fixed.status, 200, JSON.stringify(fixed.body));
   assert.equal(fixed.body.fssaiMissing, false);
   assert.equal((await as("root", "put", `/api/products/${old._id}`).send({ name: "Old Dal 2" })).body.kind, "food");
@@ -310,7 +342,7 @@ const fetchBook = async (path, who = "root") => {
   const upload = async (uploader = who) => as(uploader, "post", "/api/products/import").attach("file", Buffer.from(await book.xlsx.writeBuffer()), "p.xlsx");
   return { book, sheet, headers, addRow, upload };
 };
-const food = { "Product group *": "Grains", "Unit *": "kg", "Food or non-food *": "Food", "Veg / Non-veg / Egg": "Veg", Storage: "Room temperature", "No allergens": "Yes" };
+const food = { "Product category *": "Grains", "Unit *": "kg", "Food or non-food *": "Food", "Veg / Non-veg / Egg": "Veg", Storage: "Room temperature", "No allergens": "Yes" };
 
 test("an import row names what is wrong, and a pack price that is not a number is refused, not saved", async () => {
   const { addRow, upload } = await fetchBook("/api/products/import-template");
@@ -343,9 +375,9 @@ test("the template carries a note per column and dropdowns fed by the current gr
 
 test("bulk add: plain words, allergen columns and packs are read; a typed new group is created; Product ID updates; old layouts are refused", async () => {
   const { addRow, upload } = await fetchBook("/api/products/import-template");
-  addRow({ "Name *": "Paneer", ...food, "Product group *": "Dairy", "Unit *": "Kgs", "Packaged or loose": "Loose or fresh", "No allergens": "", Milk: "Yes", Storage: "Fridge", Type: "Daily use" });
-  addRow({ "Name *": "Phenyl", "Product group *": "Cleaning", "Unit *": "L", "Food or non-food *": "Non-food", "Ordered in packs": "Yes", "Pack name": "Can", "Pack size": 5 });
-  addRow({ "Name *": "Broken", "Product group *": "Typo group", "Unit *": "kg" });
+  addRow({ "Name *": "Paneer", ...food, "Product category *": "Dairy", "Unit *": "Kgs", "Packaged or loose": "Loose or fresh", "No allergens": "", Milk: "Yes", Storage: "Fridge", Type: "Daily use" });
+  addRow({ "Name *": "Phenyl", "Product category *": "Cleaning", "Unit *": "L", "Food or non-food *": "Non-food", "Ordered in packs": "Yes", "Pack name": "Can", "Pack size": 5 });
+  addRow({ "Name *": "Broken", "Product category *": "Typo group", "Unit *": "kg" });
   const res = await upload();
   assert.equal(res.status, 200, JSON.stringify(res.body));
   assert.deepEqual(res.body.results.map((r) => r.action), ["created", "created", "error"]);
@@ -371,6 +403,17 @@ test("bulk add: plain words, allergen columns and packs are read; a typed new gr
   old.addWorksheet("Products").addRow(["Product ID", "Name", "Product Group"]);
   const refused = await as("root", "post", "/api/products/import").attach("file", Buffer.from(await old.xlsx.writeBuffer()), "old.xlsx");
   assert.equal(refused.body.code, "INVALID_IMPORT");
+});
+
+test("a template downloaded before the rename (heading \"Product group *\") still uploads", async () => {
+  const { sheet, headers, addRow, upload } = await fetchBook("/api/products/import-template");
+  const column = headers.indexOf("Product category *") + 1;
+  assert.ok(column > 0, "the template now says Product category");
+  sheet.getRow(1).getCell(column).value = "Product group *";
+  addRow({ "Name *": "Jowar", ...food });
+  const res = await upload();
+  assert.equal(res.status, 200, JSON.stringify(res.body));
+  assert.deepEqual(res.body.results.map((r) => r.action), ["created"]);
 });
 
 test("the PDF export lists every product with plain words and a note per column", async () => {

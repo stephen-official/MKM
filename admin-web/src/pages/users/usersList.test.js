@@ -1,20 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { filterUsers, newUserErrors, newUserPayload, switchOffBlock, tabCounts, tabOf } from "./usersList.js";
+import { newUserErrors, newUserPayload, searchUsers, switchOffBlock } from "./usersList.js";
 
 const u = (name, role, active = true, extra = {}) => ({ _id: name, name, email: `${name.toLowerCase()}@x.in`, role, active, godownId: null, phone: "", ...extra });
 const users = [u("Asha", "user", true, { godownId: "k1", phone: "+919876543210" }), u("Bala", "user", true, { godownId: "k2" }), u("Chitra", "admin"), u("Dev", "super_admin"), u("Esha", "user", false, { godownId: "k1" }), u("Farid", "admin", false)];
 
 describe("users list", () => {
-  it("puts switched-off people on their own tab, whatever their role", () => {
-    expect(users.map(tabOf)).toEqual(["staff", "staff", "admins", "admins", "off", "off"]);
-    expect(tabCounts(users)).toEqual({ staff: 2, admins: 2, off: 2 });
-  });
-  it("filters by tab, kitchen and search (name, login ID or number), A to Z", () => {
-    expect(filterUsers(users, { tab: "staff" }).map((x) => x.name)).toEqual(["Asha", "Bala"]);
-    expect(filterUsers(users, { tab: "staff", kitchenId: "k2" }).map((x) => x.name)).toEqual(["Bala"]);
-    expect(filterUsers(users, { tab: "admins", query: "DEV@" }).map((x) => x.name)).toEqual(["Dev"]);
-    expect(filterUsers(users, { tab: "staff", query: "98765" }).map((x) => x.name)).toEqual(["Asha"]);
-    expect(filterUsers(users, { tab: "off" }).map((x) => x.name)).toEqual(["Esha", "Farid"]);
+  it("searches name, login ID or number, A to Z", () => {
+    expect(searchUsers(users, "").map((x) => x.name)).toEqual(["Asha", "Bala", "Chitra", "Dev", "Esha", "Farid"]);
+    expect(searchUsers(users, "DEV@").map((x) => x.name)).toEqual(["Dev"]);
+    expect(searchUsers(users, "98765").map((x) => x.name)).toEqual(["Asha"]);
   });
   it("will not offer to switch off your own account", () => {
     expect(switchOffBlock(users[3], "Dev")).toMatch(/own account/);

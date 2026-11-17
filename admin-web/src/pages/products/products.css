@@ -8,7 +8,9 @@
 .products-empty { border-style: solid; background: var(--glass-bg); }
 
 .products-grid { display: grid; margin: 0; padding: 0; gap: 18px; list-style: none; }
-.product-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; color: var(--ink-2); }
+.product-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; cursor: pointer; color: var(--ink-2); }
+/* The whole card opens Edit: a ring when reached by keyboard. */
+.product-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
 .product-card--incomplete { background: var(--tint-warm); }
 .product-card--archived { color: var(--muted-2); }
 /* Picture banner across the top; without a picture, a quiet box icon on soft glass. */
@@ -40,7 +42,6 @@
 .product-form > .banner { margin: 0; }
 .product-form__section h3 { margin: 0 0 12px; color: var(--muted-2); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
 .product-form__section + .product-form__section { padding-top: 20px; border-top: 1px solid rgba(170,186,210,.28); }
-.product-form__basics { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 20px; align-items: start; }
 .product-form__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 .product-form__grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .product-form__wide { grid-column: 1 / -1; }
@@ -63,37 +64,25 @@
 .choice:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .choices--invalid .choice { box-shadow: 0 0 0 1px var(--st-expired-line), inset 0 1px 0 #fff; }
 /* Even grid of equal chips (allergens): three across, then the two plain answers on their own row. */
-.choices--grid { display: grid; gap: 6px; }
-.choices--grid .choice { justify-content: center; text-align: center; }
-.choices--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.choices--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; }
 /* The fold for details most products never need. */
-.product-form__more { padding-top: 20px; border-top: 1px solid var(--border); }
-.product-form__more > summary { display: flex; align-items: center; gap: 12px; color: var(--ink-2); font-size: 14px; font-weight: 500; cursor: pointer; list-style: none; }
-.product-form__more > summary::-webkit-details-marker { display: none; }
-.product-form__more-mark { display: grid; flex: none; width: 32px; height: 32px; place-items: center; color: var(--muted-2); background: rgba(255,255,255,.55); border: 1px solid var(--glass-border); border-radius: 50%; box-shadow: 0 0 0 1px rgba(170,186,210,.32), inset 0 1px 0 #fff; }
-.product-form__more-mark::before { content: "+"; font-size: 18px; line-height: 1; }
-.product-form__more[open] .product-form__more-mark::before { content: "–"; }
-.product-form__more-text { display: flex; flex-direction: column; gap: 2px; }
-.product-form__more-text small { color: var(--muted-2); font-size: 12px; font-weight: 300; }
-.product-form__hint--inline { margin-top: 10px; }
 .product-form__grid > .checkbox { margin-top: 2px; }
-.product-form__more > div { margin-top: 16px; }
 .pack-spelling { color: var(--ink-soft); font-size: 12px; line-height: 1.8; }
 .pack-spelling button { margin-left: 6px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--primary); font: inherit; cursor: pointer; }
 .pack-spelling button:hover { background: var(--primary-bg); }
 .pack-remove-list { margin: 8px 0; padding-left: 18px; max-height: 180px; overflow-y: auto; }
 .pack-remove-list small { color: var(--danger); }
 
-.product-requests { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.product-request { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 18px; }
+/* Product requests: the same card grid as Products (2 across from 700px, 3 from 1024px, 4 from 1500px; Anand, 2026-11-17). Each card
+   stacks its details, with the buttons (or the decision badge) at the bottom so cards in a row line up. */
+.product-requests { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.product-request { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding: 16px 18px 18px; }
 .product-request > div:first-child { display: grid; gap: 4px; min-width: 0; }
 .product-request strong { color: var(--ink-2); font-size: 15px; font-weight: 500; }
 .product-request p { margin: 0; color: var(--muted-2); font-size: 13px; font-weight: 300; }
 .product-request__note { font-style: italic; }
 .product-request__decision { color: var(--ink-2) !important; font-weight: 400 !important; }
-.product-request__actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.product-request > .badge { flex: none; }
+.product-request__actions { display: flex; flex: none; flex-wrap: wrap; gap: 8px; justify-content: flex-start; margin-top: auto; }
+.product-request > .badge { flex: none; align-self: flex-start; margin-top: auto; }
 
 /* Import results: one row per spreadsheet row, problems first. */
 .import-results { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; max-height: 50vh; overflow-y: auto; }
@@ -104,38 +93,23 @@
 .import-result--error strong { color: var(--st-expired-fg); }
 .import-result__text { min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .import-result { grid-template-columns: 72px minmax(0, 1fr); } .import-result__text { grid-column: 1 / -1; } }
-@media (min-width: 700px) { .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1024px) { .products-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; } .product-card__media { height: 158px; } .product-card__body { padding: 16px 18px 18px; } }
-@media (min-width: 1500px) { .products-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 700px) { .products-grid, .product-requests { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .products-grid, .product-requests { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; } .product-card__media { height: 158px; } .product-card__body { padding: 16px 18px 18px; } }
+@media (min-width: 1500px) { .products-grid, .product-requests { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
-  .product-form__basics, .product-form__grid, .product-form__grid--three { grid-template-columns: minmax(0, 1fr); }
-  .product-request { flex-direction: column; }
-  .product-request__actions { align-self: stretch; justify-content: flex-start; }
+  .product-form__grid, .product-form__grid--three { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Photo first: a big tappable frame, required (kitchen staff pick products by their picture). */
-.product-photo { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.product-photo__frame { display: grid; place-items: center; width: 100%; aspect-ratio: 1; padding: 0; overflow: hidden; color: var(--muted-2); background: rgba(255,255,255,.55); border: 1.5px dashed rgba(150,172,206,.75); border-radius: var(--radius-glass, 18px); cursor: pointer; }
-.product-photo__frame:hover, .product-photo__frame:focus-visible { color: var(--blue-deep); border-color: var(--blue); outline: none; }
-.product-photo__frame img { width: 100%; height: 100%; object-fit: cover; }
-.product-photo__empty { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-.product-photo--missing .product-photo__frame { border-color: var(--st-expired-line); color: var(--st-expired-fg); background: var(--tint-rose, rgba(252,232,228,.6)); }
-.product-photo__change { align-self: center; padding: 0; color: var(--blue-deep); background: none; border: 0; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.product-form__basics { grid-template-columns: 160px minmax(0, 1fr); }
 
 /* Packs: one glass row per pack, the same four columns as the heading row. */
-.product-packs { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
-.product-pack { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 12px; align-items: start; margin: 0; padding: 12px; background: rgba(255,255,255,.5); border: 1px solid var(--glass-border); border-radius: 16px; box-shadow: 0 0 0 1px rgba(170,186,210,.28), inset 0 1px 0 #fff; }
-.product-pack--head { padding: 0 12px; background: none; border: 0; box-shadow: none; color: var(--muted-2); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
+.product-pack { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 42px; gap: 12px; align-items: start; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 .product-pack__cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.product-pack__label { display: none; color: var(--muted-2); font-size: 11px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; }
-.product-pack__remove { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; color: var(--muted-2); background: rgba(255,255,255,.6); border: 1px solid var(--glass-border); border-radius: 50%; cursor: pointer; }
+.product-pack__remove { display: grid; place-items: center; width: 42px; height: 42px; padding: 0; color: var(--muted-2); background: rgba(255,255,255,.6); border: 1px solid var(--glass-border); border-radius: 50%; cursor: pointer; }
 .product-pack__remove:hover, .product-pack__remove:focus-visible { color: var(--st-expired-fg); border-color: var(--st-expired-line); outline: none; }
 .product-pack__typing { display: flex; align-items: center; gap: 6px; }
 .product-pack__typing input { flex: 1; min-width: 0; }
 .product-pack__typing button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; color: var(--muted-2); background: none; border: 0; border-radius: 50%; cursor: pointer; }
-.product-packs__add { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; color: var(--blue-deep); background: var(--btn-glass-bg); border: 1px solid var(--glass-border); border-radius: 999px; box-shadow: 0 0 0 1px var(--btn-glass-line), inset 0 1px 0 #fff; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
-.product-form__checkbox-cell { align-self: end; min-height: 44px; }
 
 /* Pack name picker: built-ins, then names added by you (each with a minus), then Other… */
 .pack-name { position: relative; }
@@ -153,16 +127,13 @@
 .pack-name__remove:hover, .pack-name__remove:focus-visible { color: #fff; background: var(--st-expired-fg); outline: none; }
 
 @media (max-width: 700px) {
-  .product-form__basics { grid-template-columns: minmax(0, 1fr); }
-  .product-photo { max-width: 180px; }
-  .product-pack { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .product-pack--head { display: none; }
-  .product-pack__label { display: block; }
-  .product-pack__cell:first-of-type { grid-column: 1 / -1; }
-  .product-pack__remove { grid-column: 2; justify-self: end; }
+  .product-pack { grid-template-columns: minmax(0, 1fr) 42px; }
+  .product-pack__cell:first-of-type { grid-column: 1; grid-row: 1; }
+  .product-pack__cell:nth-of-type(2) { grid-column: 1 / -1; grid-row: 2; }
+  .product-pack__remove { grid-column: 2; grid-row: 1; }
 }
 /* The console's default button ring does not belong on list options or a text link. */
-.pack-name__option, .pack-name__option:hover, .pack-name__option:focus-visible, .product-photo__change, .product-photo__change:hover, .product-pack__typing button { box-shadow: none; border-radius: 10px; transform: none; }
+.pack-name__option, .pack-name__option:hover, .pack-name__option:focus-visible, .product-pack__typing button { box-shadow: none; border-radius: 10px; transform: none; }
 .pack-name__option:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
 
 /* Export popup: two large format choices. Bulk add popup: three short steps. */
@@ -188,3 +159,89 @@
 .bulk-template-link span { text-decoration: underline; text-underline-offset: 3px; }
 .bulk-template-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
 .bulk-template-link:disabled { opacity: .6; cursor: progress; }
+
+/* Status row (All · Available · Incomplete · Archived): plain words, no glass or box. The picked one is underlined in its colour:
+   All dark blue, Available green, Incomplete red, Archived grey (Anand, 2026-11-17). */
+.products-status { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0 6px; border-bottom: 1px solid rgba(170,186,210,.35); }
+.products-status__tab, .products-status__tab:hover { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: -1px; padding: 0 2px; color: var(--tone, var(--muted-2)); background: none; border: 0;  border-radius: 0; box-shadow: none; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transform: none; }
+.products-status__tab span { font-weight: 500; letter-spacing: 0; opacity: .8; }
+.products-status__tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+/* Each word in its own colour (Anand, 2026-11-17): All dark blue, Available green, Incomplete red, Archived grey. Hover draws the
+   underline in that colour, growing from the middle; the picked one keeps it. */
+.products-status__tab--blue { --tone: var(--blue-deep); }
+.products-status__tab--green { --tone: var(--st-ok-fg); }
+.products-status__tab--red { --tone: var(--st-expired-fg); }
+.products-status__tab--grey { --tone: var(--muted-2); }
+.products-status__tab--amber { --tone: var(--st-soon-fg); }
+.products-status__tab::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 2.5px; background: var(--tone, var(--muted-2)); border-radius: 2px; transform: scaleX(0); transform-origin: center; transition: transform .22s ease; }
+.products-status__tab:hover::after, .products-status__tab:focus-visible::after, .products-status__tab[aria-pressed="true"]::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .products-status__tab::after { transition: none; } }
+.product-card__badges .badge svg { vertical-align: -2px; }
+/* Filters (after Archived): looks like the tabs; its panel opens to the right of the button so it stays on screen on phones. */
+.products-filter .lt-panel { left: 0; right: auto; }
+.products-filter--custom { color: var(--blue-deep); }
+.products-filter--custom span { display: inline-grid; min-width: 18px; height: 18px; padding: 0 5px; place-items: center; color: #fff; background: var(--blue-deep); border-radius: 999px; opacity: 1; }
+/* Filters popup: round ticks (Anand, 2026-11-17). An empty circle when off; dark blue with a white tick when on. */
+.products-filter .lt-option input[type="checkbox"], .product-form__nobrand input[type="checkbox"] { display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 1.5px solid rgba(85,100,125,.55); border-radius: 50%; background: #fff; cursor: pointer; -webkit-appearance: none; appearance: none; transition: background .12s ease, border-color .12s ease; }
+.products-filter .lt-option input[type="checkbox"]:checked, .product-form__nobrand input[type="checkbox"]:checked { background: var(--blue-deep); border-color: var(--blue-deep); }
+.products-filter .lt-option input[type="checkbox"]:checked::after, .product-form__nobrand input[type="checkbox"]:checked::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.products-filter .lt-option input[type="checkbox"]:focus-visible, .product-form__nobrand input[type="checkbox"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .products-filter .lt-option input[type="checkbox"] { transition: none; } }
+/* Filters popup: Reset (round arrow) and Done (green tick) as round icons. */
+.products-filter__icon.icon-tip { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+.products-filter__done.icon-tip, .products-filter__done.icon-tip:hover { color: var(--st-ok-fg); background: var(--st-ok-bg); border-color: var(--st-ok-line); }
+
+/* Edit popup: the photo as a banner across the top, about a quarter of the popup (Anand, 2026-11-17). Empty: a round + in the middle
+   ("Add Photo" on hover). With a photo: the photo fills it and the + sits in the bottom-right corner ("Change Photo"). */
+.product-photo { display: grid; gap: 6px; }
+.product-photo__banner { position: relative; display: grid; place-items: center; height: clamp(140px, 22vh, 220px); overflow: visible; color: var(--muted-2); background: linear-gradient(160deg, rgba(255,255,255,.7), rgba(228,237,249,.55)); border: 1.5px dashed rgba(150,172,206,.7); border-radius: 16px; cursor: pointer; }
+.product-photo__banner.has-image { background: #fff; border-style: solid; border-color: var(--glass-border); }
+.product-photo__banner > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 15px; }
+.product-photo--missing .product-photo__banner { color: var(--st-expired-fg); background: var(--tint-rose, rgba(252,232,228,.6)); border-color: var(--st-expired-line); }
+.product-photo__add.icon-tip { width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; color: #fff; background: var(--blue-deep); border: 0; box-shadow: 0 6px 16px rgba(35,74,126,.28); cursor: pointer; }
+.product-photo__add.icon-tip:hover, .product-photo__add.icon-tip:focus-visible { background: #1a3a64; }
+.product-photo__banner.has-image .product-photo__add.icon-tip { position: absolute; right: 12px; bottom: 12px; width: 42px; min-width: 42px; height: 42px; min-height: 42px; }
+.product-photo__busy { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--ink-2); background: rgba(255,255,255,.9); border-radius: 999px; font-size: 13px; }
+
+/* Food safety: one question per line (question on the left, ending ":"), its answers on the right as plain words. No glass or box:
+   the picked answer is underlined in dark blue (Anand, 2026-11-17). Phones: the question sits above its answers. */
+.safety-rows { display: grid; }
+.safety-row { display: grid; grid-template-columns: minmax(150px, 34%) minmax(0, 1fr); align-items: baseline; gap: 6px 18px; padding: 10px 0; border-bottom: 1px solid rgba(170,186,210,.22); }
+.safety-row:last-child { border-bottom: 0; }
+.safety-row__q { color: var(--ink-2); font-size: 13.5px; font-weight: 500; }
+.safety-row__a { display: grid; gap: 4px; min-width: 0; }
+.safety-row .choices { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.safety-row .choice, .safety-row .choice:hover, .safety-row .choice.is-on { min-height: 30px; padding: 0 1px; background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; box-shadow: none; transform: none; }
+.safety-row .choice { color: var(--muted-2); font-weight: 400; }
+.safety-row .choice:hover { color: var(--ink-2); }
+.safety-row .choice.is-on { color: var(--blue-deep); font-weight: 600; border-bottom-color: var(--blue-deep); }
+.safety-row .choices--invalid .choice { color: var(--st-expired-fg); box-shadow: none; }
+.safety-row .product-form__hint { margin: 2px 0 0; }
+@media (max-width: 520px) { .safety-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* Packaging sits in the first section (Anand, 2026-11-17): one row, "[Bag ▾] holds [25] kg" (older products may show extra rows). */
+.product-packaging { gap: 8px; }
+/* "holds [25] kg" on one line, any error under it. */
+.product-pack__holds { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.product-pack__holds > span:first-child { color: var(--muted-2); font-size: 13px; }
+.product-pack__holds .product-input-affix { flex: 1; min-width: 0; }
+.product-pack__holds .field__error { flex-basis: 100%; }
+/* The first pack has no bin: its size box runs to the row's right edge, in line with the Price box below. */
+.product-pack--nobin .product-pack__holds { grid-column: 2 / -1; }
+@media (max-width: 700px) { .product-pack--nobin .product-pack__cell:first-of-type, .product-pack--nobin .product-pack__holds { grid-column: 1 / -1; } }
+/* Product code under the name: read-only, as written. */
+.product-form__code code { padding: 1px 6px; color: var(--ink-2); background: rgba(228,237,249,.7); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+/* Details › Brand: the "No brand" tick sits under the box (a round tick, like the Filters popup). */
+.product-form__nobrand { align-items: center; margin-top: 2px; font-size: 13px; }
+/* Edit popup: Archive in the bottom-left corner, out of the row so Cancel and Save stay centred. Its word opens to the right of
+   the button, so it never runs past the popup's left edge (where it would be cut). */
+.modal-actions:has(> .product-form__archive) { position: relative; }
+.product-form__archive.icon-tip { position: absolute; left: 0; top: 0; margin: 0; }
+.product-form__archive.icon-tip::after { left: 0; transform: translate(0, 4px); }
+.product-form__archive.icon-tip:hover::after, .product-form__archive.icon-tip:focus-visible::after { transform: translate(0, 0); }
+/* Phones: the button bar has 18px sides and 12px top (styles.css, max-width 600px); Archive sits inside them. */
+@media (max-width: 600px) { .product-form__archive.icon-tip { left: 18px; top: 12px; } }
+/* Product requests: a waiting card opens Create product when tapped; its three buttons are round icons (word on hover). */
+.product-request--pending { cursor: pointer; }
+.product-request--pending:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.product-request__icon.icon-tip { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }

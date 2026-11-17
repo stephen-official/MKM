@@ -112,7 +112,7 @@ export const PurchaseOrdersPage = () => {
         "Order Date": fmtDate(activePO.receivedAt),
         "Indent No": activePO.indentId?.indentNo || "N/A",
         "Product Name": details.name,
-        "Stock Group": details.group,
+        "Category": details.group,
         "Unit": details.unit,
         "Pack": item.packName || "",
         "Pack quantity": item.packQuantity || "",
@@ -265,7 +265,7 @@ export const PurchaseOrdersPage = () => {
               <thead>
                 <tr>
                   <th scope="col">Product</th>
-                  <th scope="col">Group</th>
+                  <th scope="col">Category</th>
                   <th scope="col" style={{ textAlign: "center" }}>Qty</th>
                   <th scope="col" style={{ textAlign: "right" }}>Subtotal</th>
                 </tr>

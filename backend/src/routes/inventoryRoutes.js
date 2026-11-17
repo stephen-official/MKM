@@ -203,7 +203,7 @@ inventoryRoutes.post("/:type", adminOnly, refuseCatalogWrites, asyncRoute(async 
     const row = await Model.create(finalData);
     if (type === "godowns") await keepOneCentralStore(row);
     if (type === "godowns") await logActivity({ actor: req.user, area: "kitchens", action: "kitchen.created", kitchenId: row._id, entityType: "Godown", entityId: row._id, summary: `Added the kitchen ${row.name}` });
-    if (type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_added", entityType: "StockGroup", entityId: row._id, summary: `Added the product group ${row.name}` });
+    if (type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_added", entityType: "StockGroup", entityId: row._id, summary: `Added the product category ${row.name}` });
     return res.status(201).json(row);
 
 }, legacyErrorPolicy({ status: 400, field: "message" })));
@@ -226,7 +226,7 @@ inventoryRoutes.put(
       if (type === "stock-groups") {
         const current = await Model.findById(req.params.id).lean();
         if (current && isOtherGroup(current.name)) return res.status(409).json({ code: "GROUP_BUILT_IN", message: "“Other” is built in and keeps its name." });
-        if (isOtherGroup(updateData.name)) return res.status(409).json({ code: "GROUP_BUILT_IN", message: "“Other” is already there as a built-in group." });
+        if (isOtherGroup(updateData.name)) return res.status(409).json({ code: "GROUP_BUILT_IN", message: "“Other” is already there as a built-in category." });
       }
 
       const before = type === "godowns" || type === "stock-groups" ? await Model.findById(req.params.id).select("name").lean() : null;
@@ -237,7 +237,7 @@ inventoryRoutes.put(
       );
       if (type === "godowns") await keepOneCentralStore(row);
       if (row && type === "godowns") await logActivity({ actor: req.user, area: "kitchens", action: "kitchen.updated", kitchenId: row._id, entityType: "Godown", entityId: row._id, summary: `Changed the details of the kitchen ${row.name}${before?.name && before.name !== row.name ? ` (was ${before.name})` : ""}` });
-      if (row && type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_renamed", entityType: "StockGroup", entityId: row._id, summary: `Renamed the product group ${before?.name || ""} to ${row.name}` });
+      if (row && type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_renamed", entityType: "StockGroup", entityId: row._id, summary: `Renamed the product category ${before?.name || ""} to ${row.name}` });
 
       return res.json(row);
 
@@ -258,7 +258,7 @@ inventoryRoutes.delete("/:type/:id", adminOnly, refuseCatalogWrites, asyncRoute(
       if (current && isOtherGroup(current.name)) return res.status(409).json({ code: "GROUP_BUILT_IN", message: "“Other” is built in and cannot be deleted." });
     }
     if (req.params.type === "stock-groups" && await StockItem.exists({ stockGroupId: req.params.id })) {
-      return res.status(409).json({ code: "GROUP_IN_USE", message: "Products still belong to this group. Move them to another group first." });
+      return res.status(409).json({ code: "GROUP_IN_USE", message: "Products still belong to this category. Move them to another category first." });
     }
     if (req.params.type === "godowns") {
       const uses = await godownUses(req.params.id);
@@ -270,7 +270,7 @@ inventoryRoutes.delete("/:type/:id", adminOnly, refuseCatalogWrites, asyncRoute(
     const gone = req.params.type === "godowns" || req.params.type === "stock-groups" ? await Model.findById(req.params.id).select("name").lean() : null;
     await Model.findByIdAndDelete(req.params.id);
     if (gone && req.params.type === "godowns") await logActivity({ actor: req.user, area: "kitchens", action: "kitchen.deleted", entityType: "Godown", summary: `Deleted the kitchen ${gone.name}` });
-    if (gone && req.params.type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_removed", summary: `Removed the product group ${gone.name}` });
+    if (gone && req.params.type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_removed", summary: `Removed the product category ${gone.name}` });
     return res.json({ message: "Deleted" });
 
 }, legacyErrorPolicy({ status: 500, field: "message" })));

@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
-import { Camera, Loader2, Lock, Plus, Trash2, X } from "lucide-react";
+import { Archive, Check, Loader2, Lock, Plus, Trash2, X } from "lucide-react";
 import { api } from "../../api.js";
-import { Button, DangerZone, Field, Modal, Select } from "../../components/ui/index.jsx";
+import { Button, Field, Modal, Select } from "../../components/ui/index.jsx";
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { ALLERGENS, ALLERGEN_ANSWERS, PRODUCT_FORMS, PRODUCT_KINDS, STORAGE_OPTIONS, VEG_MARKS, toggleAllergen } from "./foodSafety.js";
-import { PACK_TYPES, capitalizeFirst, formatPrice, hasMoreDetails, isPresetPackName, newPack, unitPriceFromPack, validateProductForm } from "./productForm.js";
+import { PACK_TYPES, capitalizeFirst, codeFromName, firstPackPatch, formatPrice, isPresetPackName, newPack, unitPriceFromPack, validateProductForm } from "./productForm.js";
 import { PackNameSelect } from "./PackNameSelect.jsx";
 
 /** A row of choice chips: one answer (or several when `multiple`). */
-function Choices({ options, value, onChange, onToggle, multiple = false, label, invalid, columns = 0 }) {
+function Choices({ options, value, onChange, onToggle, multiple = false, label, invalid }) {
   const chosen = (option) => (multiple ? value.includes(option.value) : value === option.value);
   const pick = (option) => {
     if (!multiple) return onChange(option.value);
@@ -16,7 +16,7 @@ function Choices({ options, value, onChange, onToggle, multiple = false, label, 
     onChange(chosen(option) ? value.filter((v) => v !== option.value) : [...value, option.value]);
   };
   return (
-    <div className={`choices${invalid ? " choices--invalid" : ""}${columns ? ` choices--grid choices--${columns}` : ""}`} role="group" aria-label={label}>
+    <div className={`choices${invalid ? " choices--invalid" : ""}`} role="group" aria-label={label}>
       {options.map((option) => (
         <button type="button" key={option.value} className={chosen(option) ? "choice is-on" : "choice"} aria-pressed={chosen(option)} title={option.hint} onClick={() => pick(option)}>
           {option.label}
@@ -26,6 +26,7 @@ function Choices({ options, value, onChange, onToggle, multiple = false, label, 
   );
 }
 
+const INDIVIDUAL = "Individual"; // Packaging: not bought in packs, counted by the kg or piece
 const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
 
 /**
@@ -147,7 +148,7 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
       set({ stockGroupId: created._id });
       setNewGroup(null);
     } catch (error) {
-      setGroupNotice(error.response?.data?.message || "Could not add the group. Try again.");
+      setGroupNotice(error.response?.data?.message || "Could not add the category. Try again.");
     } finally {
       groupBusy.current = false;
     }
@@ -155,7 +156,7 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
   const removeGroup = async (name) => {
     const group = groupByName(name);
     if (!group) return;
-    const ok = await confirm({ title: `Delete group “${group.name}”?`, message: "No product is in it. It will just leave the list.", confirmLabel: "Delete group", variant: "danger" });
+    const ok = await confirm({ title: `Delete category “${group.name}”?`, message: "No product is in it. It will just leave the list.", confirmLabel: "Delete category", variant: "danger" });
     if (!ok) return;
     setGroupNotice("");
     try {
@@ -163,7 +164,7 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
       if (form.stockGroupId === group._id) set({ stockGroupId: "" });
       await onGroupsChanged?.();
     } catch (error) {
-      setGroupNotice(error.response?.data?.message || "Could not delete the group. Try again.");
+      setGroupNotice(error.response?.data?.message || "Could not delete the category. Try again.");
     }
   };
 
@@ -178,40 +179,59 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
 
   return (
     <>
-      <Modal title={title} onClose={() => !busy && onCancel()} wide dismissible={false} closeButton actions={(
+      <Modal title={title} onClose={() => !busy && onCancel()} wide dismissible={false} closeButton="right" actions={(
         <>
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>Cancel</Button>
-          <Button type="submit" form="product-form" disabled={busy || uploading}>{busy ? "Saving…" : submitLabel}</Button>
+          {/* Icons; the word shows above on hover or focus (Anand, 2026-11-17). */}
+          <Button variant="ghost" className="icon-tip icon-tip--up" aria-label="Cancel" data-tip="Cancel" onClick={onCancel} disabled={busy}><X size={18} aria-hidden="true" /></Button>
+          <Button type="submit" form="product-form" className="icon-tip icon-tip--up" aria-label={busy ? "Saving…" : submitLabel} data-tip={busy ? "Saving…" : submitLabel} disabled={busy || uploading}>
+            {busy ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}
+          </Button>
+          {/* Archive: bottom-left corner, apart from Cancel and Save (which stay centred). Its popup explains what happens, or why
+              it cannot happen yet. */}
+          {dangerZone && (
+            <Button variant="danger" className="icon-tip icon-tip--up product-form__archive" aria-label="Archive product" data-tip="Archive product" disabled={busy} onClick={dangerZone.onArchive}>
+              <Archive size={18} aria-hidden="true" />
+            </Button>
+          )}
         </>
       )}>
         <form id="product-form" className="product-form" onSubmit={submit} noValidate>
           {notice}
 
+          {/* The photo as a banner across the top, about a quarter of the popup (Anand, 2026-11-17). A round + adds it ("Add Photo"
+              on hover); with a photo, the same + sits in the corner to change it. Clicking anywhere on the banner works too. */}
+          <div className={`product-photo${errors.imageUrl ? " product-photo--missing" : ""}`}>
+            <div className={`product-photo__banner${form.imageUrl ? " has-image" : ""}`} onClick={() => !uploading && fileRef.current?.click()}>
+              {form.imageUrl && <img src={form.imageUrl} alt="" />}
+              {uploading ? <span className="product-photo__busy" role="status"><Loader2 size={26} className="animate-spin" aria-hidden="true" /> Uploading…</span> : (
+                <button type="button" className="icon-tip product-photo__add" aria-label={form.imageUrl ? "Change Photo" : "Add Photo"} data-tip={form.imageUrl ? "Change Photo" : "Add Photo"}
+                  onClick={(event) => { event.stopPropagation(); fileRef.current?.click(); }}>
+                  <Plus size={22} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={upload} hidden aria-label="Product photo" />
+            {(uploadError || errors.imageUrl) && <span className="field__error" role="alert">{uploadError || errors.imageUrl}</span>}
+          </div>
+
           <section className="product-form__section" aria-labelledby="product-basics">
             <h3 id="product-basics">Product</h3>
-            <div className="product-form__basics">
-              <div className={`product-photo${errors.imageUrl ? " product-photo--missing" : ""}`}>
-                <button type="button" className="product-photo__frame" onClick={() => fileRef.current?.click()} disabled={uploading}
-                  aria-label={form.imageUrl ? "Replace the photo" : "Add a photo"}>
-                  {uploading ? <Loader2 size={26} className="animate-spin" aria-hidden="true" />
-                    : form.imageUrl ? <img src={form.imageUrl} alt="" />
-                      : <span className="product-photo__empty"><Camera size={26} aria-hidden="true" />Add photo</span>}
-                </button>
-                <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={upload} hidden aria-label="Product photo" />
-                {form.imageUrl && !uploading && <button type="button" className="product-photo__change" onClick={() => fileRef.current?.click()}>Change photo</button>}
-                {(uploadError || errors.imageUrl) && <span className="field__error" role="alert">{uploadError || errors.imageUrl}</span>}
-              </div>
+            <div>
               <div className="product-form__grid">
-                <Field label="Name" className="product-form__wide">
+                <Field label="Product Name" className="product-form__wide">
                   <input value={form.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} aria-invalid={Boolean(errors.name) || undefined} autoFocus />
                   {error("name")}
+                  {/* Made by the app from the name when the product is first saved, then fixed; nobody types it (Anand, 2026-11-17). */}
+                  <small className="product-form__hint product-form__code">
+                    Product code: <code>{form.productCode || codeFromName(form.name)}</code>{!form.productCode && " (made from the name when you save)"}
+                  </small>
                 </Field>
                 {/* A div, not Field's <label>: the picker holds several buttons. */}
                 <div className="field">
-                  <span className="field__label">Product group</span>
+                  <span className="field__label">Product Category</span>
                   {newGroup !== null ? (
                     <span className="product-pack__typing">
-                      <input value={newGroup} placeholder="Type the group, e.g. Spices" aria-label="New group name" autoFocus maxLength={60}
+                      <input value={newGroup} placeholder="Type the category, e.g. Spices" aria-label="New category name" autoFocus maxLength={60}
                         onChange={(e) => setNewGroup(e.target.value)}
                         onBlur={addGroup}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addGroup(); } }} />
@@ -220,7 +240,7 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
                     </span>
                   ) : (
                     <PackNameSelect id="product-group" value={groupName} builtIns={[]} customs={groups.map((g) => g.name)}
-                      customsLabel="" otherLabel="New group… type a name" removeLabel="Delete group" canRemove={isEmptyGroup}
+                      customsLabel="" otherLabel="New category… type a name" removeLabel="Delete category" canRemove={isEmptyGroup}
                       invalid={Boolean(errors.stockGroupId)}
                       onPick={(name) => set({ stockGroupId: groupByName(name)?._id || "" })}
                       onOther={() => { setNewGroup(""); setGroupNotice(""); }}
@@ -237,63 +257,24 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
                   {error("unitId")}
                   {form.legacyUnit && !form.unitId && <small className="product-form__hint">Was “{form.legacyUnit}”, which is not a preset. Choose the matching unit.</small>}
                 </Field>
-                <Field label={`Price per ${unitLabel}`} className="product-form__wide">
-                  {price(form.pricePerUnit, (e) => set({ pricePerUnit: e.target.value }), Boolean(errors.pricePerUnit))}
-                  {error("pricePerUnit")}
-                  {!canPrice && <small className="product-form__hint">Set by a super-admin. Until then the product is hidden from kitchens.</small>}
-                </Field>
-              </div>
-            </div>
-          </section>
-
-          <section className="product-form__section" aria-labelledby="product-safety">
-            <h3 id="product-safety">Food safety (FSSAI)</h3>
-            <div className="product-form__grid">
-              <Field label="Is this food?">
-                <Choices label="Is this food?" options={PRODUCT_KINDS} value={form.kind} invalid={Boolean(errors.kind)} onChange={(kind) => set({ kind })} />
-                {error("kind")}
-              </Field>
-              {form.kind === "food" ? (
-                <Field label="How it arrives (optional)">
-                  <Choices label="How it arrives" options={PRODUCT_FORMS} value={form.form} onChange={(next) => set({ form: form.form === next ? "" : next })} />
-                  {error("form")}
-                </Field>
-              ) : <div className="field" aria-hidden="true"><span className="field__label">&nbsp;</span>{form.kind === "non_food" && <p className="product-form__hint product-form__hint--inline">Not food, so no FSSAI details are needed.</p>}</div>}
-              {form.kind === "food" && (
-                <>
-                  <Field label="Veg or non-veg">
-                    <Choices label="Veg or non-veg" options={VEG_MARKS} value={form.vegMark} invalid={Boolean(errors.vegMark)} onChange={(vegMark) => set({ vegMark })} />
-                    {error("vegMark")}
-                  </Field>
-                  <Field label="Kept in">
-                    <Choices label="Kept in" options={STORAGE_OPTIONS} value={form.storage} invalid={Boolean(errors.storage)} onChange={(storage) => set({ storage })} />
-                    {error("storage")}
-                  </Field>
-                  <Field label="Contains allergens (tick all that apply)" className="product-form__wide">
-                    <Choices label="Allergens" multiple columns={3} options={ALLERGENS} value={form.allergens} invalid={Boolean(errors.allergens)} onToggle={tapAllergen} />
-                    <Choices label="No allergens, or not sure" multiple columns={2} options={ALLERGEN_ANSWERS} value={form.allergens} invalid={Boolean(errors.allergens)} onToggle={tapAllergen} />
-                    {error("allergens")}
-                  </Field>
-                </>
-              )}
-            </div>
-          </section>
-
-          <section className="product-form__section" aria-labelledby="product-packs">
-            <h3 id="product-packs">Bought in bags, tins, boxes or packets?</h3>
-            <Choices label="Bought in packs" columns={2} options={[{ value: true, label: "Yes" }, { value: false, label: "No, by the kg or piece" }]} value={form.soldInPacks} onChange={setSoldInPacks} />
-            {form.soldInPacks && (
-              <div className="product-packs">
-                <div className="product-pack product-pack--head" aria-hidden="true">
-                  <span>Pack</span><span>One pack holds</span><span>Pack price</span><span />
-                </div>
-                {form.packs.map((pack, index) => {
-                  const implied = unitPriceFromPack(pack);
-                  return (
-                    <fieldset className="product-pack" key={pack.key}>
+                {/* Packaging (Anand, 2026-11-17): one dropdown, "Individual" (by the kg or piece) or a pack type. Picking a pack shows its
+                    size and price on the same line; more sizes with "Add another pack". The first row's dropdown also offers Individual. */}
+                <div className="field product-form__wide product-packaging" role="group" aria-labelledby="product-packs">
+                  <span className="field__label" id="product-packs">Packaging</span>
+                  {!form.soldInPacks ? (
+                    <div className="product-pack product-pack--individual">
+                      <div className="product-pack__cell">
+                        <PackNameSelect id="pack-name-individual" value="" builtIns={builtIns} customs={customs}
+                          firstOption={{ label: INDIVIDUAL, selected: true, onPick: () => {} }}
+                          onPick={(name) => set({ soldInPacks: true, packs: form.packs.length ? [{ ...form.packs[0], name }, ...form.packs.slice(1)] : [{ ...newPack(), name }] })}
+                          onOther={() => { const first = form.packs[0] || newPack(); set({ soldInPacks: true, packs: [{ ...first, name: "" }, ...form.packs.slice(1)] }); startTyping(first.key, true); }}
+                          onRemove={removeName} />
+                      </div>
+                    </div>
+                  ) : form.packs.map((pack, index) => (
+                    <fieldset className={`product-pack${index === 0 ? " product-pack--nobin" : ""}`} key={pack.key}>
                       <legend className="sr-only">Pack {index + 1}</legend>
                       <div className="product-pack__cell">
-                        <span className="product-pack__label">Pack</span>
                         {typing.has(pack.key) ? (
                           <span className="product-pack__typing">
                             <input value={pack.name} placeholder="Type the name, e.g. Sack" aria-label="New pack name" autoFocus maxLength={40}
@@ -306,54 +287,118 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
                         ) : (
                           <PackNameSelect id={`pack-name-${pack.key}`} value={pack.name} builtIns={builtIns} customs={customs}
                             invalid={Boolean(errors.packList?.[index]?.name)}
+                            firstOption={index === 0 ? { label: INDIVIDUAL, selected: false, onPick: () => setSoldInPacks(false) } : undefined}
                             onPick={(name) => setPack(pack.key, { name })}
                             onOther={() => { setPack(pack.key, { name: "" }); startTyping(pack.key, true); }}
                             onRemove={removeName} />
                         )}
                         {packError(index, "name")}
                       </div>
-                      <div className="product-pack__cell">
-                        <span className="product-pack__label">One pack holds</span>
+                      <div className="product-pack__cell product-pack__holds">
+                        <span aria-hidden="true">holds</span>
                         <span className="product-input-affix product-input-affix--end">
-                          <input type="number" min="0" step="any" inputMode="decimal" value={pack.size} aria-label="One pack holds" onChange={(e) => setPack(pack.key, { size: e.target.value })} />
+                          <input type="number" min="0" step="any" inputMode="decimal" value={pack.size} aria-label={`One ${pack.name || "pack"} holds`}
+                            onChange={(e) => (index === 0 ? set(firstPackPatch(form, { size: e.target.value })) : setPack(pack.key, { size: e.target.value }))} />
                           <span aria-hidden="true">{unitLabel}</span>
                         </span>
                         {packError(index, "size")}
                       </div>
-                      <div className="product-pack__cell">
-                        <span className="product-pack__label">Pack price</span>
-                        {price(pack.price, (e) => setPack(pack.key, { price: e.target.value }), Boolean(errors.packList?.[index]?.price))}
-                        {packError(index, "price")}
-                        {implied !== null && <small className="product-form__hint">{formatPrice(implied)} per {unitLabel}</small>}
-                      </div>
-                      <button type="button" className="product-pack__remove" onClick={() => set({ packs: form.packs.filter((p) => p.key !== pack.key) })} aria-label={`Remove pack ${pack.name || index + 1}`}>
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
+                      {/* One pack size per product now; a product saved with more keeps them until they are removed here. */}
+                      {index > 0 ? (
+                        <button type="button" className="product-pack__remove" onClick={() => set({ packs: form.packs.filter((p) => p.key !== pack.key) })} aria-label={`Remove pack ${pack.name || index + 1}`}>
+                          <Trash2 size={16} aria-hidden="true" />
+                        </button>
+                      ) : null}
                     </fieldset>
-                  );
-                })}
-                {error("packs")}
-                {packNotice && <span className="field__error" role="alert">{packNotice}</span>}
-                <button type="button" className="product-packs__add" onClick={() => set({ packs: [...form.packs, newPack()] })}><Plus size={15} aria-hidden="true" /> Add another pack</button>
-                {!canPrice && <p className="product-form__hint">Changing a pack’s size clears its price until a super-admin sets it again.</p>}
+                  ))}
+                  {form.soldInPacks && form.packs.length > 1 && <p className="product-form__hint">Saved before with {form.packs.length} pack sizes. A product now has one: remove the extra ones with the bin (they keep their own price until then).</p>}
+                  {error("packs")}
+                  {packNotice && <span className="field__error" role="alert">{packNotice}</span>}
+                  {form.soldInPacks && !canPrice && <p className="product-form__hint">Changing a pack’s size clears its price until a super-admin sets it again.</p>}
+                </div>
+                {/* Individual: the price of 1 kg (or piece). Packed: the price of 1 pack; the price per unit is worked out from it. */}
+                <Field label={form.soldInPacks && form.packs[0] ? `Price of 1 ${form.packs[0].name || "pack"} of ${form.packs[0].size || "__"} ${unitLabel}` : `Price of 1 ${unitLabel}`} className="product-form__wide">
+                  {form.soldInPacks && form.packs[0] ? (
+                    <>
+                      {price(form.packs[0].price, (e) => set(firstPackPatch(form, { price: e.target.value })), Boolean(errors.packList?.[0]?.price))}
+                      {unitPriceFromPack(form.packs[0]) !== null && <small className="product-form__hint">= {formatPrice(unitPriceFromPack(form.packs[0]))} per {unitLabel}</small>}
+                      {packError(0, "price")}
+                    </>
+                  ) : (
+                    <>
+                      {price(form.pricePerUnit, (e) => set({ pricePerUnit: e.target.value }), Boolean(errors.pricePerUnit))}
+                      {error("pricePerUnit")}
+                    </>
+                  )}
+                  {!canPrice && <small className="product-form__hint">Set by a super-admin. Until then the product is hidden from kitchens.</small>}
+                </Field>
               </div>
-            )}
+            </div>
           </section>
 
-          <details className="product-form__more" open={hasMoreDetails(initial) || undefined}>
-            <summary>
-              <span className="product-form__more-mark" aria-hidden="true" />
-              <span className="product-form__more-text">More details<small>Brand, product code, low-stock warning, daily-use item</small></span>
-            </summary>
+          <section className="product-form__section" aria-labelledby="product-safety">
+            <h3 id="product-safety">Food safety (FSSAI)</h3>
+            {/* One question per line, the answers on its right as plain words; the picked one is underlined (Anand, 2026-11-17). */}
+            <div className="safety-rows">
+              <div className="safety-row" role="group" aria-labelledby="q-kind">
+                <span className="safety-row__q" id="q-kind">Is this food:</span>
+                <div className="safety-row__a">
+                  <Choices label="Is this food" options={PRODUCT_KINDS} value={form.kind} invalid={Boolean(errors.kind)} onChange={(kind) => set({ kind })} />
+                  {form.kind === "non_food" && <p className="product-form__hint">Not food, so no FSSAI details are needed.</p>}
+                  {error("kind")}
+                </div>
+              </div>
+              {form.kind === "food" && (
+                <>
+                  <div className="safety-row" role="group" aria-labelledby="q-form">
+                    <span className="safety-row__q" id="q-form">How it arrives (optional):</span>
+                    <div className="safety-row__a">
+                      <Choices label="How it arrives" options={PRODUCT_FORMS} value={form.form} onChange={(next) => set({ form: form.form === next ? "" : next })} />
+                      {error("form")}
+                    </div>
+                  </div>
+                  <div className="safety-row" role="group" aria-labelledby="q-veg">
+                    <span className="safety-row__q" id="q-veg">Food Classification:</span>
+                    <div className="safety-row__a">
+                      <Choices label="Food Classification" options={VEG_MARKS} value={form.vegMark} invalid={Boolean(errors.vegMark)} onChange={(vegMark) => set({ vegMark })} />
+                      {error("vegMark")}
+                    </div>
+                  </div>
+                  <div className="safety-row" role="group" aria-labelledby="q-storage">
+                    <span className="safety-row__q" id="q-storage">Storage:</span>
+                    <div className="safety-row__a">
+                      <Choices label="Storage" options={STORAGE_OPTIONS} value={form.storage} invalid={Boolean(errors.storage)} onChange={(storage) => set({ storage })} />
+                      {error("storage")}
+                    </div>
+                  </div>
+                  <div className="safety-row" role="group" aria-labelledby="q-allergens">
+                    <span className="safety-row__q" id="q-allergens">Contains allergens (select all that apply):</span>
+                    <div className="safety-row__a">
+                      <Choices label="Allergens" multiple options={ALLERGENS} value={form.allergens} invalid={Boolean(errors.allergens)} onToggle={tapAllergen} />
+                      <Choices label="No allergens, or not sure" multiple options={ALLERGEN_ANSWERS} value={form.allergens} invalid={Boolean(errors.allergens)} onToggle={tapAllergen} />
+                      {error("allergens")}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
+
+          {/* Details: everything required (Anand, 2026-11-17). A brand, or "No brand" for loose / unbranded items; the low-stock level
+              (0 = no warning). The Daily-use tick is gone from the form; a product's saved type is kept as it is. */}
+          <section className="product-form__section" aria-labelledby="product-details">
+            <h3 id="product-details">Details</h3>
             <div className="product-form__grid">
-              <Field label="Brand">
-                <input value={form.brand} onChange={(e) => set({ brand: e.target.value })} maxLength={80} />
+              <div className="field">
+                <label className="field__label" htmlFor="product-brand">Brand</label>
+                <input id="product-brand" value={form.brand} disabled={form.noBrand} placeholder={form.noBrand ? "No brand" : "e.g. India Gate"}
+                  onChange={(e) => set({ brand: e.target.value })} maxLength={80} aria-invalid={Boolean(errors.brand) || undefined} />
+                <label className="checkbox product-form__nobrand">
+                  <input type="checkbox" checked={form.noBrand} onChange={(e) => set({ noBrand: e.target.checked, ...(e.target.checked ? { brand: "" } : {}) })} />
+                  <span>No brand (loose / unbranded)</span>
+                </label>
                 {error("brand")}
-              </Field>
-              <Field label="Product code">
-                <input value={form.productCode} onChange={(e) => set({ productCode: e.target.value })} maxLength={40} />
-                {error("productCode")}
-              </Field>
+              </div>
               <Field label="Warn the kitchen when below">
                 <span className="product-input-affix product-input-affix--end">
                   <input type="number" min="0" step="any" inputMode="decimal" value={form.defaultThreshold} onChange={(e) => set({ defaultThreshold: e.target.value })} />
@@ -361,17 +406,8 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
                 </span>
                 {error("defaultThreshold")}
               </Field>
-              <label className="checkbox product-form__checkbox-cell">
-                <input type="checkbox" checked={form.itemType === "daily_use"} onChange={(e) => set({ itemType: e.target.checked ? "daily_use" : "stock" })} />
-                <span>Daily-use item<small className="product-form__hint">Used up as it comes in, such as milk or bread.</small></span>
-              </label>
             </div>
-          </details>
-          {dangerZone && (
-            <DangerZone title="Archive this product" action="Archive product" blockedBecause={dangerZone.blockedBecause} onAction={dangerZone.onArchive}>
-              It disappears from ordering and kitchens but stays in past records. You can restore it later.
-            </DangerZone>
-          )}
+          </section>
         </form>
       </Modal>
       {/* After the form, so a confirm box sits above it. */}

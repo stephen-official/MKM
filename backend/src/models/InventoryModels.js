@@ -68,6 +68,8 @@ const stockItemSchema = new mongoose.Schema(
   // Catalog details (products page). Only a super-admin may set prices; see catalog/completeness.js
   // for what a product needs before kitchens can use it.
   brand: { type: String, trim: true, default: "" },
+  // Ticked "No brand (loose / unbranded)" in the product form: a blank brand on purpose, not one left out (2026-11-17).
+  noBrand: { type: Boolean, default: false },
   productCode: { type: String, trim: true, default: undefined },
   // Permanent short ID (P-0001), given once and never changed. The Excel round trip matches rows by it.
   productNo: { type: String, default: undefined },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArchiveRestore, Download, Edit3, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { Archive, ArchiveRestore, Ban, Check, Download, Link2, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
 import { api } from "../api.js";
 import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
@@ -14,21 +15,25 @@ import { createRequestTracker } from "./executive/requestTracker.js";
 import { ProductForm } from "./products/ProductForm.jsx";
 import { emptyProductForm, formFromProduct, formatPrice, missingText, packSummary, payloadFromForm } from "./products/productForm.js";
 import { foodSafetySummary } from "./products/foodSafety.js";
+import { TAB_BOXES, boxCounts, matchesBoxes, paramFromTicks, tabFor, ticksFromParam } from "./products/productFilters.js";
+import { ProductFilterButton } from "./products/ProductFilterButton.jsx";
 import "./products/products.css";
 
+// Plain words with a coloured underline when picked (Anand, 2026-11-17). "Available" = nothing missing; "Incomplete" = anything
+// missing, photo and FSSAI facts included (kitchens still use those that are only missing a photo or FSSAI facts).
+// Each tab is a ready-made set of the Filters boxes (productFilters.js); the list itself is filtered by the ticked boxes.
 const STATUS_TABS = [
-  { value: "all", label: "All" },
-  { value: "available", label: "Available" },
-  { value: "incomplete", label: "Incomplete" },
-  { value: "fssai", label: "FSSAI details" },
-  { value: "nophoto", label: "No photo" },
-  { value: "archived", label: "Archived" }
+  { value: "all", label: "All", tone: "blue" },
+  { value: "complete", label: "Available", tone: "green" },
+  { value: "unfinished", label: "Incomplete", tone: "red" },
+  { value: "archived", label: "Archived", tone: "grey" }
 ];
+// Product requests: the same coloured, underlined words as the Products tabs (Anand, 2026-11-17). Waiting is amber (needs a decision).
 const REQUEST_TABS = [
-  { value: "pending", label: "Waiting" },
-  { value: "approved", label: "Approved" },
-  { value: "rejected", label: "Rejected" },
-  { value: "all", label: "All" }
+  { value: "pending", label: "Waiting", tone: "amber" },
+  { value: "approved", label: "Approved", tone: "green" },
+  { value: "rejected", label: "Rejected", tone: "red" },
+  { value: "all", label: "All", tone: "blue" }
 ];
 const IMPORT_ACTION = { created: "Added", updated: "Updated", error: "Needs attention" };
 const SEARCH_DEBOUNCE_MS = 250;
@@ -44,7 +49,17 @@ export function ProductsPage({ view = "products" }) {
   const { showToast } = useToast();
   const { confirm, dialog } = useConfirm();
   const { isSuperAdmin: canPrice } = useFeatureFlags();
-  const [status, setStatus] = useState("all");
+  // The Filters boxes, kept in the address (?show=); the tabs set them.
+  const [params, setParams] = useSearchParams();
+  const ticked = ticksFromParam(params.get("show"));
+  const setTicked = (next) => setParams((previous) => {
+    const updated = new URLSearchParams(previous);
+    const value = paramFromTicks(next);
+    if (value === null) updated.delete("show"); else updated.set("show", value);
+    return updated;
+  }, { replace: true });
+  const status = tabFor(ticked); // the tab these ticks match, "" for a mix of your own
+  const setStatus = (tab) => setTicked([...TAB_BOXES[tab]]);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [data, setData] = useState(null);
@@ -64,7 +79,13 @@ export function ProductsPage({ view = "products" }) {
   const [importResult, setImportResult] = useState(null); // { imported, failed, results } after an import, shown row by row
   const [sheet, setSheet] = useState(""); // "export" (pick Excel or PDF) or "bulk" (Bulk add explained), "" when closed
   const [downloading, setDownloading] = useState(false);
-  const [requestStatus, setRequestStatus] = useState("pending");
+  // Product requests: the status shown, kept in the address (?status=approved…; Waiting leaves it clean) so it survives a refresh.
+  const requestStatus = REQUEST_TABS.some((tab) => tab.value === params.get("status")) ? params.get("status") : "pending";
+  const setRequestStatus = (next) => setParams((previous) => {
+    const updated = new URLSearchParams(previous);
+    if (next === "pending") updated.delete("status"); else updated.set("status", next);
+    return updated;
+  }, { replace: true });
   const [requestSearch, setRequestSearch] = useState("");
 
   useEffect(() => {
@@ -75,7 +96,7 @@ export function ProductsPage({ view = "products" }) {
   const loadProducts = useCallback(async () => {
     const request = tracker.start();
     try {
-      const { data: next } = await api.get("/products", { params: { status, q }, signal: request.signal });
+      const { data: next } = await api.get("/products", { params: { status: "all", q }, signal: request.signal });
       if (!request.isLatest()) return;
       setData(next);
       setLoadError("");
@@ -83,7 +104,7 @@ export function ProductsPage({ view = "products" }) {
       if (!request.isLatest()) return;
       setLoadError(errorOf(error, "Could not load products."));
     }
-  }, [status, q, tracker]);
+  }, [q, tracker]);
 
   const loadRequests = useCallback(async () => {
     try {
@@ -171,11 +192,31 @@ export function ProductsPage({ view = "products" }) {
     }
   };
 
-  const archive = async (product) => {
+  // While a kitchen still holds it the server refuses (STOCK_HELD), so the popup says why instead of asking (Anand, 2026-11-17).
+  const archive = async (product, kitchensHolding = 0) => {
+    if (kitchensHolding > 0) {
+      await confirm({
+        title: `${product.name} cannot be archived yet`,
+        message: `${kitchensHolding} ${kitchensHolding === 1 ? "kitchen still holds" : "kitchens still hold"} some of it. A product can be archived only when no kitchen has any left.`,
+        details: ["Let the kitchens use it up, or move it to one kitchen and use it there.", "Then come back and archive it."],
+        confirmLabel: "OK",
+        confirmIcon: Check,
+        cancel: false
+      });
+      return false;
+    }
     const ok = await confirm({
       title: `Archive ${product.name}?`,
-      message: "It disappears from ordering and kitchens, but stays in past records. You can restore it later.",
+      message: "Archiving takes this product out of daily use. Nothing is deleted.",
+      details: [
+        "Kitchens no longer see it: they cannot ask for it, use it or receive it.",
+        "It cannot be added to new purchase orders.",
+        "Past usage, orders, transfers and reports keep it, so totals stay right.",
+        "It moves to Products › Archived, where you can restore it at any time.",
+        "This is noted in the Activity log with your name."
+      ],
       confirmLabel: "Archive",
+      confirmIcon: Archive,
       variant: "danger"
     });
     if (!ok) return false;
@@ -226,9 +267,10 @@ export function ProductsPage({ view = "products" }) {
     }
   };
 
-  const raw = data?.counts || { all: 0, available: 0, incomplete: 0, fssai: 0, noPhoto: 0, archived: 0 };
-  const counts = { ...raw, nophoto: raw.noPhoto || 0 };
-  const products = data?.items || [];
+  const counts = data?.counts || { all: 0, available: 0, incomplete: 0, fssai: 0, noPhoto: 0, archived: 0, complete: 0, unfinished: 0 };
+  const loaded = data?.items || [];
+  const filterCounts = boxCounts(loaded);
+  const products = loaded.filter((p) => matchesBoxes(p, ticked));
 
   // Cards like the kitchen's Stock screen: picture banner, name and status, then the facts, then the actions as icon chips.
   const cardTone = (p) => (p.archived ? "archived" : !p.available ? "incomplete" : "ok");
@@ -239,14 +281,17 @@ export function ProductsPage({ view = "products" }) {
     productBody = (
       <EmptyState className="kg-glass products-empty" title={q ? `No products match “${q}”` : status === "all" ? "No products yet" : "Nothing here"}
         action={status === "all" && !q ? <Button onClick={() => openEditor({ initial: emptyProductForm() })}><Plus size={14} /> Add the first product</Button> : null}>
-        {q ? "Try a different search." : status === "all" ? "Every product a kitchen can hold starts here." : "No products have this status."}
+        {q ? "Try a different search." : status === "all" ? "Every product a kitchen can hold starts here." : status ? "No products have this status." : "No products match the ticked filters."}
       </EmptyState>
     );
   } else {
     productBody = (
       <ul className="products-grid" aria-label="Products">
         {products.map((p) => (
-          <li key={p._id} className={`kg-glass kg-lift product-card product-card--${cardTone(p)}`}>
+          // Tapping the card opens Edit (Anand, 2026-11-17); Enter or Space does the same from the keyboard.
+          <li key={p._id} className={`kg-glass kg-lift product-card product-card--${cardTone(p)}`} role="button" tabIndex={0} aria-label={`Edit ${p.name}`}
+            onClick={() => openEditor({ product: p, initial: formFromProduct(p) })}
+            onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); openEditor({ product: p, initial: formFromProduct(p) }); } }}>
             <div className={`product-card__media${p.imageUrl ? " has-image" : ""}`} aria-hidden="true">
               {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" /> : <Package size={40} strokeWidth={1.2} />}
             </div>
@@ -255,7 +300,7 @@ export function ProductsPage({ view = "products" }) {
                 <div>
                   <p className="kg-label">{[p.itemType === "daily_use" ? "Daily use" : "Stock item", p.productCode].filter(Boolean).join(" · ")}</p>
                   <h2>{p.name}</h2>
-                  <div className="product-card__badges"><StatusBadge product={p} />{p.fssaiMissing && <Badge variant="warn" title="Open Edit and say whether it is food, veg or non-veg, and where it is kept">FSSAI details needed</Badge>}{!p.archived && !p.imageUrl && <Badge variant="warn" title="Kitchen staff pick products by their picture. Open Edit and add one.">No photo</Badge>}</div>
+                  <div className="product-card__badges"><StatusBadge product={p} />{p.fssaiMissing && <Badge variant="alert" title="FSSAI details missing. Open Edit and say whether it is food, veg or non-veg, and where it is kept">FSSAI <X size={12} aria-label="missing" /></Badge>}{!p.archived && !p.imageUrl && <Badge variant="alert" title="No photo. Kitchen staff pick products by their picture. Open Edit and add one.">Photo <X size={12} aria-label="missing" /></Badge>}</div>
                 </div>
                 <p className="product-card__price">
                   <strong>{p.pricePerUnit == null ? "Not set" : formatPrice(p.pricePerUnit)}</strong>
@@ -263,7 +308,7 @@ export function ProductsPage({ view = "products" }) {
                 </p>
               </div>
               <dl className="product-card__facts">
-                <div><dt>Group</dt><dd>{p.group?.name || <span className="product-card__none">Not set</span>}</dd></div>
+                <div><dt>Category</dt><dd>{p.group?.name || <span className="product-card__none">Not set</span>}</dd></div>
                 <div><dt>Unit</dt><dd>{p.unit ? (p.unit.preset ? p.unit.symbol : <Badge variant="warn" title="Not a preset unit">{p.unit.symbol}</Badge>) : <span className="product-card__none">Not set</span>}</dd></div>
                 {foodSafetySummary(p) && <div><dt>Food safety</dt><dd>{foodSafetySummary(p)}</dd></div>}
                 {p.brand && <div><dt>Brand</dt><dd>{p.brand}</dd></div>}
@@ -271,12 +316,11 @@ export function ProductsPage({ view = "products" }) {
                 <div><dt>Kitchens</dt><dd>{p.kitchensHolding > 0 ? `Held by ${p.kitchensHolding} ${p.kitchensHolding === 1 ? "kitchen" : "kitchens"}` : <span className="product-card__none">None hold it</span>}</dd></div>
                 {!p.archived && !p.available && <div><dt>Missing</dt><dd className="product-card__missing">{missingText(p.missing)}</dd></div>}
               </dl>
-              <div className="product-card__actions">
-                <Button size="sm" variant="ghost" onClick={() => openEditor({ product: p, initial: formFromProduct(p) })} aria-label={`Edit ${p.name}`}><Edit3 size={14} aria-hidden="true" /> Edit</Button>
-                {canPrice && p.archived && (
-                  <Button size="sm" variant="ghost" onClick={() => restore(p)} aria-label={`Restore ${p.name}`}><ArchiveRestore size={14} aria-hidden="true" /> Restore</Button>
-                )}
-              </div>
+              {canPrice && p.archived && (
+                <div className="product-card__actions">
+                  <Button size="sm" variant="ghost" onClick={(event) => { event.stopPropagation(); restore(p); }} onKeyDown={(event) => event.stopPropagation()} aria-label={`Restore ${p.name}`}><ArchiveRestore size={14} aria-hidden="true" /> Restore</Button>
+                </div>
+              )}
             </div>
           </li>
         ))}
@@ -284,12 +328,30 @@ export function ProductsPage({ view = "products" }) {
     );
   }
 
-  // Kitchen requests: waiting ones first by default; the chips and the search narrow the list.
+  // Product requests (from kitchens): waiting ones first by default; the chips and the search narrow the list.
   const requestQuery = requestSearch.trim().toLowerCase();
   const requestCounts = { all: (requests || []).length, pending: 0, approved: 0, rejected: 0 };
   (requests || []).forEach((r) => { if (r.status in requestCounts) requestCounts[r.status] += 1; });
-  const visibleRequests = (requests || []).filter((r) => (requestStatus === "all" || r.status === requestStatus)
+  // Filters › kitchens (Anand, 2026-11-17): every kitchen that has asked, ticked by default; unticking hides its requests. Kept in the
+  // address (?kitchens=id,id; ?kitchens=none; all ticked leaves it clean). A request with no kitchen always shows.
+  const requestKitchens = [...new Map((requests || []).filter((r) => r.kitchen).map((r) => [String(r.kitchen._id), r.kitchen.name])).entries()]
+    .map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  const allKitchenIds = requestKitchens.map((k) => k.value);
+  const kitchensParam = params.get("kitchens");
+  const tickedKitchens = kitchensParam === null ? allKitchenIds : kitchensParam === "none" ? [] : kitchensParam.split(",").filter((id) => allKitchenIds.includes(id));
+  const setTickedKitchens = (next) => setParams((previous) => {
+    const updated = new URLSearchParams(previous);
+    if (allKitchenIds.every((id) => next.includes(id))) updated.delete("kitchens");
+    else updated.set("kitchens", next.length ? next.join(",") : "none");
+    return updated;
+  }, { replace: true });
+  const kitchenShown = (r) => !r.kitchen || tickedKitchens.includes(String(r.kitchen._id));
+  const inStatus = (r) => requestStatus === "all" || r.status === requestStatus;
+  const kitchenCounts = {};
+  (requests || []).filter(inStatus).forEach((r) => { if (r.kitchen) kitchenCounts[String(r.kitchen._id)] = (kitchenCounts[String(r.kitchen._id)] || 0) + 1; });
+  const visibleRequests = (requests || []).filter((r) => inStatus(r) && kitchenShown(r)
     && (!requestQuery || [r.name, r.brand, r.kitchen?.name, r.requestedBy].some((text) => String(text || "").toLowerCase().includes(requestQuery))));
+  const createFromRequest = (r) => openEditor({ request: r, initial: formFromProduct({ name: r.name, brand: r.brand, unitSymbol: r.unitSymbol }, { units }) });
   const requestExportColumns = [
     { label: "Product", value: (r) => r.name },
     { label: "Brand", value: (r) => r.brand || "" },
@@ -309,7 +371,12 @@ export function ProductsPage({ view = "products" }) {
   ) : (
     <ul className="product-requests">
       {visibleRequests.map((r) => (
-        <li key={r._id} className={`kg-glass product-request product-request--${r.status}${r.status === "pending" ? " kg-glass--cool" : ""}`}>
+        <li key={r._id} className={`kg-glass product-request product-request--${r.status}${r.status === "pending" ? " kg-glass--cool" : ""}`}
+          {...(r.status === "pending" ? {
+            role: "button", tabIndex: 0, "aria-label": `Create a product from the request for ${r.name}`,
+            onClick: () => createFromRequest(r),
+            onKeyDown: (event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); createFromRequest(r); } }
+          } : {})}>
           <div>
             <p className="kg-label">{r.status === "pending" ? "Waiting for a decision" : r.status}</p>
             <strong>{r.name}</strong>
@@ -324,10 +391,10 @@ export function ProductsPage({ view = "products" }) {
             )}
           </div>
           {r.status === "pending" ? (
-            <div className="product-request__actions">
-              <Button size="sm" onClick={() => openEditor({ request: r, initial: formFromProduct({ name: r.name, brand: r.brand, unitSymbol: r.unitSymbol }, { units }) })}><Plus size={14} aria-hidden="true" /> Create product</Button>
-              <Button size="sm" variant="ghost" onClick={() => openLinking(r)}>Already listed</Button>
-              <Button size="sm" variant="ghost" onClick={() => setRejecting({ request: r, note: "" })}><X size={14} aria-hidden="true" /> Reject</Button>
+            <div className="product-request__actions" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+              <Button className="icon-tip product-request__icon" aria-label={`Create product from ${r.name}`} data-tip="Create product" onClick={() => createFromRequest(r)}><Plus size={18} aria-hidden="true" /></Button>
+              <Button variant="ghost" className="icon-tip product-request__icon" aria-label={`${r.name} is already listed`} data-tip="Already listed" onClick={() => openLinking(r)}><Link2 size={18} aria-hidden="true" /></Button>
+              <Button variant="danger" className="icon-tip product-request__icon" aria-label={`Reject the request for ${r.name}`} data-tip="Reject" onClick={() => setRejecting({ request: r, note: "" })}><Ban size={18} aria-hidden="true" /></Button>
             </div>
           ) : <Badge variant={r.status === "approved" ? "success" : "neutral"}>{r.status === "approved" ? "Approved" : "Rejected"}</Badge>}
         </li>
@@ -336,20 +403,11 @@ export function ProductsPage({ view = "products" }) {
   );
   const requestBody = requests === null ? <div className="kg-glass products-loading" role="status"><Loader2 size={18} className="animate-spin" aria-hidden="true" /> Loading requests…</div> : (
     <>
-      <label className="ks-search kg-float">
+      <label className="ks-search">
         <Search size={16} aria-hidden="true" />
         <input type="search" aria-label="Search requests" placeholder="Product, brand or kitchen" value={requestSearch} onChange={(e) => setRequestSearch(e.target.value)} />
         {requestSearch && <button type="button" aria-label="Clear search" onClick={() => setRequestSearch("")}><X size={16} aria-hidden="true" /></button>}
       </label>
-      <section className="kg-glass ks-controls" aria-label="Filter requests">
-        <div className="ks-filters" role="group" aria-label="Filter by status">
-          {REQUEST_TABS.map((tab) => (
-            <button type="button" key={tab.value} aria-pressed={requestStatus === tab.value} className={requestStatus === tab.value ? "ks-filter ks-filter--active" : "ks-filter"} onClick={() => setRequestStatus(tab.value)}>
-              {tab.label}<span>{requestCounts[tab.value]}</span>
-            </button>
-          ))}
-        </div>
-      </section>
       <p className="products-results" aria-live="polite"><strong>{visibleRequests.length}</strong> {visibleRequests.length === 1 ? "request" : "requests"}{requestQuery ? ` matching “${requestSearch.trim()}”` : ""}</p>
       {requestList}
     </>
@@ -358,61 +416,63 @@ export function ProductsPage({ view = "products" }) {
   return (
     <div className="products-shell">
       <PageHeader
-        title={view === "products" ? "Products" : "Kitchen requests"}
+        title={view === "products" ? "Products" : "Product requests"}
         subtitle={view === "products" ? "The master list. Every product a kitchen holds comes from here." : "Products the kitchens asked for that are not listed yet."}
         actions={view === "requests" ? (
           <>
-            <TableExport name="Kitchen requests" columns={requestExportColumns} rows={visibleRequests} disabled={visibleRequests.length === 0}
-              filters={[{ label: "Show", value: requestStatus === "all" ? "" : requestStatus }, { label: "Search", value: requestSearch.trim() }]} />
+            <TableExport iconOnly name="Product requests" columns={requestExportColumns} rows={visibleRequests} disabled={visibleRequests.length === 0}
+              filters={[{ label: "Show", value: requestStatus === "all" ? "" : requestStatus }, { label: "Kitchens", value: tickedKitchens.length === allKitchenIds.length ? "" : requestKitchens.filter((k) => tickedKitchens.includes(k.value)).map((k) => k.label).join(", ") || "none" }, { label: "Search", value: requestSearch.trim() }]} />
             {canPrice && (
               // The kitchen chosen in the side menu, else ask "Which kitchen is this for?".
-              <Button size="sm" variant="ghost" onClick={async () => { const kitchen = await jobKitchen(); if (kitchen) setAskingFor(kitchen); }}><Plus size={14} aria-hidden="true" /> Request for a kitchen</Button>
+              <Button className="icon-tip" aria-label="Request for a kitchen" data-tip="Request for a kitchen" onClick={async () => { const kitchen = await jobKitchen(); if (kitchen) setAskingFor(kitchen); }}><Plus size={20} aria-hidden="true" /></Button>
             )}
           </>
         ) : view === "products" && (
           <>
             <input ref={importInput} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" onChange={importWorkbook} />
-            <Button size="sm" variant="ghost" onClick={() => setSheet("export")}><Download size={14} aria-hidden="true" /> Export</Button>
-            <Button size="sm" variant="ghost" onClick={() => setSheet("bulk")}><Upload size={14} aria-hidden="true" /> Bulk add</Button>
-            <Button onClick={() => openEditor({ initial: emptyProductForm() })}><Plus size={16} aria-hidden="true" /> Add product</Button>
+            {/* Icons only; the name shows on hover or keyboard focus (data-tip) and is read out by screen readers (aria-label). */}
+            <Button variant="ghost" className="icon-tip" aria-label="Export" data-tip="Export" onClick={() => setSheet("export")}><Download size={18} aria-hidden="true" /></Button>
+            <Button variant="ghost" className="icon-tip" aria-label="Bulk add" data-tip="Bulk add" onClick={() => setSheet("bulk")}><Upload size={18} aria-hidden="true" /></Button>
+            <Button className="icon-tip" aria-label="Add product" data-tip="Add product" onClick={() => openEditor({ initial: emptyProductForm() })}><Plus size={20} aria-hidden="true" /></Button>
           </>
         )}
-      />
+      >
+        {/* The status tabs and Filters: in the heading, level with the buttons on the right (Anand, 2026-11-17). */}
+        {view === "products" && (
+          <div className="products-status" role="group" aria-label="Filter by status">
+            {STATUS_TABS.map((tab) => (
+              <button type="button" key={tab.value} aria-pressed={status === tab.value} className={`products-status__tab products-status__tab--${tab.tone}`} onClick={() => setStatus(tab.value)}>
+                {tab.label}<span>{counts[tab.value] ?? 0}</span>
+              </button>
+            ))}
+            <ProductFilterButton ticked={ticked} counts={filterCounts} custom={!status} onChange={setTicked} />
+          </div>
+        )}
+        {view === "requests" && (
+          <div className="products-status" role="group" aria-label="Filter by status">
+            {REQUEST_TABS.map((tab) => (
+              <button type="button" key={tab.value} aria-pressed={requestStatus === tab.value} className={`products-status__tab products-status__tab--${tab.tone}`} onClick={() => setRequestStatus(tab.value)}>
+                {tab.label}<span>{requests ? requestCounts[tab.value] : "–"}</span>
+              </button>
+            ))}
+            {requestKitchens.length > 0 && (
+              <ProductFilterButton boxes={requestKitchens} resetTo={allKitchenIds} heading="Show requests from" ticked={tickedKitchens} counts={kitchenCounts}
+                custom={tickedKitchens.length !== allKitchenIds.length} onChange={setTickedKitchens} />
+            )}
+          </div>
+        )}
+      </PageHeader>
 
       <div className="products-page">
         {view === "products" ? (
           <>
-            <label className="ks-search kg-float">
+            {/* No notes about missing prices or FSSAI details here: the Incomplete tab and the Filters popup show them (Anand, 2026-11-17).
+                The status tabs and Filters sit in the heading, level with the buttons; the search box comes next. */}
+            <label className="ks-search">
               <Search size={16} aria-hidden="true" />
-              <input type="search" aria-label="Search products" placeholder="Name, brand, code or group" value={search} onChange={(e) => setSearch(e.target.value)} />
+              <input type="search" aria-label="Search products" placeholder="Name, brand, code or category" value={search} onChange={(e) => setSearch(e.target.value)} />
               {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><X size={16} aria-hidden="true" /></button>}
             </label>
-            {counts.incomplete > 0 && status !== "incomplete" && (
-              <Banner variant="warn">
-                {canPrice && counts.needsPrice > 0 ? (
-                  <>{counts.needsPrice} {counts.needsPrice === 1 ? "product needs" : "products need"} a price from you before kitchens can use {counts.needsPrice === 1 ? "it" : "them"}
-                    {counts.incomplete > counts.needsPrice ? `; ${counts.incomplete - counts.needsPrice} more ${counts.incomplete - counts.needsPrice === 1 ? "is" : "are"} missing other details` : ""}.</>
-                ) : (
-                  <>{counts.incomplete} {counts.incomplete === 1 ? "product is" : "products are"} hidden from kitchens until the missing details are filled in{canPrice ? "" : " (prices are set by a super-admin)"}.</>
-                )}{" "}
-                <button type="button" className="exec-link" onClick={() => setStatus("incomplete")}>Show {counts.incomplete === 1 ? "it" : "them"}</button>
-              </Banner>
-            )}
-            {counts.fssai > 0 && status !== "fssai" && (
-              <Banner variant="info">
-                {counts.fssai} {counts.fssai === 1 ? "product has" : "products have"} no FSSAI details yet (food or not, veg or non-veg, where it is kept). {counts.fssai === 1 ? "It stays" : "They stay"} available to kitchens; open Edit to fill them in.{" "}
-                <button type="button" className="exec-link" onClick={() => setStatus("fssai")}>Show {counts.fssai === 1 ? "it" : "them"}</button>
-              </Banner>
-            )}
-            <section className="kg-glass ks-controls" aria-label="Filter products">
-              <div className="ks-filters" role="group" aria-label="Filter by status">
-                {STATUS_TABS.map((tab) => (
-                  <button type="button" key={tab.value} aria-pressed={status === tab.value} className={status === tab.value ? "ks-filter ks-filter--active" : "ks-filter"} onClick={() => setStatus(tab.value)}>
-                    {tab.label}<span>{counts[tab.value]}</span>
-                  </button>
-                ))}
-              </div>
-            </section>
             <p className="products-results" aria-live="polite"><strong>{products.length}</strong> {products.length === 1 ? "product" : "products"}{q ? ` matching “${q}”` : ""}</p>
             {productBody}
           </>
@@ -441,8 +501,7 @@ export function ProductsPage({ view = "products" }) {
           onCancel={() => setEditing(null)}
           onSubmit={save}
           dangerZone={canPrice && editing.product && !editing.product.archived ? {
-            blockedBecause: editing.product.kitchensHolding > 0 ? `${editing.product.kitchensHolding} ${editing.product.kitchensHolding === 1 ? "kitchen still holds" : "kitchens still hold"} it. A product cannot be archived while any kitchen holds it.` : "",
-            onArchive: async () => { if (await archive(editing.product)) setEditing(null); }
+            onArchive: async () => { if (await archive(editing.product, editing.product.kitchensHolding)) setEditing(null); }
           } : null}
         />
       )}
@@ -450,8 +509,8 @@ export function ProductsPage({ view = "products" }) {
       {rejecting && (
         <Modal title={`Reject “${rejecting.request.name}”?`} onClose={() => !busy && setRejecting(null)} actions={(
           <>
-            <Button variant="ghost" disabled={busy} onClick={() => setRejecting(null)}>Cancel</Button>
-            <Button variant="danger" disabled={busy || !rejecting.note.trim()} onClick={() => decide(`/product-requests/${rejecting.request._id}/reject`, { note: rejecting.note }, "Request rejected.")}>Reject request</Button>
+            <Button variant="ghost" className="icon-tip icon-tip--up" aria-label="Cancel" data-tip="Cancel" disabled={busy} onClick={() => setRejecting(null)}><X size={18} aria-hidden="true" /></Button>
+            <Button variant="danger" className="icon-tip icon-tip--up" aria-label="Reject request" data-tip="Reject request" disabled={busy || !rejecting.note.trim()} onClick={() => decide(`/product-requests/${rejecting.request._id}/reject`, { note: rejecting.note }, "Request rejected.")}><Ban size={18} aria-hidden="true" /></Button>
           </>
         )}>
           <Field label="Reason the kitchen will see">
@@ -514,8 +573,8 @@ export function ProductsPage({ view = "products" }) {
       {linking && (
         <Modal title={`“${linking.request.name}” is already listed`} onClose={() => !busy && setLinking(null)} actions={(
           <>
-            <Button variant="ghost" disabled={busy} onClick={() => setLinking(null)}>Cancel</Button>
-            <Button disabled={busy || !linking.productId} onClick={() => decide(`/product-requests/${linking.request._id}/approve`, { existingProductId: linking.productId }, "Request approved.")}>Approve</Button>
+            <Button variant="ghost" className="icon-tip icon-tip--up" aria-label="Cancel" data-tip="Cancel" disabled={busy} onClick={() => setLinking(null)}><X size={18} aria-hidden="true" /></Button>
+            <Button className="icon-tip icon-tip--up" aria-label="Approve" data-tip="Approve" disabled={busy || !linking.productId} onClick={() => decide(`/product-requests/${linking.request._id}/approve`, { existingProductId: linking.productId }, "Request approved.")}><Check size={18} aria-hidden="true" /></Button>
           </>
         )}>
           <Field label="Matching product">

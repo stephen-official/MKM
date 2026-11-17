@@ -10,7 +10,7 @@ import { isPresetSymbol, presetFor, refreshOfferedUnits } from "../catalog/units
 import { StockGroup } from "../models/InventoryModels.js";
 import { isSuperAdmin } from "../utils/roles.js";
 import {
-  CatalogError, assignMissingProductNos, buildProductUpdate, ensurePresetUnits, kitchensHolding, catalogErrorPolicy, serializeProduct
+  CatalogError, assignMissingProductCodes, assignMissingProductNos, buildProductUpdate, ensurePresetUnits, kitchensHolding, catalogErrorPolicy, serializeProduct
 } from "../catalog/productService.js";
 import { MAX_PACK_NAME_LENGTH, PRESET_PACK_TYPES, canonicalPackName, isPresetPackType, packNameMatch, summarizePackTypeUsage } from "../catalog/packTypes.js";
 import { spellingHints } from "../catalog/spellcheck.js";
@@ -35,6 +35,9 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 *
 const workbookUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
 
 const STATUSES = ["all", "available", "incomplete", "fssai", "nophoto", "archived"];
+// The admin Products tabs count "is anything missing", photo and FSSAI facts included (Anand, 2026-11-17): counts.complete and
+// counts.unfinished. Kitchens still use any `available` product; `available` keeps its meaning for other callers (New order).
+const needsWork = (p) => !p.archived && (!p.available || p.fssaiMissing || !p.imageUrl);
 
 const loadOne = async (id) => {
   if (!mongoose.isValidObjectId(id)) throw new CatalogError(404, "NOT_FOUND", "Product not found.");
@@ -123,6 +126,7 @@ const sendWorkbook = async (res, workbook, filename) => {
 productRoutes.get("/export/excel", adminOnly, asyncRoute(async (_req, res) => {
 
     await assignMissingProductNos();
+    await assignMissingProductCodes();
     const docs = await StockItem.find().populate("unitId", "name symbol").populate("stockGroupId", "name").sort({ name: 1 }).lean();
     await sendWorkbook(res, await createProductWorkbook(docs.map((doc) => serializeProduct(doc)), await workbookLists()), downloadName("Products", "xlsx"));
 
@@ -131,6 +135,7 @@ productRoutes.get("/export/excel", adminOnly, asyncRoute(async (_req, res) => {
 productRoutes.get("/export/pdf", adminOnly, asyncRoute(async (_req, res) => {
 
     await assignMissingProductNos();
+    await assignMissingProductCodes();
     const docs = await StockItem.find().populate("unitId", "name symbol").populate("stockGroupId", "name").lean();
     const products = docs.map((doc) => serializeProduct(doc))
       .sort((a, b) => String(a.group?.name || "").localeCompare(String(b.group?.name || "")) || a.name.localeCompare(b.name));
@@ -157,6 +162,7 @@ productRoutes.post("/import", adminOnly, workbookUpload.single("file"), asyncRou
     if (!sheet) throw new CatalogError(400, "INVALID_IMPORT", "The workbook needs a sheet named Products. Download a new template.");
     if (!headersMatch(sheet)) throw new CatalogError(400, "INVALID_IMPORT", "This file has an older or changed layout. Download a new template (or export again) and copy your rows into it.");
     await assignMissingProductNos();
+    await assignMissingProductCodes();
     const superAdmin = isSuperAdmin(req.user.role);
     const units = await ensurePresetUnits();
     const unitBySymbol = new Map(units.map((unit) => [unit.symbol, unit]));
@@ -229,6 +235,8 @@ productRoutes.post("/upload-image", adminOnly, upload.single("image"), asyncRout
 /** The master list. `status` narrows it; counts always cover the whole catalog so the tabs can show them. */
 productRoutes.get("/", adminOnly, asyncRoute(async (req, res) => {
 
+    // Products from before the automatic codes (or with an older typed one) get theirs here; nothing to do once all have one.
+    await assignMissingProductCodes();
     const status = STATUSES.includes(req.query.status) ? req.query.status : "all";
     const q = String(req.query.q || "").trim().toLowerCase();
     const docs = await StockItem.find().populate("unitId", "name symbol").populate("stockGroupId", "name").sort({ name: 1 }).collation({ locale: "en" }).lean();
@@ -244,7 +252,9 @@ productRoutes.get("/", adminOnly, asyncRoute(async (req, res) => {
       // Food-safety facts not filled in yet (older products, or a food product without its mark or storage).
       fssai: all.filter((p) => p.fssaiMissing).length,
       // Kitchen staff pick products by their picture; these have none yet.
-      noPhoto: all.filter((p) => !p.archived && !p.imageUrl).length
+      noPhoto: all.filter((p) => !p.archived && !p.imageUrl).length,
+      complete: all.filter((p) => !p.archived && !needsWork(p)).length,
+      unfinished: all.filter(needsWork).length
     };
     const matchesStatus = (p) => status === "all" || (status === "available" && p.available)
       || (status === "incomplete" && !p.archived && !p.available) || (status === "fssai" && p.fssaiMissing) || (status === "nophoto" && !p.archived && !p.imageUrl) || (status === "archived" && p.archived);
@@ -322,7 +332,7 @@ productRoutes.post("/pack-types/remove", adminOnly, asyncRoute(async (req, res) 
 
 productRoutes.post("/", adminOnly, asyncRoute(async (req, res) => {
 
-    const update = await buildProductUpdate(req.body || {}, { canPrice: isSuperAdmin(req.user.role), userId: req.user.sub, requirePhoto: true });
+    const update = await buildProductUpdate(req.body || {}, { canPrice: isSuperAdmin(req.user.role), userId: req.user.sub, requirePhoto: true, requireBrand: true });
     const created = await StockItem.create(update);
     await logActivity({ actor: req.user, area: "products", action: "product.created", entityType: "StockItem", entityId: created._id, summary: `Added the product ${created.name}` });
     res.status(201).json(await loadOne(created._id));
@@ -334,7 +344,7 @@ productRoutes.put("/:id", adminOnly, asyncRoute(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) throw new CatalogError(404, "NOT_FOUND", "Product not found.");
     const existing = await StockItem.findById(req.params.id).lean();
     if (!existing) throw new CatalogError(404, "NOT_FOUND", "Product not found.");
-    const { productCode, ...update } = await buildProductUpdate(req.body || {}, { canPrice: isSuperAdmin(req.user.role), existing, userId: req.user.sub, requirePhoto: true });
+    const { productCode, ...update } = await buildProductUpdate(req.body || {}, { canPrice: isSuperAdmin(req.user.role), existing, userId: req.user.sub, requirePhoto: true, requireBrand: true });
     // An empty code is removed rather than stored, so the unique index ignores it.
     await StockItem.updateOne({ _id: existing._id }, productCode
       ? { $set: { ...update, productCode } }

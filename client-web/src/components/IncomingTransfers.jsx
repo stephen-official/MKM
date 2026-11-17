@@ -245,7 +245,7 @@ export const IncomingTransfers = () => {
               <thead>
                 <tr>
                   <th style={styles.th}>Item</th>
-                  <th style={styles.th}>Group</th>
+                  <th style={styles.th}>Category</th>
                   <th style={styles.th}>Quantity</th>
                   <th style={styles.th}>Unit</th>
                 </tr>

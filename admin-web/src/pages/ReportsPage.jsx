@@ -256,7 +256,7 @@ export const ReportsPage = () => {
                     <thead>
                       <tr>
                         <th scope="col">Item</th>
-                        <th scope="col">Group</th>
+                        <th scope="col">Category</th>
                         <th scope="col" style={{ textAlign: "center" }}>Quantity</th>
                         <th scope="col" style={{ textAlign: "right" }}>Amount</th>
                       </tr>

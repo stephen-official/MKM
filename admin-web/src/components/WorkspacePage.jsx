@@ -38,8 +38,8 @@ export function WorkspacePage({ workspace, routeMap }) {
   if (!active) return <Navigate to={`${workspace.path}/${tabs[0].slug}`} replace />;
 
   return (
-    <section className="workflow-workspace" aria-label={`${workspace.label} workspace`}>
-      <div className="workflow-workspace__nav">
+    <section className={`workflow-workspace${workspace.tabsRight ? " workflow-workspace--tabs-right" : ""}`} aria-label={`${workspace.label} workspace`}>
+      <div className={`workflow-workspace__nav${workspace.tabsRight ? " workflow-workspace__nav--right" : ""}`}>
         <strong>{workspace.label}</strong>
         <Tabs
           label={`${workspace.label} sections`}

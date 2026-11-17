@@ -58,7 +58,7 @@ const buildItemMap = (inventoryItems, records, godowns) => {
 
 const pushSection = (aoa, title, itemMap, godowns) => {
   aoa.push([title], []);
-  aoa.push(["S.No", "Stock Item", "Group", "Unit", ...godowns, "TOTAL"]);
+  aoa.push(["S.No", "Stock Item", "Category", "Unit", ...godowns, "TOTAL"]);
   Object.values(itemMap)
     .sort((a, b) => a.name.localeCompare(b.name))
     .forEach((item, index) => {
@@ -80,7 +80,7 @@ const solid = (rgb) => ({ patternType: "solid", fgColor: { rgb } });
 export const exportRecord = (record) => {
   const rows = (record.items || []).map((item) => ({
     "Stock Item": item.stockItemId?.name || "N/A",
-    "Stock Group": getGroupName(item),
+    "Category": getGroupName(item),
     "Item ID": item.stockItemId?._id?.toUpperCase(),
     Quantity: item.qtyBaseUnit,
     Unit: item.stockItemId?.unitId?.symbol || "",

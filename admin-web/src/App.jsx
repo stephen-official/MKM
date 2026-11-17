@@ -9,7 +9,6 @@ import { Layout } from "./components/Layout.jsx";
 import { NAV, SUPER_NAV } from "./components/navItems.js";
 import { WORKSPACE_NAV, SUPER_WORKSPACE_NAV } from "./components/navItems.js";
 import { IssueAlertStrip } from "./components/IssueAlertStrip.jsx";
-import { StockAlertStrip } from "./components/StockAlertStrip.jsx";
 import { WorkspacePage } from "./components/WorkspacePage.jsx";
 import { FeatureFlagsProvider } from "./features/FeatureFlagsProvider.jsx";
 import { useFeatureFlags } from "./features/FeatureFlagsContext.js";
@@ -20,7 +19,6 @@ const lazyNamed = (load, name) => lazy(() => load().then((module) => ({ default:
 const ConsumptionPage = lazyNamed(() => import("./pages/ConsumptionPage.jsx"), "ConsumptionPage");
 const GodownsPage = lazyNamed(() => import("./pages/GodownsPage.jsx"), "GodownsPage");
 const PlanningPage = lazyNamed(() => import("./pages/planning/PlanningPage.jsx"), "PlanningPage");
-const InventoryPage = lazyNamed(() => import("./pages/InventoryPage.jsx"), "InventoryPage");
 const ProductsPage = lazyNamed(() => import("./pages/ProductsPage.jsx"), "ProductsPage");
 const PurchaseOrdersPage = lazyNamed(() => import("./pages/PurchaseOrdersPage.jsx"), "PurchaseOrdersPage");
 const ReportsPage = lazyNamed(() => import("./pages/ReportsPage.jsx"), "ReportsPage");
@@ -68,7 +66,6 @@ function AdminShell({ onLogout, routeMap }) {
         <Banner variant="warn">Feature settings could not be loaded. Some pages may be unavailable.</Banner>
       )}
       {isSuperAdmin(role) && <IssueAlertStrip />}
-      {isSuperAdmin(role) && !disabledFeatureForPath("/godowns", { flags, role }) && <StockAlertStrip />}
       <Suspense fallback={<LoadingState label="Loading page…" />}>
       <Routes>
         {[...WORKSPACE_NAV, ...SUPER_WORKSPACE_NAV].filter((workspace) => workspace.tabs).map((workspace) => (
@@ -119,7 +116,8 @@ export const App = () => {
     () => ({
       "/products": <ProductsPage />,
       "/products/requests": <ProductsPage view="requests" />,
-      "/inventory-info": <InventoryPage canManageUsers={isSuperAdmin(session.role)} />,
+      // Kitchens are managed on the Users page now (inside each kitchen's card); old links land there.
+      "/inventory-info": <Navigate to="/administration/users" replace />,
       "/indent": <PlanningPage superAdmin={isSuperAdmin(session.role)} />,
       "/purchase-orders": <PurchaseOrdersPage />,
       "/stock-distribution": <StockDistributionPage />,

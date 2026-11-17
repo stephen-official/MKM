@@ -42,7 +42,7 @@ const samePrice = (a, b) => (a ?? null) === (b ?? null) || (isValidPrice(a) && i
  * Turns a request body into the fields to save. `canPrice` is true only for a super-admin: anyone else may not
  * change a price, and a pack whose size they change loses its price until a super-admin sets it again.
  */
-export const buildProductUpdate = async (body, { canPrice, existing = null, userId = null, allowBlankPrice = false, requirePhoto = false }) => {
+export const buildProductUpdate = async (body, { canPrice, existing = null, userId = null, allowBlankPrice = false, requirePhoto = false, requireBrand = false }) => {
   const errors = {};
   const update = {};
 
@@ -56,7 +56,7 @@ export const buildProductUpdate = async (body, { canPrice, existing = null, user
   update.name = name;
 
   const groupId = body.stockGroupId ?? existing?.stockGroupId;
-  if (!groupId || !mongoose.isValidObjectId(groupId) || !(await StockGroup.exists({ _id: groupId }))) errors.stockGroupId = "Choose a product group.";
+  if (!groupId || !mongoose.isValidObjectId(groupId) || !(await StockGroup.exists({ _id: groupId }))) errors.stockGroupId = "Choose a product category.";
   else update.stockGroupId = groupId;
 
   const unitId = body.unitId ?? existing?.unitId;
@@ -75,14 +75,14 @@ export const buildProductUpdate = async (body, { canPrice, existing = null, user
   const brand = String(body.brand ?? existing?.brand ?? "").trim();
   if (brand.length > 80) errors.brand = "Keep the brand under 80 characters.";
   update.brand = brand;
+  // A typed brand clears "No brand". The product form must say one or the other; imports and kitchen requests may leave both out.
+  update.noBrand = !brand && Boolean(body.noBrand ?? existing?.noBrand ?? false);
+  if (requireBrand && !brand && !update.noBrand) errors.brand = "Enter the brand, or tick No brand.";
 
-  const code = String(body.productCode ?? existing?.productCode ?? "").trim();
-  if (code.length > 40) errors.productCode = "Keep the product code under 40 characters.";
-  else if (code) {
-    const clash = await StockItem.findOne({ productCode: { $regex: `^${escapeRegex(code)}$`, $options: "i" }, ...(existing ? { _id: { $ne: existing._id } } : {}) }).select("_id").lean();
-    if (clash) errors.productCode = "Another product already uses this code.";
-  }
-  update.productCode = code || undefined;
+  // Product code (Anand, 2026-11-17): made by the app, never typed. mkm_<name> when the product is first saved, then fixed (a rename
+  // or a price change keeps it). A product still without one (or with an older typed code) gets it here. body.productCode is ignored.
+  if (isProductCode(existing?.productCode)) update.productCode = existing.productCode;
+  else if (name) update.productCode = await uniqueProductCode(name, existing?._id);
 
   if (body.imageUrl !== undefined) update.imageUrl = String(body.imageUrl || "");
   // The form must carry a photo (kitchen staff pick by picture). Spreadsheet imports may leave it blank; those are flagged.
@@ -168,6 +168,32 @@ export const buildProductUpdate = async (body, { canPrice, existing = null, user
 };
 
 /** godownId count per stockItemId for kitchens holding more than zero of it. */
+/** "Basmati Rice (5 kg)" -> "mkm_basmati_rice_5_kg": lower case, every run of other characters one "_". Keep in step with
+ *  admin-web/src/pages/products/productForm.js (codeFromName), which shows the same code before a new product is saved. */
+export const codeFromName = (name) => {
+  const slug = String(name || "").toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+  return `mkm_${slug || "product"}`;
+};
+/** True for a code the app made (mkm_…); an older typed code (MKM-001) or none is not. */
+export const isProductCode = (code) => typeof code === "string" && /^mkm_[a-z0-9_]+$/.test(code);
+/** codeFromName, with _2, _3… when another product already has it (two names can make the same code). */
+export const uniqueProductCode = async (name, excludeId = null) => {
+  const base = codeFromName(name);
+  for (let n = 1; ; n += 1) {
+    const code = n === 1 ? base : `${base}_${n}`;
+    if (!(await StockItem.exists({ productCode: code, ...(excludeId ? { _id: { $ne: excludeId } } : {}) }))) return code;
+  }
+};
+/** Gives the app-made code to every product still without one, or with an older typed code (MKM-001 is replaced), oldest first.
+ *  Safe to run often: products that have one are left alone. */
+export const assignMissingProductCodes = async () => {
+  const missing = await StockItem.find({ productCode: { $not: /^mkm_[a-z0-9_]+$/ } }).sort({ createdAt: 1, _id: 1 }).select("_id name").lean();
+  for (const { _id, name } of missing) {
+    await StockItem.updateOne({ _id, productCode: { $not: /^mkm_[a-z0-9_]+$/ } }, { $set: { productCode: await uniqueProductCode(name, _id) } });
+  }
+  return missing.length;
+};
+
 /** Gives a Product ID to every product still without one (older products, bulk inserts), oldest first. Safe to run often. */
 export const assignMissingProductNos = async () => {
   const missing = await StockItem.find({ productNo: { $not: { $type: "string" } } }).sort({ createdAt: 1, _id: 1 }).select("_id").lean();
@@ -192,6 +218,7 @@ export const serializeProduct = (doc, holding = new Map()) => {
     name: doc.name,
     imageUrl: doc.imageUrl || "",
     brand: doc.brand || "",
+    noBrand: Boolean(doc.noBrand),
     productCode: doc.productCode || "",
     productNo: doc.productNo || "",
     itemType: doc.itemType || "stock",

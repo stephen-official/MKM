@@ -61,7 +61,7 @@ export const StoreStock = () => {
   const counts = useMemo(() => chipCounts(scoped, expiry), [scoped, expiry]);
   const list = useMemo(() => visibleRows(scoped, { query, filter, expiry }), [scoped, query, filter, expiry]);
   const groups = useMemo(() => [
-    { key: "group", legend: "Group", chip: "", options: facetOptions(rows, STOCK_FACETS.group) },
+    { key: "group", legend: "Category", chip: "", options: facetOptions(rows, STOCK_FACETS.group) },
     ...(showKitchen ? [{ key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(rows, STOCK_FACETS.kitchen) }] : []),
   ], [rows, showKitchen]);
   const chips = buildChips({ groups, multi: { group: filters.multi.group, kitchen: showKitchen ? filters.multi.kitchen : [] } });
@@ -71,7 +71,7 @@ export const StoreStock = () => {
   const exportColumns = [
     { label: "Item", value: (row) => row.stockItemId?.name || "Unknown item" },
     ...(showKitchen ? [{ label: "Kitchen", value: (row) => row.godownId?.name || "" }] : []),
-    { label: "Group", value: (row) => row.stockItemId?.stockGroupId?.name || "General" },
+    { label: "Category", value: (row) => row.stockItemId?.stockGroupId?.name || "General" },
     { label: "In stock", value: (row) => stockQuantityLabel(row.qtyBaseUnit, row.stockItemId, row.stockItemId?.unitId?.symbol || "") },
     { label: "Status", value: (row) => HEALTH[stockHealth(row)].label },
     { label: "Use first", value: (row) => { const days = expiry.get(expiryKey(row)); return days === undefined ? "" : daysLeftLabel(days); } }
@@ -114,7 +114,7 @@ export const StoreStock = () => {
                   <tr>
                     <th scope="col">Item</th>
                     {showKitchen && <th scope="col">Kitchen</th>}
-                    <th scope="col">Group</th>
+                    <th scope="col">Category</th>
                     <th scope="col">In stock</th>
                     <th scope="col">Status</th>
                     <th scope="col">Use first</th>

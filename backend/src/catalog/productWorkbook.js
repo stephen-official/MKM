@@ -36,7 +36,8 @@ export const PACK_SLOTS = 1;
 export const PRODUCT_COLUMNS = [
   { key: "productNo", header: "Product ID", note: "Filled in by the app. Do not change. Blank = new product.", width: 13, locked: true },
   { key: "name", header: "Name *", note: "Required. The product name kitchens see.", width: 28 },
-  { key: "group", header: "Product group *", note: "Required. Pick one, or type a new group name.", width: 24, list: "groups", open: true },
+  // The heading was "Product group *" until 2026-11-17; templates downloaded before then still upload (`aliases`).
+  { key: "group", header: "Product category *", aliases: ["Product group *"], note: "Required. Pick one, or type a new category name.", width: 24, list: "groups", open: true },
   { key: "unit", header: "Unit *", note: "Required. The unit kitchens count it in.", width: 10, list: "units" },
   { key: "itemType", header: "Type", note: "Stock, or Daily use (used up as it comes: milk, bread).", width: 12, list: "itemType" },
   { key: "kind", header: "Food or non-food *", note: "Required. Food needs veg mark and storage too.", width: 14, list: "kind" },
@@ -110,7 +111,7 @@ export const rowToProduct = (row) => {
 /** True when the row has nothing in it (the notes row and empty rows are skipped). */
 export const isBlankRow = (row) => PRODUCT_COLUMNS.every((_, index) => cell(row.getCell(index + 1).value) === "");
 /** The headings must match exactly: an older layout is refused instead of read into the wrong fields. */
-export const headersMatch = (sheet) => HEADERS.every((header, index) => cell(sheet.getRow(1).getCell(index + 1).value) === header);
+export const headersMatch = (sheet) => PRODUCT_COLUMNS.every((column, index) => [column.header, ...(column.aliases || [])].includes(cell(sheet.getRow(1).getCell(index + 1).value)));
 /** Row 2 is the notes row when it still carries the notes; someone may have deleted it. */
 export const isNotesRow = (row) => cell(row.getCell(COLUMN_INDEX.name).value) === PRODUCT_COLUMNS[COLUMN_INDEX.name - 1].note;
 export const DATA_FIRST_ROW = FIRST_ROW;

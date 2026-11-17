@@ -67,7 +67,7 @@ export const ConsumptionDetail = ({
         <thead>
           <tr>
             <th scope="col">Stock item</th>
-            <th scope="col">Stock group</th>
+            <th scope="col">Category</th>
             <th scope="col" style={{ textAlign: "right" }}>Quantity</th>
           </tr>
         </thead>

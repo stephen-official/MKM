@@ -28,7 +28,10 @@ export function useConfirm() {
     <ConfirmDialog
       title={state.title || "Are you sure?"}
       message={state.message}
+      details={state.details}
       confirmLabel={state.confirmLabel}
+      confirmIcon={state.confirmIcon}
+      cancel={state.cancel !== false}
       variant={state.variant}
       onCancel={() => settle(false)}
       onConfirm={() => settle(true)}

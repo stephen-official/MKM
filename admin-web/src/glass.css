@@ -41,6 +41,8 @@
 .ks-search:focus-within { box-shadow: 0 0 0 1px rgba(170,186,210,.32), inset 0 1px 0 #fff, 0 0 0 4px rgba(255,255,255,.6), 0 0 0 5px rgba(150,172,206,.55); }
 .ks-search input, .ks-search input[type="search"] { min-width: 0; flex: 1; padding: 0; color: var(--ink-2); background: transparent; border: 0; border-radius: 0; outline: 0; box-shadow: none; font: inherit; font-size: 14px; }
 .ks-search input::placeholder { color: var(--muted-2); font-weight: 300; }
+/* Chrome and Safari add their own clear cross to search boxes; ours (the button after the box) is the only one shown. */
+.ks-search input[type="search"]::-webkit-search-cancel-button, .ks-search input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
 .ks-search > button { display: grid; width: 32px; height: 32px; padding: 0; place-items: center; color: var(--muted-2); background: transparent; border: 0; border-radius: 50%; box-shadow: none; }
 .ks-controls { padding: 10px; display: grid; gap: 10px; }
 .ks-filters { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -52,19 +54,19 @@
 .ks-filter:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 /* ---- the app header (kitchen .kitchen-header) ---------------------------- */
-.app-header { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 76px; padding: max(12px, env(safe-area-inset-top)) var(--page-gutter) 12px; color: var(--ink-2); background: var(--nav-glass-bg); border: 1px solid var(--glass-border); border-top: 0; border-radius: 0 0 var(--radius-glass) var(--radius-glass); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--glass-outline), 0 8px 24px rgba(30, 52, 92, 0.06); -webkit-backdrop-filter: var(--nav-glass-blur); backdrop-filter: var(--nav-glass-blur); }
+.app-header { position: relative; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 76px; padding: max(12px, env(safe-area-inset-top)) var(--page-gutter) 12px; color: var(--ink-2); background: transparent; border: 0; border-radius: 0; box-shadow: none; } /* flat on the page, no glass (Anand, 2026-11-17) */
 .app-header__brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-align: left; }
 .app-header__brand:hover { color: inherit; }
-.app-header__mark { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; overflow: hidden; color: #4a5c7a; background: rgba(255, 255, 255, 0.72); border: 1px solid rgba(166, 182, 206, 0.55); border-radius: 50%; box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(30, 52, 92, 0.06); }
+.app-header__mark { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; overflow: hidden; color: #4a5c7a; background: transparent; border: 0; border-radius: 50%; box-shadow: none; }
 .app-header__mark img { width: 30px; height: 30px; object-fit: contain; }
 .app-header__identity { min-width: 0; }
 .app-header__organization { margin: 0 0 2px; overflow: hidden; color: var(--muted-2); font-size: 11px; font-weight: 500; line-height: 1.25; letter-spacing: 0.14em; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
 .app-header__title { min-width: 0; margin: 0; overflow: hidden; color: var(--ink-2); font-size: clamp(15px, 4.2vw, 17px); font-weight: 400; line-height: 1.2; letter-spacing: -0.01em; text-overflow: ellipsis; white-space: nowrap; }
 .app-header__actions { display: flex; flex: none; align-items: center; gap: 10px; }
-.app-header__action { position: relative; display: grid; width: 44px; height: 44px; padding: 0; place-items: center; color: var(--ink-2); background: var(--btn-glass-bg); border: 1px solid var(--glass-border); border-radius: 50%; box-shadow: 0 0 0 1px var(--btn-glass-line), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(170, 186, 210, 0.25), 0 4px 12px rgba(30, 52, 92, 0.07); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-header__action { position: relative; display: grid; width: 44px; height: 44px; padding: 0; place-items: center; color: var(--ink-2); background: transparent; border: 1px solid rgba(150, 172, 206, 0.55); border-radius: 50%; box-shadow: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .app-header__action:hover:not(:disabled) { color: var(--blue-deep); background: var(--blue-soft); }
 .app-header__action:disabled { cursor: default; opacity: 0.5; }
-.app-header__action:focus-visible { outline: none; color: var(--blue-deep); box-shadow: 0 0 0 1px var(--btn-glass-line), inset 0 1px 0 #fff, 0 0 0 4px rgba(255,255,255,.6), 0 0 0 5px rgba(150,172,206,.55); }
+.app-header__action:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; color: var(--blue-deep); }
 
 /* ---- the bottom tabs (kitchen .kitchen-bottom-nav) -----------------------
    Phone: a floating glass pill above the content with four tabs; the active tab sits on a glass bubble that
@@ -92,9 +94,9 @@
   .app-header__actions { gap: 0; }
 }
 
-/* Laptop (a mouse is present): the floating header; the side menu becomes a slim icon rail (below). */
+/* Laptop (a mouse is present): the header sits flat on the page (no card); the side menu becomes a slim icon rail (below). */
 @media (min-width: 1024px) {
-  .app-header { position: static; width: auto; height: 72px; min-height: 0; margin: 22px 28px 0; padding: 0 14px; border: 1px solid var(--glass-border); border-radius: var(--radius-glass); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(170,186,210,.25), 0 0 0 1px var(--glass-outline), var(--glass-shadow); }
+  .app-header { position: static; width: auto; height: 72px; min-height: 0; margin: 22px 28px 0; padding: 0 14px; }
 }
 .app-header__lead { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
@@ -102,6 +104,8 @@
    Phone / touch: a drawer from the left, opened by the header's Menu button.
    Laptop with a mouse: a slim icon rail (76px) that widens to 232px over the page while the mouse or keyboard
    focus is on it. Groups fold open to show their tabs; the Super admin section comes last. */
+/* Phones: the track around the menu takes no room; the menu is the slide-in drawer. */
+.side-menu-track { display: contents; }
 .side-menu { position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; display: flex; flex-direction: column; gap: 4px; width: min(320px, 86vw); padding: max(14px, env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom, 0px)); overflow-x: hidden; overflow-y: auto; color: var(--ink-2); background: var(--nav-glass-bg); border: 1px solid var(--glass-border); border-left: 0; border-radius: 0 var(--radius-glass) var(--radius-glass) 0; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--glass-outline), 0 16px 40px rgba(30, 52, 92, 0.2); -webkit-backdrop-filter: var(--nav-glass-blur); backdrop-filter: var(--nav-glass-blur); transform: translateX(-105%); visibility: hidden; }
 .side-menu--open { transform: none; visibility: visible; }
 .side-menu__backdrop { position: fixed; z-index: 55; inset: 0; display: block; min-height: 0; padding: 0; background: rgba(30, 52, 92, 0.28); border: 0; border-radius: 0; box-shadow: none; opacity: 0; visibility: hidden; }
@@ -138,7 +142,11 @@
 
 @media (min-width: 1024px) and (hover: hover) {
   .app-header__menu, .side-menu__backdrop, .side-menu__top, .app-nav { display: none; }
-  .side-menu { top: 128px; bottom: auto; left: 28px; width: 76px; max-height: calc(100vh - 150px); padding: 8px; border-left: 1px solid var(--glass-border); border-radius: var(--radius-glass); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(170,186,210,.25), 0 0 0 1px var(--glass-outline), var(--glass-shadow); transform: none; visibility: visible; }
+  /* The rail rides up with the page (no script, no lag) and then holds 22px from the top: a strip from just under the header
+     (22px margin + 72px header + 34px gap = 128px) down the page, with the rail sticky inside it. */
+  .layout { position: relative; }
+  .side-menu-track { position: absolute; z-index: 60; top: 128px; bottom: 22px; left: 28px; display: block; pointer-events: none; }
+  .side-menu { position: sticky; top: 22px; bottom: auto; left: auto; pointer-events: auto; width: 76px; max-height: calc(100vh - 44px); padding: 8px; border-left: 1px solid var(--glass-border); border-radius: var(--radius-glass); box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(170,186,210,.25), 0 0 0 1px var(--glass-outline), var(--glass-shadow); transform: none; visibility: visible; }
   .side-menu:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"])) { width: 232px; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px var(--glass-outline), 0 18px 44px rgba(30, 52, 92, 0.18); }
   /* Narrow: icons only, a thin rule where a section title would be, and no folded tabs. */
   .side-menu:not(:is(:hover, :has(:focus-visible), :has(.kitchen-pick [aria-expanded="true"]))) .side-menu__title { height: 1px; margin: 8px 14px; overflow: hidden; color: transparent; background: var(--glass-border); }
@@ -173,6 +181,6 @@
 }
 /* Plain white where the browser cannot blur what is behind a panel. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .kg-glass, .app-header, .app-nav, .section-nav, .kg-btn, .kg-chip, .kg-float { background: #fff; }
+  .kg-glass, .app-nav, .section-nav, .kg-btn, .kg-chip, .kg-float { background: #fff; }
   .kg-row { background: #fff; }
 }

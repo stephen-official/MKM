@@ -76,7 +76,7 @@ export const TransferStockPage = () => {
       setGodowns(gRes.data || []);
       setStockGroups(grpRes.data || []);
     } catch (error) {
-      showToast(errorMessage(error, "Failed to load godowns and stock groups"), "error");
+      showToast(errorMessage(error, "Failed to load godowns and categories"), "error");
     }
   }, [showToast]);
 
@@ -250,7 +250,7 @@ export const TransferStockPage = () => {
     });
 
     const columns = [...godownColumns];
-    const header = ["S.No", "Stock Item", "Group", "Unit", ...columns, "TOTAL"];
+    const header = ["S.No", "Stock Item", "Category", "Unit", ...columns, "TOTAL"];
     const rowsFor = (bucket) =>
       Object.values(bucket).map((item, i) => [
         i + 1, item.name, item.group, item.unit, ...columns.map((g) => item.godowns[g] || 0), item.total
@@ -342,9 +342,9 @@ export const TransferStockPage = () => {
               </Select>
             </FormField>
 
-            <FormField label="Stock group" style={{ flex: "1 1 150px" }}>
+            <FormField label="Category" style={{ flex: "1 1 150px" }}>
               <Select value={form.stockGroupId} disabled={submitting} onChange={(e) => { setItemSearch(""); patchForm({ stockGroupId: e.target.value, stockItemId: "" }); }}>
-                <option value="">All groups</option>
+                <option value="">All categories</option>
                 {stockGroups.map((grp) => <option key={grp._id} value={grp._id}>{grp.name}</option>)}
               </Select>
             </FormField>
@@ -455,7 +455,7 @@ export const TransferStockPage = () => {
               <thead>
                 <tr>
                   <th scope="col">Item</th>
-                  <th scope="col">Stock group</th>
+                  <th scope="col">Category</th>
                   <th scope="col" style={{ textAlign: "right" }}>Quantity</th>
                 </tr>
               </thead>

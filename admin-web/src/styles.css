@@ -138,8 +138,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
    Header on top, one scrolling main area under it (pages size their panes to it), the nav floating
    over everything (glass.css): four tabs in a pill at the bottom of a phone, the side menu (drawer, or icon rail on a laptop). */
 
-.layout { display: flex; flex-direction: column; height: 100svh; overflow: hidden; }
-.layout-main { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: var(--page-bottom-space); }
+/* The whole page scrolls, header included (Anand, 2026-11-17: the header is not fixed at the top). */
+.layout { display: flex; flex-direction: column; min-height: 100svh; }
+.layout-main { flex: 1; min-width: 0; padding-bottom: var(--page-bottom-space); }
 /* With the slim icon rail (a mouse is present) the page keeps clear of the 76px rail; the widened rail overlays it. */
 @media (min-width: 1024px) and (hover: hover) {
   .layout-main { padding-left: 132px; padding-bottom: 0; }
@@ -277,6 +278,22 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 }
 .workflow-workspace__nav > strong { display: none; }
 .workflow-workspace__nav .tabs { width: min(100%, 560px); }
+/* A workspace marked `tabsRight` (navItems) puts its tab strip on the right, above the page's own buttons. */
+.workflow-workspace__nav--right { justify-content: flex-end; }
+.workflow-workspace__nav--right .tabs { width: fit-content; max-width: 100%; }
+/* Wider than a phone, the tabs sit on the heading's line (top right); the heading is nudged down to the middle of the tab strip.
+   On phones the tab strip stays above the heading. */
+@media (min-width: 701px) {
+  .workflow-workspace--tabs-right { position: relative; }
+  .workflow-workspace--tabs-right > .workflow-workspace__nav { position: absolute; z-index: 2; top: 0; right: 0; max-width: 60%; }
+  .workflow-workspace--tabs-right > .workflow-workspace__nav + .workflow-workspace__page .page-bar { padding-top: var(--page-top-space); }
+  /* Two rows: the heading (the tab strip floats on its right), then anything the page puts in the heading on the left, level
+     with its buttons on the right. 380px keeps the heading clear of the tab strip. */
+  .workflow-workspace--tabs-right .page-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "body actions"; align-items: center; gap: 12px 20px; }
+  .workflow-workspace--tabs-right .page-bar__title { grid-area: title; max-width: calc(100% - 380px); padding-top: 8px; }
+  .workflow-workspace--tabs-right .page-bar__body { grid-area: body; min-width: 0; }
+  .workflow-workspace--tabs-right .page-bar__actions { grid-area: actions; margin-left: 0; }
+}
 .workflow-workspace__nav + .workflow-workspace__page .page-bar { padding-top: 18px; }
 /* Pages that render their blocks straight into the workspace (Users, Feature visibility, Schedules) get the page gutter here. */
 .workflow-workspace__page > :is(.banner, .tabs, .card, .exec-filters, .empty-state, .loading-state, .table-wrap), .layout-main > .banner { margin-inline: var(--page-gutter); }
@@ -597,7 +614,7 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .shelf-bar__fill { display: block; height: 100%; background: var(--shelf); border-radius: 999px; transition: width .3s var(--ease-glass); }
 .shelf-bar small { font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
 
-/* ---- stock alert strip (components/StockAlertStrip.jsx) ---- */
+/* ---- alert strip under the header (components/IssueAlertStrip.jsx) ---- */
 .alert-strip { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 9px 14px; font-size: 13px; color: var(--st-soon-fg); background: var(--tint-warm); border: 1px solid var(--glass-border); border-radius: 999px; box-shadow: 0 0 0 1px var(--st-soon-line); }
 .alert-strip__item { color: var(--ink-2); text-decoration: none; }
 .alert-strip__item strong { font-weight: 600; }
@@ -629,3 +646,26 @@ button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; tran
 .danger-zone p { margin: 0; font-size: 13px; color: var(--ink-2); }
 .danger-zone .danger-zone__why { font-weight: 500; color: var(--st-expired-fg); }
 .confirm-message { white-space: pre-line; }
+
+/* Round icon-only buttons (Products header, TableExport iconOnly). The name in data-tip shows below on hover or keyboard focus. */
+.icon-tip { position: relative; width: 42px; min-width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 50%; }
+.icon-tip::after { content: attr(data-tip); position: absolute; z-index: 40; top: calc(100% + 8px); left: 50%; padding: 5px 10px; color: #fff; background: var(--blue-deep); border-radius: 8px; box-shadow: 0 4px 12px rgba(35,74,126,.25); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, -4px); transition: opacity .12s ease, transform .12s ease; }
+.icon-tip:hover::after, .icon-tip:focus-visible::after { opacity: 1; transform: translate(-50%, 0); }
+/* While its name shows, the button rises above what follows (the search box), so the name is never hidden behind it. */
+.icon-tip:hover, .icon-tip:focus-visible { z-index: 50; }
+@media (prefers-reduced-motion: reduce) { .icon-tip::after { transition: none; } }
+/* icon-tip--up: the name shows above the button (for buttons at the bottom of a scrolling panel, where below would be cut off). */
+.icon-tip--up::after { top: auto; bottom: calc(100% + 8px); transform: translate(-50%, 4px); }
+.icon-tip--up:hover::after, .icon-tip--up:focus-visible::after { transform: translate(-50%, 0); }
+/* The last icon in a page's heading row sits at the right edge of the screen: its word opens leftwards (lined up with the button's
+   right edge) so a long one, like "Request for a kitchen", is never cut off by the window. */
+@media (min-width: 701px) { /* on phones the heading's buttons sit on the left, so the word stays centred there */
+  .page-bar__actions > .icon-tip:last-child::after { left: auto; right: 0; transform: translate(0, -4px); }
+  .page-bar__actions > .icon-tip:last-child:hover::after, .page-bar__actions > .icon-tip:last-child:focus-visible::after { transform: translate(0, 0); }
+}
+/* Confirm popup: what will happen, as a short list under the message (ConfirmDialog `details`). */
+.confirm-details { display: grid; gap: 6px; margin: 10px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 13.5px; line-height: 1.45; }
+/* A popup whose buttons are round icons centres them, so their words have room on both sides (text-button popups are unchanged). */
+.modal-actions:has(> .icon-tip) { justify-content: center; }
+/* Round icons keep their size on phones too (the phone rule above stretches popup buttons to fill the bar). */
+.modal-actions:has(> .icon-tip) > .icon-tip { flex: 0 0 auto; }

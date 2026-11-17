@@ -7,7 +7,8 @@ import { Check, ChevronDown, Minus } from "lucide-react";
  * `onPick(name)` chooses a name, `onOther()` switches the row to typing, `onRemove(name)` deletes a custom name.
  * The product group picker reuses it: no built-ins, no divider, its own wording, and a minus only where `canRemove(name)` allows.
  */
-export function PackNameSelect({ id, value, builtIns, customs, invalid, onPick, onOther, onRemove,
+/* `firstOption` { label, selected, onPick }: an entry above the names (Packaging's "Individual"); while selected, the button shows it. */
+export function PackNameSelect({ id, value, builtIns, customs, invalid, onPick, onOther, onRemove, firstOption,
   customsLabel = "Added by you", otherLabel = "Other… type a new name", removeLabel = "Delete pack name", canRemove = () => true }) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
@@ -40,11 +41,18 @@ export function PackNameSelect({ id, value, builtIns, customs, invalid, onPick, 
   return (
     <div className="pack-name" ref={root}>
       <button type="button" id={id} className="pack-name__button" aria-haspopup="listbox" aria-expanded={open} aria-invalid={invalid || undefined} onClick={() => setOpen((o) => !o)}>
-        <span className={value ? "" : "pack-name__placeholder"}>{value || "Choose…"}</span>
+        {firstOption?.selected ? <span>{firstOption.label}</span> : <span className={value ? "" : "pack-name__placeholder"}>{value || "Choose…"}</span>}
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       {open && (
         <ul role="listbox" aria-labelledby={id} className="pack-name__list">
+          {firstOption && (
+            <li className="pack-name__row">
+              <button type="button" role="option" aria-selected={Boolean(firstOption.selected)} className="pack-name__option" onClick={() => { firstOption.onPick(); setOpen(false); }}>
+                <span>{firstOption.label}</span>{firstOption.selected && <Check size={15} aria-hidden="true" />}
+              </button>
+            </li>
+          )}
           {builtIns.map((name) => row(name, false))}
           {customsLabel && customs.length > 0 && <li className="pack-name__divider" role="presentation">{customsLabel}</li>}
           {customs.map((name) => row(name, canRemove(name)))}

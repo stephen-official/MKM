@@ -126,7 +126,7 @@ reportRoutes.get("/:entity/export/excel/:id", adminOnly, asyncRoute(async (req, 
     sheet.addRow([]);
 
     sheet.addRow(["STOCK ITEMS LIST"]).font = { bold: true, size: 12 };
-    const itemHeaderRow = sheet.addRow(["Item Name", "Group", "Qty", "Unit", "Price/Unit", "Total"]);
+    const itemHeaderRow = sheet.addRow(["Item Name", "Category", "Qty", "Unit", "Price/Unit", "Total"]);
     itemHeaderRow.font = { bold: true };
     itemHeaderRow.eachCell(c => c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } });
 

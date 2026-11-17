@@ -244,7 +244,7 @@ export const StockDistributionPage = () => {
   // The standard Export on the open record: the same lines and columns the old "Export amount" wrote (minus the S.No column).
   const exportColumns = [
     { label: "Item", value: (a) => getStockDetails(a.stockItemId).name },
-    { label: "Group", value: (a) => getStockDetails(a.stockItemId).group },
+    { label: "Category", value: (a) => getStockDetails(a.stockItemId).group },
     { label: "Destination", value: (a) => getGodownName(a.godownId) },
     { label: "Packaging", value: (a) => a.packName || getStockDetails(a.stockItemId).unit },
     { label: "Pack Quantity", value: (a) => a.packQuantity || "", type: "number" },
@@ -263,7 +263,7 @@ export const StockDistributionPage = () => {
         const godownName = getGodownName(a.godownId);
         const row = itemMap[details.name] || (itemMap[details.name] = {
           "Stock Item": details.name,
-          "Stock Group": details.group,
+          "Category": details.group,
           "Unit Price": a.unitPrice || 0,
           Units: details.unit,
           "Total Quantity": 0,
@@ -370,7 +370,7 @@ export const StockDistributionPage = () => {
                 <DataTable>
                   <thead>
                     <tr>
-                      <th scope="col">Item &amp; group</th>
+                      <th scope="col">Item &amp; category</th>
                       <th scope="col">Destination</th>
                       <th scope="col">Quantity</th>
                       <th scope="col">Amount</th>

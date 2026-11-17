@@ -128,7 +128,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const pivotShown = showAll ? pivotRows : pivotRows.slice(0, ROW_LIMIT);
   const shownCount = pivoted ? pivotRows.length : activeStocks.length;
   const groupOptions = useMemo(() => [
-    { key: "group", legend: "Product group", chip: "", options: facetOptions(pivoted ? uniqueProducts(stocks) : stocks, STOCK_FACETS.group) },
+    { key: "group", legend: "Product category", chip: "", options: facetOptions(pivoted ? uniqueProducts(stocks) : stocks, STOCK_FACETS.group) },
     ...(showKitchen && !pivoted ? [{ key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(stocks, STOCK_FACETS.kitchen, (id) => godowns.find((g) => String(g._id) === id)?.name || id) }] : []),
   ], [stocks, godowns, showKitchen, pivoted]);
   const chips = buildChips({ groups: groupOptions, multi: { group: filters.multi.group, kitchen: pivoted ? [] : filters.multi.kitchen } });
@@ -177,7 +177,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const exportColumns = [
     { label: "Godown", value: (it) => it.godownId?.name || "N/A" },
     { label: "Item", value: (it) => it.stockItemId?.name || "N/A" },
-    { label: "Stock Group", value: (it) => it.stockItemId?.stockGroupId?.name || "General" },
+    { label: "Category", value: (it) => it.stockItemId?.stockGroupId?.name || "General" },
     { label: "Current Qty", value: (it) => it.qtyBaseUnit, type: "number" },
     { label: "Unit", value: (it) => it.stockItemId?.unitId?.symbol || "" },
     { label: "Threshold", value: (it) => it.thresholdBaseUnit || 0, type: "number" },
@@ -188,7 +188,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   // Side by side, the file is the same table: a column of quantity (in the product's unit) per kitchen, then Combined.
   const pivotExportColumns = [
     { label: "Product", value: (entry) => entry.name },
-    { label: "Stock Group", value: (entry) => entry.group },
+    { label: "Category", value: (entry) => entry.group },
     { label: "Unit", value: (entry) => entry.product?.unitId?.symbol || "" },
     ...pivotColumns.map((kitchen) => ({ label: kitchen.name, type: "number", value: (entry) => entry.cells.get(String(kitchen._id))?.qtyBaseUnit ?? "" })),
     { label: "Combined", type: "number", value: (entry) => entry.total }
@@ -204,7 +204,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
       if (!itemMap[itemId]) {
         itemMap[itemId] = {
           "Stock Item": it.stockItemId?.name || "Unknown Item",
-          "Stock Group": it.stockItemId?.stockGroupId?.name || "General",
+          "Category": it.stockItemId?.stockGroupId?.name || "General",
           Units: it.stockItemId?.unitId?.symbol || "",
           ...Object.fromEntries(godownNames.map((name) => [name, 0]))
         };
@@ -416,7 +416,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
             <Tabs label="Stock filter" value={filter} onChange={setFilter} items={CHIPS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
           </div>
           <ListToolbar
-            search={{ value: filters.query, onChange: filters.setQuery, label: "Search item or group", placeholder: "Search item or group..." }}
+            search={{ value: filters.query, onChange: filters.setQuery, label: "Search item or category", placeholder: "Search item or category..." }}
             groups={groupOptions} multi={filters.multi} onToggle={filters.toggle}
             chips={chips} onRemoveChip={filters.removeChip} activeCount={chips.length} filtered={filters.filtered} onClearAll={filters.clearAll}
             shown={shownCount} total={counts[filter]} loading={loading && stocks.length === 0}>

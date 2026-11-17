@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  emptyProductForm, formFromProduct, hasMoreDetails, missingText, newPack, packSummary, payloadFromForm, unitPriceFromPack, validateProductForm
+  codeFromName, emptyProductForm, firstPackPatch, formFromProduct, missingText, newPack, packSummary, payloadFromForm, unitPriceFromPack, validateProductForm
 } from "./productForm.js";
 import { foodSafetySummary, toggleAllergen } from "./foodSafety.js";
 
-const filled = (extra = {}) => ({ ...emptyProductForm(), imageUrl: "https://img.test/rice.jpg", name: "Rice", stockGroupId: "g1", unitId: "u1", pricePerUnit: "60", kind: "food", vegMark: "veg", storage: "room", allergens: ["none"], ...extra });
+const filled = (extra = {}) => ({ ...emptyProductForm(), imageUrl: "https://img.test/rice.jpg", name: "Rice", noBrand: true, stockGroupId: "g1", unitId: "u1", pricePerUnit: "60", kind: "food", vegMark: "veg", storage: "room", allergens: ["none"], ...extra });
 
 describe("product form", () => {
   it("requires a price only from a super-admin", () => {
@@ -39,7 +39,7 @@ describe("product form", () => {
     expect(validateProductForm(filled({ soldInPacks: true }), { canPrice: true }).packs).toBeTruthy();
     const packs = [{ ...newPack(), name: "Bag", size: "25", price: "" }, { ...newPack(), name: "bag", size: "0", price: "10" }];
     const errors = validateProductForm(filled({ soldInPacks: true, packs }), { canPrice: true });
-    expect(errors.packList[0]).toEqual({ price: "Enter the pack price." });
+    expect(errors.packList[0]).toEqual({ price: "Enter the price of one pack." });
     expect(errors.packList[1]).toEqual({ name: "Use a different name.", size: "Enter the pack size." });
     const sack = payloadFromForm(filled({ soldInPacks: true, packs: [{ ...newPack(), name: "sack", size: "50", price: "900" }] }), { canPrice: true });
     expect(sack.packs[0].name).toBe("Sack");
@@ -67,12 +67,11 @@ describe("product form", () => {
     expect(formFromProduct({ name: "Milk", unitSymbol: "L" }, { units: [{ _id: "u2", symbol: "L" }] }).unitId).toBe("u2");
   });
 
-  it("opens the More details fold only when something is in it", () => {
-    expect(hasMoreDetails(emptyProductForm())).toBe(false);
-    expect(hasMoreDetails(filled({ brand: "Tata" }))).toBe(true);
-    expect(hasMoreDetails(filled())).toBe(false);
-    expect(hasMoreDetails(filled({ itemType: "daily_use" }))).toBe(true);
-    expect(hasMoreDetails(filled({ defaultThreshold: "5" }))).toBe(true);
+  it("needs a brand or No brand ticked; a typed brand wins over the tick", () => {
+    expect(validateProductForm(filled({ noBrand: false }), { canPrice: true })).toEqual({ brand: "Enter the brand, or tick No brand." });
+    expect(validateProductForm(filled({ noBrand: false, brand: "Tata" }), { canPrice: true })).toEqual({});
+    expect(payloadFromForm(filled({ brand: "Tata", noBrand: true }), { canPrice: false }).noBrand).toBe(false);
+    expect(formFromProduct({ name: "Onion", noBrand: true }).noBrand).toBe(true);
   });
 
   it("describes packs, missing details, the food-safety facts and the unit price a pack implies", () => {
@@ -92,5 +91,19 @@ describe("product form", () => {
     expect(foodSafetySummary({})).toBe("");
     expect(unitPriceFromPack({ size: "25", price: "1450" })).toBe(58);
     expect(unitPriceFromPack({ size: "25", price: "" })).toBeNull();
+  });
+  it("one Price box for a packed product: the first pack's price, and the price per unit worked out from it", () => {
+    const form = { pricePerUnit: "50", packs: [{ key: 1, name: "Bag", size: "25", price: "" }, { key: 2, name: "Tin", size: "5", price: "300" }] };
+    const priced = firstPackPatch(form, { price: "1400" });
+    expect(priced.pricePerUnit).toBe("56");
+    expect(priced.packs.map((p) => p.price)).toEqual(["1400", "300"]);
+    expect(firstPackPatch({ ...form, ...priced }, { size: "30" }).pricePerUnit).toBe("46.67");
+    expect(firstPackPatch(form, { size: "" })).not.toHaveProperty("pricePerUnit");
+  });
+  it("shows the product code the server will make from the name (same rule as the server)", () => {
+    expect(codeFromName("Basmati Rice (5 kg)")).toBe("mkm_basmati_rice_5_kg");
+    expect(codeFromName("  Toor Dal ")).toBe("mkm_toor_dal");
+    expect(codeFromName("")).toBe("mkm_product");
+    expect(payloadFromForm({ ...emptyProductForm(), productCode: "typed" }, { canPrice: false })).not.toHaveProperty("productCode");
   });
 });

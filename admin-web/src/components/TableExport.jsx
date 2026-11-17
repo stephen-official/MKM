@@ -106,13 +106,20 @@ function ExportDialog({ name, columns, rows, loadRows, count, filters, onClose }
   );
 }
 
-export default function TableExport({ name, columns, rows, loadRows, count, filters = [], disabled = false, label = "Export", className }) {
+/* `iconOnly`: a round download icon whose name (label) shows on hover or focus (.icon-tip in styles.css); off by default. */
+export default function TableExport({ name, columns, rows, loadRows, count, filters = [], disabled = false, label = "Export", className, iconOnly = false }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="ghost" className={className} disabled={disabled} onClick={() => setOpen(true)}>
-        <Download size={14} aria-hidden="true" /> {label}
-      </Button>
+      {iconOnly ? (
+        <Button variant="ghost" className={["icon-tip", className].filter(Boolean).join(" ")} aria-label={label} data-tip={label} disabled={disabled} onClick={() => setOpen(true)}>
+          <Download size={18} aria-hidden="true" />
+        </Button>
+      ) : (
+        <Button size="sm" variant="ghost" className={className} disabled={disabled} onClick={() => setOpen(true)}>
+          <Download size={14} aria-hidden="true" /> {label}
+        </Button>
+      )}
       {open && <ExportDialog name={name} columns={columns} rows={rows} loadRows={loadRows} count={count} filters={filters} onClose={() => setOpen(false)} />}
     </>
   );
