@@ -107,7 +107,7 @@ export const SUPER_WORKSPACE_NAV = [
   },
   { label: "Executive Report", path: "/executive-report", icon: Gauge, section: "Super admin" },
   {
-    // `flat`: the side menu lists these tabs directly (Users, Feature visibility…) instead of folding them under one entry.
+    // `flat`: the side menu lists these tabs directly (Users, Feature visibility…) instead of one entry for the group.
     label: "Administration", path: "/administration", icon: Settings, section: "Super admin", superOnly: true, flat: true,
     tabs: [
       { label: "Users", slug: "users", route: "/users", icon: Users },

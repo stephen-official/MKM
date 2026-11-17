@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { ChevronDown, LogOut, Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import logo from "../mkmLogo.png";
 import { phoneTabs } from "../features/featureNav.js";
 import { KitchenSelector } from "./KitchenSelector.jsx";
@@ -10,14 +10,15 @@ import { KitchenRequiredPrompt } from "./KitchenRequiredPrompt.jsx";
    brand and Log out. Navigation is the side menu (Anand, 2026-11-14, copied from HungerHunt's layout):
    - laptop: a slim icon rail that widens when the mouse (or keyboard focus) is on it;
    - phone: a Menu button in the header opens it as a drawer, and a floating pill keeps four tabs at the bottom.
-   Groups (Master data, Purchasing…) fold open to show their tabs; the Super admin section sits at the end. */
+   Each group (Master data, Purchasing…) is one link to its page, whose own tab strip holds its tabs (Anand, 2026-11-18: no folding
+   groups); the Super admin section sits at the end. */
 
 const isInside = (pathname, path) => pathname === path || pathname.startsWith(`${path}/`);
 
-const MenuLink = ({ to, label, icon: Icon, hiddenFromAdmins, child = false }) => (
+const MenuLink = ({ to, label, icon: Icon, hiddenFromAdmins }) => (
   <NavLink
     to={to}
-    className={({ isActive }) => `side-menu__link${child ? " side-menu__link--child" : ""}${isActive ? " side-menu__link--active" : ""}`}
+    className={({ isActive }) => `side-menu__link${isActive ? " side-menu__link--active" : ""}`}
     title={hiddenFromAdmins ? `${label} (hidden from admins)` : label}
   >
     {Icon && (
@@ -31,40 +32,7 @@ const MenuLink = ({ to, label, icon: Icon, hiddenFromAdmins, child = false }) =>
   </NavLink>
 );
 
-/* One entry with tabs: the title opens the group's first tab, the chevron folds it. The group holding the
-   current page starts open; a fold the person made by hand wins over that. */
-const MenuGroup = ({ item, pathname, folds, onFold }) => {
-  const active = isInside(pathname, item.path);
-  const open = folds[item.path] ?? active;
-  const Icon = item.icon;
-  return (
-    <div className={`side-menu__group${open ? " side-menu__group--open" : ""}`}>
-      <div className="side-menu__group-head">
-        <MenuLink to={item.path} label={item.label} icon={Icon} hiddenFromAdmins={item.hiddenFromAdmins} />
-        <button
-          type="button"
-          className="side-menu__fold"
-          aria-expanded={open}
-          aria-label={`${open ? "Fold" : "Open"} ${item.label}`}
-          onClick={() => onFold(item.path, !open)}
-        >
-          <ChevronDown size={16} aria-hidden="true" />
-        </button>
-      </div>
-      {open && (
-        <div className="side-menu__children">
-          {item.tabs.map((tab) => (
-            <MenuLink key={tab.slug} to={`${item.path}/${tab.slug}`} label={tab.label} child />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const SideMenu = ({ sections, pathname, open, onClose }) => {
-  const [folds, setFolds] = useState({});
-  const onFold = (path, value) => setFolds((current) => ({ ...current, [path]: value }));
+const SideMenu = ({ sections, open, onClose }) => {
   // The track: invisible on phones (the drawer works as before); on a laptop, a strip under the header in which the rail
   // sticks 22px from the top, so it rises with the page as the header scrolls away (moved by the browser, no script).
   return (
@@ -82,9 +50,8 @@ const SideMenu = ({ sections, pathname, open, onClose }) => {
           <div className="side-menu__section" key={section.title}>
             <p className="side-menu__title">{section.title}</p>
             {section.items.map((item) => {
-              if (!item.tabs) return <MenuLink key={item.path} to={item.path} label={item.label} icon={item.icon} hiddenFromAdmins={item.hiddenFromAdmins} />;
               if (item.flat) return item.tabs.map((tab) => <MenuLink key={tab.slug} to={`${item.path}/${tab.slug}`} label={tab.label} icon={tab.icon || item.icon} />);
-              return <MenuGroup key={item.path} item={item} pathname={pathname} folds={folds} onFold={onFold} />;
+              return <MenuLink key={item.path} to={item.path} label={item.label} icon={item.icon} hiddenFromAdmins={item.hiddenFromAdmins} />;
             })}
           </div>
         ))}
@@ -150,7 +117,7 @@ export const Layout = ({ onLogout, sections, children }) => {
         </div>
       </header>
 
-      {sections.length > 0 && <SideMenu sections={sections} pathname={location.pathname} open={menuOpen} onClose={() => setMenuOpen(false)} />}
+      {sections.length > 0 && <SideMenu sections={sections} open={menuOpen} onClose={() => setMenuOpen(false)} />}
 
       {tabs.length > 0 && (
         <nav className="app-nav" aria-label="Main tabs">
