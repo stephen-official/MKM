@@ -109,3 +109,7 @@ button { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 1024px) {
   :root { --page-gutter: 36px; --page-top-space: 32px; --page-bottom-space: 72px; --section-space: 36px; --card-padding: 18px; --layout-gap: 18px; }
 }
+
+/* Chrome, Safari and Android WebView add their own clear cross to search boxes. Every kitchen search box has its own clear
+   button next to it, so the built-in one is hidden to avoid two crosses. */
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
