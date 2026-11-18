@@ -47,7 +47,8 @@ export const WORKSPACE_NAV = [
     ]
   },
   {
-    label: "Purchasing", path: "/purchasing", icon: ShoppingCart, section: "Workspace",
+    // tabsRight like Master data: tab strip top right, title level with it, status words under the title (Anand, 2026-11-18).
+    label: "Purchasing", path: "/purchasing", icon: ShoppingCart, section: "Workspace", tabsRight: true,
     tabs: [
       { label: "Planning", slug: "planning", route: "/indent", feature: "indent" },
       { label: "Orders", slug: "orders", route: "/purchase-orders", feature: "purchase-orders" },
