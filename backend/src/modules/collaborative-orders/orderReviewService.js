@@ -73,6 +73,8 @@ export const replaceKitchenItems = async ({ orderId, godownId, input, actor }) =
   const order = await reviewableOrder(orderId, "Items can only be changed until the order is approved");
   const share = shareOf(order, godownId);
   if (share.approvedAt) throw fail(409, "This kitchen's items have been approved and can no longer be changed", "SHARE_APPROVED");
+  // A rejection is final: an edit would put live items back on the share, and Approve all would then buy them.
+  if (share.rejectedAt) throw fail(409, "This kitchen's items have been rejected and can no longer be changed", "SHARE_REJECTED");
   // Products new to this kitchen's list must be ones a kitchen may order; lines it already had may stay.
   const had = new Set(share.items.map(productOf));
   await assertKitchenCanUse({ role: "user" }, items.map((line) => line.stockItemId).filter((id) => !had.has(String(id))));

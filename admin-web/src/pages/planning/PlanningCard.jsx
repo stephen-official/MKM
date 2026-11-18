@@ -73,7 +73,7 @@ export function PlanningCard({ order, now, open, onToggle, superAdmin, busy, onC
             <ul className="pl-shares">
               {(order.contributions || []).map((share) => {
                 const kitchenId = String(share.godownId?._id || share.godownId);
-                const canEdit = superAdmin && !share.approvedAt;
+                const canEdit = superAdmin && !share.approvedAt && !share.rejectedAt;
                 return (
                 <li key={share._id || kitchenId} className="kg-row pl-share">
                   <div className="pl-share__head">

@@ -141,3 +141,20 @@ test("Change & approve (adjust) shows the kitchen the same 'admin changed items'
   const ok = await call(ctx.cookA, "post", `/${order._id}/contributions/me/change-seen`);
   assert.equal(shareOf(ok.body, ctx.kitchenA).adminChange, null);
 });
+
+// Bug fix 2026-11-18: an edit used to put live items back on a rejected kitchen, and Approve all then bought them.
+test("a rejected kitchen's items cannot be changed, so Approve all never buys for it", async () => {
+  const order = await openOrder();
+  const rejected = await call(ctx.admin, "post", `/${order._id}/reject`).send({ godownId: ctx.kitchenB._id, reason: "Not this week" });
+  assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+
+  const refused = await edit(ctx.owner, order, ctx.kitchenB, [{ stockItemId: ctx.dal._id, qtyBaseUnit: 3 }]);
+  assert.equal(refused.status, 409);
+  assert.equal(refused.body.code, "SHARE_REJECTED");
+
+  const approved = await call(ctx.admin, "post", `/${order._id}/approve`).send({});
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  const kitchenB = shareOf(approved.body, ctx.kitchenB);
+  assert.ok(kitchenB.rejectedAt);
+  assert.ok(kitchenB.items.every((line) => line.rejectedAt && !line.approvedAt), "nothing of Kitchen B's is bought");
+});
