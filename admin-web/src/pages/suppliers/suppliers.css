@@ -1,0 +1,7 @@
+/* Master data › Suppliers (Anand, 2026-11-18): the Product requests cards; every card opens Edit when tapped. */
+.supplier-card { cursor: pointer; }
+.supplier-card:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.supplier-card__word { color: var(--tone, var(--muted-2)) !important; font-size: 11px !important; font-weight: 600 !important; letter-spacing: .12em; text-transform: uppercase; }
+.supplier-card--archived strong { color: var(--muted-2); }
+.supplier-form { display: grid; gap: 14px; }
+.supplier-form__error { color: var(--danger); }
