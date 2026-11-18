@@ -37,9 +37,9 @@ export const homeTiles = ({ requests = null, orders = null, tickets = null, tran
   });
   return [
     tile("usage", "Usage waiting for approval", "Kitchens asking to record stock usage", pendingUsage, (row) => idName(row.godownId), "/usage/approvals", true),
-    tile("orders", "Orders to approve", "Closed to kitchens, waiting for you", toApprove, null, "/purchasing/orders", true),
+    tile("orders", "Orders to approve", "Closed to kitchens, waiting for you", toApprove, null, "/purchasing/planning?show=closed", true),
     tile("ontheway", "Orders on the way", "Ordered or dispatched, not delivered yet", onTheWay, null, "/store/orders"),
-    tile("problems", "Delivery problems", "Raised by kitchens while receiving", tickets, (row) => idName(row.godownId), "/purchasing/orders", true),
+    tile("problems", "Delivery problems", "Raised by kitchens while receiving", tickets, (row) => idName(row.godownId), "/issues/delivery", true),
     tile("transfers", "Transfers waiting", "Sent, not yet accepted", pendingTransfers, (row) => idName(row.toGodownId), "/stock/transfers"),
     tile("out", "Out of stock", "Nothing left", byHealth("out"), (row) => idName(row.godownId), "/store/stock", true),
     tile("low", "Low stock", "At or under the reorder level", byHealth("low"), (row) => idName(row.godownId), "/store/stock"),

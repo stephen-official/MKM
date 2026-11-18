@@ -7,22 +7,11 @@ const IST = "Asia/Kolkata";
 
 const time = (value) => (value ? new Date(value).getTime() : Number.NaN);
 
-/** Orders still gathering (open, or closed and not yet approved), the soonest needed first; orders without a date go last. */
-export const planningOrders = (orders) => (orders || [])
-  .filter((order) => ["open", "closed"].includes(order?.status))
-  .sort((a, b) => {
-    const [x, y] = [time(a.neededBy), time(b.neededBy)];
-    if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) - Number.isNaN(y);
-    return x - y;
-  });
-
 /** An order is named by when it is needed (Anand, 2026-11-03): "Order for Mon 9 Nov"; urgent ones add the time. */
 export const orderTitle = (order) => (order?.neededBy ? `Order for ${dayText(order.neededBy, order.emergency)}` : "Order (no date)");
 
 /** The steps an order goes through, as shown on the card's tracker. */
 export const ORDER_STEPS = ["Open to join", "Needs approval", "Ordered", "On the way", "Delivered"];
-/** Where a Planning order is on the tracker: open → 0, closed (waiting for approval) → 1. */
-export const planningStep = (order) => (order?.status === "open" ? 0 : 1);
 
 /** "4 days left", "5 h left", "20 min left" or "Closing now" — the time kitchens still have to join. */
 export const timeLeft = (closesAt, now = new Date()) => {

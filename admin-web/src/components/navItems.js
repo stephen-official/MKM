@@ -50,7 +50,9 @@ export const WORKSPACE_NAV = [
     label: "Purchasing", path: "/purchasing", icon: ShoppingCart, section: "Workspace",
     tabs: [
       { label: "Planning", slug: "planning", route: "/indent", feature: "indent" },
-      { label: "Orders & receiving", slug: "orders", route: "/purchase-orders", feature: "purchase-orders" }
+      { label: "Orders", slug: "orders", route: "/purchase-orders", feature: "purchase-orders" },
+      // Sending placed orders to the kitchens; its actions are part of the purchase-orders feature (Anand, 2026-11-18).
+      { label: "Distribution", slug: "distribution", route: "/distribution", feature: "purchase-orders" }
     ]
   },
   {

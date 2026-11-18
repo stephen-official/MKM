@@ -18,9 +18,8 @@ import { NO_ACCESS_PATH, buildSections, disabledFeatureForPath, firstAllowedPath
 const lazyNamed = (load, name) => lazy(() => load().then((module) => ({ default: module[name] })));
 const ConsumptionPage = lazyNamed(() => import("./pages/ConsumptionPage.jsx"), "ConsumptionPage");
 const GodownsPage = lazyNamed(() => import("./pages/GodownsPage.jsx"), "GodownsPage");
-const PlanningPage = lazyNamed(() => import("./pages/planning/PlanningPage.jsx"), "PlanningPage");
+const PurchasingPage = lazyNamed(() => import("./pages/purchasing/PurchasingPage.jsx"), "PurchasingPage");
 const ProductsPage = lazyNamed(() => import("./pages/ProductsPage.jsx"), "ProductsPage");
-const PurchaseOrdersPage = lazyNamed(() => import("./pages/PurchaseOrdersPage.jsx"), "PurchaseOrdersPage");
 const ReportsPage = lazyNamed(() => import("./pages/ReportsPage.jsx"), "ReportsPage");
 const SuppliersPage = lazyNamed(() => import("./pages/suppliers/SuppliersPage.jsx"), "SuppliersPage");
 const RequestsPage = lazyNamed(() => import("./pages/RequestsPage.jsx"), "RequestsPage");
@@ -120,8 +119,10 @@ export const App = () => {
       "/suppliers": <SuppliersPage />,
       // Kitchens are managed on the Users page now (inside each kitchen's card); old links land there.
       "/inventory-info": <Navigate to="/administration/users" replace />,
-      "/indent": <PlanningPage superAdmin={isSuperAdmin(session.role)} />,
-      "/purchase-orders": <PurchaseOrdersPage />,
+      // Purchasing: one page, three tabs by the order's next job (Anand, 2026-11-18).
+      "/indent": <PurchasingPage key="planning" tab="planning" superAdmin={isSuperAdmin(session.role)} />,
+      "/purchase-orders": <PurchasingPage key="orders" tab="orders" superAdmin={isSuperAdmin(session.role)} />,
+      "/distribution": <PurchasingPage key="distribution" tab="distribution" superAdmin={isSuperAdmin(session.role)} />,
       "/godowns": <GodownsPage canSetOpeningBalance={isSuperAdmin(session.role)} />,
       "/transfer-stock": <TransferStockPage />,
       "/home": <HomePage />,

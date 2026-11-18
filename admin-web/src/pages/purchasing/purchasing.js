@@ -3,6 +3,7 @@
 // Each order sits on exactly one tab, under one status word.
 import { orderStage } from "../sharedOrders/sharedOrders.js";
 import { viewOf } from "../store/storeOrders.js";
+import { orderTitle } from "../planning/planning.js";
 
 export const PURCHASING_WORDS = Object.freeze({
   planning: [
@@ -24,6 +25,9 @@ export const PURCHASING_WORDS = Object.freeze({
 });
 /** The word a tab opens on: the one with work waiting. */
 export const DEFAULT_WORD = Object.freeze({ planning: "all", orders: "toPlace", distribution: "toSend" });
+
+/** One name for an order on every tab and popup: its own title, else "Order for <needed-by day>". */
+export const orderName = (order) => order?.title || orderTitle(order);
 
 export const purchasingTab = (order) => {
   if (order?.status === "open" || order?.status === "closed") return "planning";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isLate, ordersUnder, purchasingTab, purchasingWord, wordCounts } from "./purchasing.js";
+import { isLate, orderName, ordersUnder, purchasingTab, purchasingWord, wordCounts } from "./purchasing.js";
 
 const now = new Date("2026-11-18T06:00:00Z");
 const line = (extra = {}) => ({ approvedAt: "2026-11-10T00:00:00Z", ...extra });
@@ -43,5 +43,10 @@ describe("purchasing tabs", () => {
     expect(wordCounts(orders, "orders", now)).toEqual({ all: 1, toPlace: 1 });
     expect(ordersUnder(orders, "planning", "closed", now).map((o) => o._id)).toEqual(["b", "c"]);
     expect(ordersUnder(orders, "planning", "all", now).map((o) => o._id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("gives an order one name everywhere", () => {
+    expect(orderName({ title: "Diwali stock", neededBy: "2026-11-03T00:00:00Z" })).toBe("Diwali stock");
+    expect(orderName({ neededBy: "2026-11-03T00:00:00Z" })).toBe("Order for Tue, 3 Nov");
   });
 });

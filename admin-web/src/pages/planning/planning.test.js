@@ -1,21 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { allItems, changeCount, closingChoice, closingDays, neededByPreview, closingRange, editableLines, fromIstInput, linesPayload, linesReady, newLine, rowChange, stepAmount, orderTitle, planningOrders, planningStep, timeLeft, toIstInput } from "./planning.js";
+import { allItems, changeCount, closingChoice, closingDays, neededByPreview, closingRange, editableLines, fromIstInput, linesPayload, linesReady, newLine, rowChange, stepAmount, orderTitle, timeLeft, toIstInput } from "./planning.js";
 
 const now = new Date("2026-11-02T12:00:00.000Z");
 const at = (hours) => new Date(now.getTime() + hours * 3_600_000).toISOString();
-
-describe("planningOrders", () => {
-  it("keeps only open and closed orders, soonest needed first, undated last", () => {
-    const list = [
-      { _id: "late", status: "open", neededBy: at(200) },
-      { _id: "approved", status: "approved", neededBy: at(1) },
-      { _id: "undated", status: "open", neededBy: null },
-      { _id: "soon", status: "closed", neededBy: at(10) },
-      { _id: "cancelled", status: "cancelled", neededBy: at(2) },
-    ];
-    expect(planningOrders(list).map((o) => o._id)).toEqual(["soon", "late", "undated"]);
-  });
-});
 
 describe("orderTitle", () => {
   it("names the order by its needed-by day, with the time when urgent", () => {
@@ -25,12 +12,7 @@ describe("orderTitle", () => {
   });
 });
 
-describe("planningStep and timeLeft", () => {
-  it("puts open orders on the first step and closed ones on approval", () => {
-    expect(planningStep({ status: "open" })).toBe(0);
-    expect(planningStep({ status: "closed" })).toBe(1);
-  });
-
+describe("timeLeft", () => {
   it("says how long kitchens still have, in whole units", () => {
     expect(timeLeft(at(95), now)).toBe("3 days left");
     expect(timeLeft(at(24), now)).toBe("1 day left");
