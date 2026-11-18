@@ -4,7 +4,7 @@ import request from "supertest";
 import { clearDb, startDb, stopDb } from "./helpers/db.js";
 import { createGodown, createUser } from "./helpers/auth.js";
 import { seedCatalog, stockRow } from "./helpers/fixtures.js";
-import { Consumption, Distribution, GodownStock, PurchaseOrder, Request } from "../models/FlowModels.js";
+import { Consumption, GodownStock, Request } from "../models/FlowModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 import { StockCommand } from "../models/StockCommandModel.js";
 
@@ -105,16 +105,9 @@ test("retrying a deletion restores stock only once and keeps the success respons
   assert.equal(await stock(), 20);
 });
 
-test("distribution and stock-removal retries do not recreate stock or batches", async () => {
-  const body = { allocations: [{ godownId: ctx.b._id, stockItemId: ctx.rice._id, qtyBaseUnit: 5, unitPrice: 10 }] };
-  const path = "/api/procurement/distributions";
-  const first = await call(ctx.admin, "post", path, "distribution").send(body);
-  const second = await call(ctx.admin, "post", path, "distribution").send(body);
-  assert.equal(first.status, 201, JSON.stringify(first.body));
-  assert.deepEqual(second.body, first.body);
-  assert.equal(await Distribution.countDocuments(), 1);
-  assert.equal(await StockBatch.countDocuments({ sourceType: "distribution" }), 1);
-  const target = await GodownStock.findOne({ godownId: ctx.b._id });
+test("stock-removal retries do not restore stock or batches twice", async () => {
+  const target = await stockRow(ctx.b, ctx.rice, 5);
+  await StockBatch.create({ godownId: ctx.b._id, stockItemId: ctx.rice._id, receivedQtyBaseUnit: 5, remainingQtyBaseUnit: 5, unitPrice: 10, sourceType: "opening_balance", sourceId: target._id, receivedAt: new Date() });
   const remove = `/api/procurement/godown-stocks/${target._id}`;
   const deleted = await call(ctx.admin, "delete", remove, "remove");
   const replay = await call(ctx.admin, "delete", remove, "remove");
@@ -165,15 +158,4 @@ test("partial supply receipts do not add the same received quantity twice", asyn
   assert.equal(first.body.request.status, "partially_received");
   assert.equal(await stock(), 23);
   assert.equal(await StockBatch.countDocuments({ sourceType: "indent_receipt" }), 1);
-});
-
-test("purchase-order retries create one intake and preserve the creation response", async () => {
-  const indent = await call(ctx.admin, "post", "/api/procurement/indents").send({ items: [{ stockItemId: ctx.rice._id, orderedQty: 10, unitPrice: 12 }] });
-  const body = { indentId: indent.body._id, items: [{ stockItemId: ctx.rice._id, orderedQty: 10, receivedQty: 10, unitPrice: 12 }] };
-  const path = "/api/procurement/purchase-orders";
-  const first = await call(ctx.admin, "post", path, "intake").send(body);
-  const retry = await call(ctx.admin, "post", path, "intake").send(body);
-  assert.equal(first.status, 201, JSON.stringify(first.body));
-  assert.deepEqual(retry.body, first.body);
-  assert.equal(await PurchaseOrder.countDocuments(), 1);
 });

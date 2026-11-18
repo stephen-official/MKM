@@ -1,6 +1,5 @@
 import { asyncRoute, legacyErrorPolicy } from "../shared/httpErrors.js";
 import express from "express";
-import mongoose from "mongoose";
 import { authorize } from "../middleware/auth.js";
 import {
   GodownStock,
@@ -8,15 +7,10 @@ import {
   Notification,
   PurchaseOrder
 } from "../models/FlowModels.js";
-import { packQuantityMatchesBase, packSnapshot } from "../catalog/packaging.js";
-import { StockItem } from "../models/InventoryModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
-import { isValidPrice } from "../catalog/completeness.js";
-import { isSuperAdmin } from "../utils/roles.js";
 
 import { stockAdjustmentRoutes } from "./stockAdjustmentRoutes.js";
 import { distributionRoutes } from "./distributionRoutes.js";
-import { stockTransaction } from "../shared/stockCommandHttp.js";
 import { kitchenFilter } from "../middleware/kitchenScope.js";
 
 export const procurementRoutes = express.Router();
@@ -86,37 +80,6 @@ procurementRoutes.get("/indents/:id/preview", adminOnly, asyncRoute(async (req, 
 
 }, legacyErrorPolicy({ status: 500, field: "message", message: "Preview failed", includeError: true })));
 
-procurementRoutes.post("/indents", adminOnly, asyncRoute(async (req, res) => {
-
-    const items = (req.body.items || []).map((item) => ({ ...item, ...packSnapshot(item) }));
-    if (!items.length || items.some((item) => !(Number(item.orderedQty) > 0) || !packQuantityMatchesBase(item, item.orderedQty))) {
-      return res.status(400).json({ message: "Add valid base-unit or pack quantities" });
-    }
-    const totalAmount = items.reduce(
-      (sum, it) => sum + (Number(it.amount) || Number(it.orderedQty) * Number(it.unitPrice) || 0),
-      0
-    );
-    const indent = await Indent.create({
-      indentNo: `IND-${Date.now()}`,
-      createdBy: req.user.sub,
-      items,
-      totalAmount
-    });
-    res.status(201).json(indent);
-
-}, legacyErrorPolicy({ status: 500, field: "message", message: "Indent creation failed", includeError: true })));
-
-procurementRoutes.post("/indents/:id/mark-purchased", adminOnly, asyncRoute(async (req, res) => {
-
-    const indent = await Indent.findByIdAndUpdate(
-      req.params.id,
-      { status: "purchased" },
-      { new: true }
-    );
-    res.json(indent);
-
-}, legacyErrorPolicy({ status: 500, field: "message", message: "Update failed", includeError: true })));
-
 // --- PURCHASE ORDER ROUTES ---
 
 procurementRoutes.get("/purchase-orders", adminOnly, asyncRoute(async (_req, res) => {
@@ -131,63 +94,6 @@ procurementRoutes.get("/purchase-orders", adminOnly, asyncRoute(async (_req, res
 
 }, legacyErrorPolicy({ status: 500, field: "message", message: "Fetch failed", includeError: true })));
 
-procurementRoutes.post("/purchase-orders", adminOnly, asyncRoute(async (req, res) => {
-  const session = await mongoose.startSession();
-  try {
-    const created = await stockTransaction(req, session, async () => {
-      const items = (req.body.items || []).map((item) => ({ ...item, ...packSnapshot(item) }));
-      if (!items.length || items.some((item) => Number(item.receivedQty) < 0 || !packQuantityMatchesBase(item, item.receivedQty))) {
-        throw Object.assign(new Error("Enter valid base-unit or pack quantities"), { status: 400 });
-      }
-      const totalAmount = items.reduce(
-        (sum, it) => sum + (Number(it.receivedQty) * Number(it.unitPrice) || 0),
-        0
-      );
-
-      const po = await PurchaseOrder.create(
-        [{
-          indentId: req.body.indentId,
-          items,
-          totalAmount,
-          receivedAt: req.body.receivedAt || new Date(),
-          status: "pending"
-        }],
-        { session }
-      );
-
-      await Indent.findByIdAndUpdate(
-        req.body.indentId,
-        { status: "stock_received" },
-        { session }
-      );
-      // Catalog prices are super-admin only (see catalog/productService.js); an admin's PO keeps its price on the PO and batches.
-      const pricedLines = isSuperAdmin(req.user.role)
-        ? items.filter((line) => Number(line.receivedQty) > 0 && isValidPrice(Number(line.unitPrice)))
-        : [];
-      for (const item of pricedLines) {
-        const update = {
-          $set: {
-            pricePerUnit: Number(item.unitPrice),
-            priceUpdatedAt: new Date(),
-            priceUpdatedBy: req.user.sub,
-          },
-        };
-        if (item.packId && isValidPrice(Number(item.packPrice))) {
-          update.$set["packs.$[pack].price"] = Number(item.packPrice);
-        }
-        await StockItem.updateOne(
-          { _id: item.stockItemId }, update,
-          { session, ...(item.packId ? { arrayFilters: [{ "pack._id": item.packId }] } : {}) },
-        );
-      }
-      return po[0];
-    });
-    // Reply only after the commit, so a failed commit is never reported as created.
-    res.status(201).json(created);
-  } finally {
-    await session.endSession();
-  }
-}, legacyErrorPolicy({ status: 500, respectStatus: true, field: "message", message: "PO Creation failed", includeError: true })));
 
 // --- DISTRIBUTION & STOCK ROUTES ---
 

@@ -101,13 +101,10 @@ export const ROUTE_RULES = Object.freeze([
   feature("DELETE", "/api/indent-requests/:id", ["indent"], "mutation", "both"),
   feature("GET", "/api/procurement/indents", ["indent"], "read"),
   feature("GET", "/api/procurement/indents/:id/preview", ["indent"], "read"),
-  feature("POST", "/api/procurement/indents", ["indent"], "mutation"),
-  feature("POST", "/api/procurement/indents/:id/mark-purchased", ["indent"], "mutation"),
 
   // --- purchase orders (list shared with stock distribution) ---
   feature("GET", "/api/procurement/purchase-orders/purchased-indents", ["purchase-orders"], "read"),
   feature("GET", "/api/procurement/purchase-orders", ["purchase-orders", "stock-distribution"], "read"),
-  feature("POST", "/api/procurement/purchase-orders", ["purchase-orders"], "mutation"),
   feature("GET", "/api/procurement/collaborative-purchase-orders", ["purchase-orders"], "read", "both"),
   feature("POST", "/api/procurement/collaborative-purchase-orders", ["purchase-orders"], "mutation", "both"),
   feature("GET", "/api/procurement/collaborative-purchase-orders/:id", ["purchase-orders"], "read", "both"),
@@ -142,7 +139,6 @@ export const ROUTE_RULES = Object.freeze([
   feature("GET", "/api/procurement/distributions/logs", ["stock-distribution"], "read"),
   feature("GET", "/api/procurement/distributions/leftovers", ["stock-distribution"], "read"),
   feature("GET", "/api/procurement/distributions/:id/details", ["stock-distribution"], "read"),
-  feature("POST", "/api/procurement/distributions", ["stock-distribution"], "mutation"),
 
   // --- godowns ---
   feature("GET", "/api/procurement/godown-stocks", ["godowns"], "read"),

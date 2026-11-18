@@ -85,7 +85,6 @@ test("shared lookups stay available when their owning page is disabled", async (
 test("dependency: PO list stays readable while Stock Distribution is enabled", async () => {
   await disable("purchase-orders");
   assert.equal((await call(admin, "get", "/api/procurement/purchase-orders")).status, 200);
-  assert.equal((await call(admin, "post", "/api/procurement/purchase-orders").send({})).status, 403);
   assert.equal((await call(admin, "get", "/api/procurement/purchase-orders/purchased-indents")).status, 403);
   await disable("stock-distribution");
   const both = await call(admin, "get", "/api/procurement/purchase-orders");

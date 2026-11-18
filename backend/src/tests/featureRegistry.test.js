@@ -46,7 +46,7 @@ const cases = [
   ["PUT", "/api/products/123", "products"],
   ["POST", "/api/product-requests/123/approve", "products"],
   ["GET", "/api/procurement/purchase-orders", "purchase-orders|stock-distribution"],
-  ["POST", "/api/procurement/purchase-orders", "purchase-orders"],
+  ["POST", "/api/procurement/collaborative-purchase-orders", "purchase-orders"],
   ["GET", "/api/procurement/distributions/leftovers", "stock-distribution"],
   ["GET", "/api/procurement/distributions/abc/details", "stock-distribution"],
   ["GET", "/api/procurement/stock-batches", "godowns"],
@@ -82,7 +82,7 @@ test("classifyRoute", () => {
 
 test("describeFeature lists reads, mutations, kitchen routes and shared rules", () => {
   const po = describeFeature("purchase-orders");
-  assert.ok(po.mutations.includes("POST /api/procurement/purchase-orders"));
+  assert.ok(po.mutations.includes("POST /api/procurement/collaborative-purchase-orders"));
   assert.deepEqual(po.sharedWith, [{ route: "GET /api/procurement/purchase-orders", features: ["purchase-orders", "stock-distribution"] }]);
   const transfers = describeFeature("transfer-stock");
   assert.ok(transfers.kitchen.includes("POST /api/user-transfers/:id/accept"));

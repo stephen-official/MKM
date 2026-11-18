@@ -43,7 +43,7 @@ test("only super_admin can read admin view, write and read audit", async () => {
 test("admin view includes the route mapping", async () => {
   const res = await as(superAdmin, "get", "/api/features/admin");
   const po = res.body.features.find((f) => f.key === "purchase-orders");
-  assert.ok(po.routes.mutations.includes("POST /api/procurement/purchase-orders"));
+  assert.ok(po.routes.mutations.includes("POST /api/procurement/collaborative-purchase-orders"));
 });
 
 test("PUT updates, audits, and the change is visible to admins immediately", async () => {
