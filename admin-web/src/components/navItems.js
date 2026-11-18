@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, Share2, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert, ScrollText, House
+  ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert, ScrollText, House
 } from "lucide-react";
 
 export const NAV = [
@@ -7,7 +7,6 @@ export const NAV = [
   { label: "Inventory Setup", path: "/inventory-info", icon: Boxes, feature: "inventory", section: "Setup" },
   { label: "Purchase Planning", path: "/indent", icon: ClipboardList, feature: "indent", section: "Stock Operations" },
   { label: "Purchase Orders", path: "/purchase-orders", icon: ShoppingCart, feature: "purchase-orders", section: "Stock Operations" },
-  { label: "Distribute Purchases", path: "/stock-distribution", icon: Share2, feature: "stock-distribution", section: "Stock Operations" },
   { label: "Stock Levels", path: "/godowns", icon: Warehouse, feature: "godowns", section: "Stock Operations" },
   { label: "Stock Transfers", path: "/transfer-stock", icon: ArrowLeftRight, feature: "transfer-stock", section: "Stock Operations" },
   { label: "Usage Approvals", path: "/requests", icon: ClipboardCheck, feature: "requests", section: "Usage" },
@@ -49,8 +48,7 @@ export const WORKSPACE_NAV = [
     label: "Purchasing", path: "/purchasing", icon: ShoppingCart, section: "Workspace",
     tabs: [
       { label: "Planning", slug: "planning", route: "/indent", feature: "indent" },
-      { label: "Orders & receiving", slug: "orders", route: "/purchase-orders", feature: "purchase-orders" },
-      { label: "Distribution", slug: "distribution", route: "/stock-distribution", feature: "stock-distribution" }
+      { label: "Orders & receiving", slug: "orders", route: "/purchase-orders", feature: "purchase-orders" }
     ]
   },
   {

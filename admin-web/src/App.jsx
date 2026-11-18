@@ -23,7 +23,6 @@ const ProductsPage = lazyNamed(() => import("./pages/ProductsPage.jsx"), "Produc
 const PurchaseOrdersPage = lazyNamed(() => import("./pages/PurchaseOrdersPage.jsx"), "PurchaseOrdersPage");
 const ReportsPage = lazyNamed(() => import("./pages/ReportsPage.jsx"), "ReportsPage");
 const RequestsPage = lazyNamed(() => import("./pages/RequestsPage.jsx"), "RequestsPage");
-const StockDistributionPage = lazyNamed(() => import("./pages/StockDistributionPage.jsx"), "StockDistributionPage");
 const HomePage = lazyNamed(() => import("./pages/home/HomePage.jsx"), "HomePage");
 const StoreHome = lazyNamed(() => import("./pages/store/StoreHome.jsx"), "StoreHome");
 const StoreStock = lazyNamed(() => import("./pages/store/StoreStock.jsx"), "StoreStock");
@@ -120,7 +119,6 @@ export const App = () => {
       "/inventory-info": <Navigate to="/administration/users" replace />,
       "/indent": <PlanningPage superAdmin={isSuperAdmin(session.role)} />,
       "/purchase-orders": <PurchaseOrdersPage />,
-      "/stock-distribution": <StockDistributionPage />,
       "/godowns": <GodownsPage canSetOpeningBalance={isSuperAdmin(session.role)} />,
       "/transfer-stock": <TransferStockPage />,
       "/home": <HomePage />,

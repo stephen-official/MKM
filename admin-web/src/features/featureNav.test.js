@@ -20,9 +20,9 @@ describe("featureNav", () => {
     expect(sections.at(-1).items.map((i) => i.path)).toEqual(["/executive-report", "/administration", "/settings"]);
   });
   it("an admin's menu lists only the tabs their account may open", () => {
-    const sections = buildSections({ flags: { ...all, "stock-distribution": false }, role: "admin" });
+    const sections = buildSections({ flags: { ...all, "purchase-orders": false }, role: "admin" });
     const purchasing = sections[0].items.find((i) => i.path === "/purchasing");
-    expect(purchasing.tabs.map((t) => t.slug)).toEqual(["planning", "orders"]);
+    expect(purchasing.tabs.map((t) => t.slug)).toEqual(["planning"]);
   });
   it("Settings is for super-admins only", () => {
     expect(isPathAllowed("/settings", { flags: all, role: "super_admin" })).toBe(true);
