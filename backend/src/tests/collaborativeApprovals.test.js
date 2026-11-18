@@ -401,3 +401,13 @@ test("quantities too small to keep are refused with a message, not a server erro
   assert.equal(edited.status, 400, JSON.stringify(edited.body));
   assert.ok(edited.body.message);
 });
+
+// Bug fix 2026-11-18: rejecting a kitchen with nothing left to decide wrote a history line with no items.
+test("a kitchen with nothing left to decide cannot be rejected", async () => {
+  await call(ctx.admin, "post", `/${ctx.order._id}/reject`).send({ godownId: ctx.kitchenB._id, items: [{ stockItemId: ctx.rice._id }], reason: "Enough rice" });
+  const res = await call(ctx.admin, "post", `/${ctx.order._id}/reject`).send({ godownId: ctx.kitchenB._id, reason: "Again" });
+  assert.equal(res.status, 409, JSON.stringify(res.body));
+  assert.equal(res.body.code, "NO_ITEMS_TO_REJECT");
+  const saved = await CollaborativePurchaseOrder.findById(ctx.order._id).lean();
+  assert.equal(saved.events.filter((event) => event.action === "rejected").length, 1);
+});

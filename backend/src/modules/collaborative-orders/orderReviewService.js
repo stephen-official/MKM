@@ -146,6 +146,7 @@ export const rejectCollaborativeOrderItems = async ({ orderId, input, actor }) =
   const stamp = { rejectedAt: new Date(), rejectedBy: actor.sub, rejectionReason: reason };
   if (!items) {
     const rest = share.items.filter((line) => !line.approvedAt && !isRejected(line));
+    if (rest.length === 0) throw fail(409, "Every item of this kitchen has already been decided; there is nothing to reject", "NO_ITEMS_TO_REJECT");
     rest.forEach((line) => Object.assign(line, stamp));
     Object.assign(share, stamp);
     order.events.push(orderEvent(actor, "rejected", { godownId, items: eventItems(rest), note: reason }));
