@@ -380,3 +380,24 @@ test("dispatching the loose line leaves the pack line to follow", async () => {
   assert.ok(attaLines(sent.body).find((item) => !item.packId).dispatchedAt);
   assert.equal(attaLines(sent.body).find((item) => item.packId).dispatchedAt, null);
 });
+
+// Bug fix 2026-11-18: approving a kitchen whose every item was rejected said "approved" and wrote a false history line.
+test("a kitchen whose items were all rejected one by one cannot be approved", async () => {
+  const rejected = await call(ctx.admin, "post", `/${ctx.order._id}/reject`).send({ godownId: ctx.kitchenB._id, items: [{ stockItemId: ctx.rice._id }], reason: "Enough rice" });
+  assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+  const res = await approve({ godownId: ctx.kitchenB._id });
+  assert.equal(res.status, 409);
+  assert.equal(res.body.code, "NO_ITEMS_TO_APPROVE");
+  const saved = await CollaborativePurchaseOrder.findById(ctx.order._id).lean();
+  assert.equal(saved.events.filter((event) => event.action === "approved").length, 0);
+});
+
+// Bug fix 2026-11-18: quantities that round to nothing gave a 500 instead of a plain message.
+test("quantities too small to keep are refused with a message, not a server error", async () => {
+  const adjusted = await call(ctx.admin, "post", `/${ctx.order._id}/adjust`).send({ godownId: ctx.kitchenA._id, stockItemId: ctx.rice._id, quantity: 0.0004 });
+  assert.equal(adjusted.status, 400, JSON.stringify(adjusted.body));
+  assert.ok(adjusted.body.message);
+  const edited = await editA([line(ctx.rice, 0.0000001)]);
+  assert.equal(edited.status, 400, JSON.stringify(edited.body));
+  assert.ok(edited.body.message);
+});

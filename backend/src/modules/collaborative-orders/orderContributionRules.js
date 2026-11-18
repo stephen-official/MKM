@@ -8,13 +8,15 @@ export const isRejected = (line) => Boolean(line?.rejectedAt);
 /** A share's lines that are still wanted: rejected lines are never bought, sent or received. */
 export const liveLines = (share) => share.items.filter((line) => !isRejected(line));
 
+const MIN_QTY = 0.000001; // keep in step with qtyBaseUnit min in CollaborativePurchaseOrderModel.js
 export const normalizeCollaborativeItems = (items) => {
   if (!Array.isArray(items) || items.length === 0) return null;
   const merged = new Map();
   for (const input of items) {
     const stockItemId = String(input?.stockItemId || "");
     const qtyBaseUnit = Number(input?.qtyBaseUnit ?? input?.quantity);
-    if (!mongoose.isValidObjectId(stockItemId) || !Number.isFinite(qtyBaseUnit) || qtyBaseUnit <= 0) return null;
+    // MIN_QTY matches the order line's smallest storable quantity, so a tiny amount is a 400 here, not a 500 on save.
+    if (!mongoose.isValidObjectId(stockItemId) || !Number.isFinite(qtyBaseUnit) || qtyBaseUnit < MIN_QTY) return null;
     if (!packQuantityMatchesBase(input, qtyBaseUnit)) return null;
     const snapshot = packSnapshot(input);
     const key = `${stockItemId}:${String(snapshot.packId || "base")}`;

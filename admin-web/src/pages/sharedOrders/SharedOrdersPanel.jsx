@@ -336,7 +336,7 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
                           Reject kitchen
                         </Button>
                       )}
-                      {approvable && !share.approvedAt && !share.rejectedAt && (
+                      {approvable && !share.approvedAt && !share.rejectedAt && share.items.some((line) => !line.rejectedAt) && (
                         <Button size="sm" variant="ghost" disabled={busy}
                           onClick={() => act("approve", { godownId: kitchenId }, `${share.godownId?.name || "Kitchen"} approved`)}>
                           Approve kitchen

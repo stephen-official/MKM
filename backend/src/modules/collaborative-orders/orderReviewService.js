@@ -116,6 +116,7 @@ export const approveCollaborativeOrder = async ({ orderId, input, actor }) => {
     if (!items) {
       if (share.rejectedAt) throw fail(409, "This kitchen's items have been rejected", "SHARE_REJECTED");
       if (share.approvedAt) throw fail(409, "This kitchen's items have already been approved", "SHARE_APPROVED");
+      if (liveLines(share).length === 0) throw fail(409, "All of this kitchen's items were rejected; there is nothing to approve", "NO_ITEMS_TO_APPROVE");
       approveShare(share);
     } else {
       const chosen = pickLines(share, items);
@@ -175,6 +176,8 @@ export const adjustCollaborativeOrderQuantity = async ({ orderId, input, actor }
   if (isRejected(line)) throw fail(409, "Rejected items cannot be changed", "LINE_REJECTED");
   const amount = Number(quantity.toFixed(3));
   const next = line.packId ? { packQuantity: amount, qtyBaseUnit: Number((amount * Number(line.packSize)).toFixed(3)) } : { qtyBaseUnit: amount };
+  // Rounded to 3 decimals, a tiny amount becomes 0, which the order cannot hold.
+  if (!(next.qtyBaseUnit > 0)) throw fail(400, "That quantity is too small; enter at least 0.001");
   if (next.qtyBaseUnit === Number(line.qtyBaseUnit)) throw fail(400, "That is the quantity already asked for; approve the item instead");
   const now = new Date();
   const fromQtyBaseUnit = Number(line.qtyBaseUnit);
