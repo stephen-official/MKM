@@ -1,15 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Filter, RotateCcw } from "lucide-react";
-import { Button } from "../../components/ui/index.jsx";
-import { FILTER_BOXES, TAB_BOXES } from "./productFilters.js";
-import "../../components/listToolbar.css";
+import { Button } from "./ui/index.jsx";
+import "./listToolbar.css";
+import "./statusWords.css";
 
-/* Products › Filters: a button after the status tabs that opens a panel of boxes (No price, No photo…). The ticks apply at once;
-   they start as the open tab's set. `custom` (ticks that match no tab) shows how many are ticked on the button. Same look as the
-   Filters panel on the other lists (ListToolbar). */
-/* `boxes` [{ value, label }], `resetTo` (the values Reset ticks) and `heading` default to the Products boxes; Product requests passes its
-   kitchens instead (Anand, 2026-11-17). */
-export function ProductFilterButton({ ticked, counts, custom, onChange, boxes = FILTER_BOXES, resetTo = TAB_BOXES.all, heading = "Show products with" }) {
+/* The heading row Anand chose for admin lists (2026-11-17): coloured, underlined status words with counts, then a Filters
+   button. Moved from Products on 2026-11-18 so Purchasing uses the same pieces. */
+
+/** `tabs` [{ value, label, tone: blue|green|red|grey|amber, count }]; `children` (a FilterButton) sits after the words. */
+export function StatusWords({ label, tabs, value, onChange, children }) {
+  return (
+    <div className="products-status" role="group" aria-label={label}>
+      {tabs.map((tab) => (
+        <button type="button" key={tab.value} aria-pressed={value === tab.value} className={`products-status__tab products-status__tab--${tab.tone}`} onClick={() => onChange(tab.value)}>
+          {tab.label}<span>{tab.count ?? "–"}</span>
+        </button>
+      ))}
+      {children}
+    </div>
+  );
+}
+
+/* Filters: a button that opens a panel of round ticks; ticks apply at once. `boxes` [{ value, label }], `ticked` the ticked
+   values, `counts` per value, `resetTo` the values Reset ticks, `custom` (ticks that match no status word) shows how many are
+   ticked on the button. */
+export function FilterButton({ ticked, counts, custom, onChange, boxes, resetTo, heading }) {
   const [open, setOpen] = useState(false);
   const panel = useRef(null);
 

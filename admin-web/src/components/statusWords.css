@@ -1,0 +1,31 @@
+/* Shared status words and Filters button (moved from pages/products/products.css on 2026-11-18 so Purchasing can use them).
+   Class names keep their "products-" prefix so the Products pages did not change. */
+/* Status row (All · Available · Incomplete · Archived): plain words, no glass or box. The picked one is underlined in its colour:
+   All dark blue, Available green, Incomplete red, Archived grey (Anand, 2026-11-17). */
+.products-status { display: flex; flex-wrap: wrap; gap: 4px 22px; padding: 0 6px; border-bottom: 1px solid rgba(170,186,210,.35); }
+.products-status__tab, .products-status__tab:hover { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: -1px; padding: 0 2px; color: var(--tone, var(--muted-2)); background: none; border: 0;  border-radius: 0; box-shadow: none; font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transform: none; }
+.products-status__tab span { font-weight: 500; letter-spacing: 0; opacity: .8; }
+.products-status__tab:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+/* Each word in its own colour (Anand, 2026-11-17): All dark blue, Available green, Incomplete red, Archived grey. Hover draws the
+   underline in that colour, growing from the middle; the picked one keeps it. */
+.products-status__tab--blue { --tone: var(--blue-deep); }
+.products-status__tab--green { --tone: var(--st-ok-fg); }
+.products-status__tab--red { --tone: var(--st-expired-fg); }
+.products-status__tab--grey { --tone: var(--muted-2); }
+.products-status__tab--amber { --tone: var(--st-soon-fg); }
+.products-status__tab::after { content: ""; position: absolute; right: 0; bottom: 0; left: 0; height: 2.5px; background: var(--tone, var(--muted-2)); border-radius: 2px; transform: scaleX(0); transform-origin: center; transition: transform .22s ease; }
+.products-status__tab:hover::after, .products-status__tab:focus-visible::after, .products-status__tab[aria-pressed="true"]::after { transform: scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .products-status__tab::after { transition: none; } }
+/* Filters (after Archived): looks like the tabs; its panel opens to the right of the button so it stays on screen on phones. */
+.products-filter .lt-panel { left: 0; right: auto; }
+.products-filter--custom { color: var(--blue-deep); }
+.products-filter--custom span { display: inline-grid; min-width: 18px; height: 18px; padding: 0 5px; place-items: center; color: #fff; background: var(--blue-deep); border-radius: 999px; opacity: 1; }
+/* Filters popup: round ticks (Anand, 2026-11-17). An empty circle when off; dark blue with a white tick when on. */
+.products-filter .lt-option input[type="checkbox"] { display: grid; place-items: center; width: 20px; height: 20px; margin: 0; border: 1.5px solid rgba(85,100,125,.55); border-radius: 50%; background: #fff; cursor: pointer; -webkit-appearance: none; appearance: none; transition: background .12s ease, border-color .12s ease; }
+.products-filter .lt-option input[type="checkbox"]:checked { background: var(--blue-deep); border-color: var(--blue-deep); }
+.products-filter .lt-option input[type="checkbox"]:checked::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.products-filter .lt-option input[type="checkbox"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .products-filter .lt-option input[type="checkbox"] { transition: none; } }
+/* Filters popup: Reset (round arrow) and Done (green tick) as round icons. */
+.products-filter__icon.icon-tip { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+.products-filter__done.icon-tip, .products-filter__done.icon-tip:hover { color: var(--st-ok-fg); background: var(--st-ok-bg); border-color: var(--st-ok-line); }

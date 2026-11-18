@@ -15,8 +15,8 @@ import { createRequestTracker } from "./executive/requestTracker.js";
 import { ProductForm } from "./products/ProductForm.jsx";
 import { emptyProductForm, formFromProduct, formatPrice, missingText, packSummary, payloadFromForm } from "./products/productForm.js";
 import { foodSafetySummary } from "./products/foodSafety.js";
-import { TAB_BOXES, boxCounts, matchesBoxes, paramFromTicks, tabFor, ticksFromParam } from "./products/productFilters.js";
-import { ProductFilterButton } from "./products/ProductFilterButton.jsx";
+import { FILTER_BOXES, TAB_BOXES, boxCounts, matchesBoxes, paramFromTicks, tabFor, ticksFromParam } from "./products/productFilters.js";
+import { FilterButton, StatusWords } from "../components/StatusWords.jsx";
 import "./products/products.css";
 
 // Plain words with a coloured underline when picked (Anand, 2026-11-17). "Available" = nothing missing; "Incomplete" = anything
@@ -439,27 +439,17 @@ export function ProductsPage({ view = "products" }) {
       >
         {/* The status tabs and Filters: in the heading, level with the buttons on the right (Anand, 2026-11-17). */}
         {view === "products" && (
-          <div className="products-status" role="group" aria-label="Filter by status">
-            {STATUS_TABS.map((tab) => (
-              <button type="button" key={tab.value} aria-pressed={status === tab.value} className={`products-status__tab products-status__tab--${tab.tone}`} onClick={() => setStatus(tab.value)}>
-                {tab.label}<span>{counts[tab.value] ?? 0}</span>
-              </button>
-            ))}
-            <ProductFilterButton ticked={ticked} counts={filterCounts} custom={!status} onChange={setTicked} />
-          </div>
+          <StatusWords label="Filter by status" tabs={STATUS_TABS.map((tab) => ({ ...tab, count: counts[tab.value] ?? 0 }))} value={status} onChange={setStatus}>
+            <FilterButton boxes={FILTER_BOXES} resetTo={TAB_BOXES.all} heading="Show products with" ticked={ticked} counts={filterCounts} custom={!status} onChange={setTicked} />
+          </StatusWords>
         )}
         {view === "requests" && (
-          <div className="products-status" role="group" aria-label="Filter by status">
-            {REQUEST_TABS.map((tab) => (
-              <button type="button" key={tab.value} aria-pressed={requestStatus === tab.value} className={`products-status__tab products-status__tab--${tab.tone}`} onClick={() => setRequestStatus(tab.value)}>
-                {tab.label}<span>{requests ? requestCounts[tab.value] : "–"}</span>
-              </button>
-            ))}
+          <StatusWords label="Filter by status" tabs={REQUEST_TABS.map((tab) => ({ ...tab, count: requests ? requestCounts[tab.value] : undefined }))} value={requestStatus} onChange={setRequestStatus}>
             {requestKitchens.length > 0 && (
-              <ProductFilterButton boxes={requestKitchens} resetTo={allKitchenIds} heading="Show requests from" ticked={tickedKitchens} counts={kitchenCounts}
+              <FilterButton boxes={requestKitchens} resetTo={allKitchenIds} heading="Show requests from" ticked={tickedKitchens} counts={kitchenCounts}
                 custom={tickedKitchens.length !== allKitchenIds.length} onChange={setTickedKitchens} />
             )}
-          </div>
+          </StatusWords>
         )}
       </PageHeader>
 
