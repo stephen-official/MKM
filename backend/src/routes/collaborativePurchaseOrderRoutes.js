@@ -97,7 +97,7 @@ collaborativePurchaseOrderRoutes.post("/:id/contributions/me/change-seen", kitch
 
 /**
  * Admin approval: {} approves every kitchen and closes the order; { godownId } approves that kitchen's whole
- * share; { godownId, items: [{ stockItemId, packId? }] } approves just those lines. Approved items are locked.
+ * share; { godownId, items: [{ stockItemId, packId? }] (packId "base" = the loose line only) } approves just those lines. Approved items are locked.
  */
 collaborativePurchaseOrderRoutes.post("/:id/approve", adminOnly, route(async (req, res) => {
     await closeExpiredOrders();
@@ -108,7 +108,7 @@ collaborativePurchaseOrderRoutes.post("/:id/approve", adminOnly, route(async (re
 
 /**
  * Admin rejection, always with a reason the kitchen sees: { godownId, reason } rejects every line of that kitchen's
- * share not yet approved and locks the share; { godownId, items: [{ stockItemId, packId? }], reason } rejects just
+ * share not yet approved and locks the share; { godownId, items: [{ stockItemId, packId? }] (packId "base" = the loose line only), reason } rejects just
  * those lines. A decision is final: approved lines cannot be rejected nor rejected ones approved, and a kitchen that
  * still needs a rejected item asks for it on a new order. The whole order is cancelled through PATCH /:id/status.
  */
@@ -120,7 +120,7 @@ collaborativePurchaseOrderRoutes.post("/:id/reject", adminOnly, route(async (req
 }));
 
 /**
- * Admin, while reviewing: { godownId, stockItemId, packId?, quantity } changes one line's quantity (in packs for a
+ * Admin, while reviewing: { godownId, stockItemId, packId? ("base" = loose), quantity } changes one line's quantity (in packs for a
  * pack line, else in the base unit) and approves it. requestedQtyBaseUnit/requestedPackQuantity keep what the kitchen
  * first asked for. Rejected lines cannot be changed; to drop a line, reject it.
  */
@@ -133,7 +133,7 @@ collaborativePurchaseOrderRoutes.post("/:id/adjust", adminOnly, route(async (req
 
 /**
  * Admin, once the order is placed: {} sends every kitchen's remaining lines; { godownId } sends that kitchen's
- * remaining lines; { godownId, items: [{ stockItemId, packId? }] } sends just those lines (others can follow later).
+ * remaining lines; { godownId, items: [{ stockItemId, packId? }] (packId "base" = the loose line only) } sends just those lines (others can follow later).
  */
 collaborativePurchaseOrderRoutes.post("/:id/dispatch", adminOnly, route(async (req, res) => {
     const order = await dispatchCollaborativeOrder({ orderId: req.params.id, input: req.body, actor: req.user });

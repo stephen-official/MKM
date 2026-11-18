@@ -62,6 +62,9 @@ export const keepApprovedLines = (currentItems, nextItems) => {
   return [...wanted, ...rejected.map((line) => (line.toObject ? line.toObject() : line))];
 };
 
-/** The lines of a share named by [{ stockItemId, packId? }] (no packId matches every pack of that product). */
+/**
+ * The lines of a share named by [{ stockItemId, packId? }]. packId "base" names the loose line only, a pack id names that
+ * pack's line, and no packId matches every line of that product (loose and packs alike).
+ */
 export const pickLines = (share, picks) => share.items.filter((line) => picks.some((pick) => String(pick?.stockItemId) === productOf(line)
-  && (!pick.packId || String(pick.packId) === String(line.packId))));
+  && (!pick.packId || String(pick.packId) === String(line.packId || "base"))));

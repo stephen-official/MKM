@@ -143,7 +143,7 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
     const quantity = Number(adjusting.quantity);
     if (!(quantity > 0)) return;
     const body = { godownId: adjusting.godownId, stockItemId: adjusting.stockItemId, quantity };
-    if (adjusting.packId) body.packId = adjusting.packId;
+    body.packId = adjusting.packId || "base";
     if (await act("adjust", body, `${adjusting.name} quantity changed and approved`)) setAdjusting(null);
   };
   const raised = async (created) => {
@@ -356,7 +356,8 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
                     <tbody>
                       {share.items.map((line) => {
                         const productId = line.stockItemId?._id || line.stockItemId;
-                        const pick = { godownId: kitchenId, items: [{ stockItemId: productId, packId: line.packId || undefined }] };
+                        // "base" names the loose line alone; without it the backend would act on the same product's pack lines too.
+                        const pick = { godownId: kitchenId, items: [{ stockItemId: productId, packId: line.packId || "base" }] };
                         const name = line.stockItemId?.name || "Item";
                         return (
                           <tr key={`${productId}:${line.packId || "base"}`}>
@@ -374,7 +375,7 @@ export function SharedOrdersPanel({ raising = false, onRaiseClose = () => {} }) 
                                   <Badge variant={DELIVERY_VARIANT[lineDelivery(line, share)]}>{lineDelivery(line, share)}</Badge>
                                   {canDispatchLine(order, line, share) && (
                                     <Button size="sm" variant="ghost" disabled={busy}
-                                      onClick={() => act("dispatch", { godownId: kitchenId, items: [{ stockItemId: productId, packId: line.packId || undefined }] }, `${line.stockItemId?.name || "Item"} dispatched`)}>
+                                      onClick={() => act("dispatch", pick, `${line.stockItemId?.name || "Item"} dispatched`)}>
                                       Dispatch
                                     </Button>
                                   )}

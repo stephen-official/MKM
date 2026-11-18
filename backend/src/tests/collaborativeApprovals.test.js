@@ -125,7 +125,7 @@ test("the loose line can be approved after the same product's pack line was appr
   assert.equal((await editA([line(ctx.rice, 10), line(atta, 2), bagLine])).status, 200);
   assert.equal((await approve({ godownId: ctx.kitchenA._id, items: [{ stockItemId: atta._id, packId: bag._id }] })).status, 200);
 
-  // The admin screen names a loose line by product alone.
+  // Naming the product alone (no packId) still covers every line of it; already-approved ones are skipped.
   const res = await approve({ godownId: ctx.kitchenA._id, items: [{ stockItemId: atta._id }] });
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const attaLines = share(res.body, ctx.kitchenA).items.filter((item) => item.stockItemId.name === "Atta");
@@ -326,4 +326,57 @@ test("shares dispatched before lines were tracked are still received whole", asy
   assert.equal(await stockOf(ctx.kitchenA, ctx.rice), 10);
   assert.ok(share(res.body, ctx.kitchenA).deliveredAt);
   assert.equal((await dispatchBody({ godownId: ctx.kitchenA._id })).body.code, "ALREADY_DISPATCHED");
+});
+
+// A kitchen can order the same product loose and in a pack; packId "base" names the loose line alone (bug fix 2026-11-18).
+test("the loose line and the pack line of one product are acted on separately", async () => {
+  const atta = await StockItem.create({ name: "Atta", stockGroupId: ctx.rice.stockGroupId, unitId: ctx.rice.unitId, pricePerUnit: 40, soldInPacks: true, packs: [{ name: "10 kg bag", size: 10, price: 380 }] });
+  const bag = atta.packs[0];
+  const bagLine = { stockItemId: atta._id, qtyBaseUnit: 10, packId: bag._id, packName: bag.name, packSize: 10, packQuantity: 1 };
+  assert.equal((await editA([line(ctx.rice, 10), line(atta, 2), bagLine])).status, 200);
+  const loose = { stockItemId: atta._id, packId: "base" };
+  const attaLines = (body) => share(body, ctx.kitchenA).items.filter((item) => item.stockItemId.name === "Atta");
+  const isBag = (item) => Boolean(item.packId);
+
+  // Change quantity on the loose line: only the loose line changes (and is approved).
+  const adjusted = await call(ctx.admin, "post", `/${ctx.order._id}/adjust`).send({ godownId: ctx.kitchenA._id, ...loose, quantity: 3 });
+  assert.equal(adjusted.status, 200, JSON.stringify(adjusted.body));
+  assert.equal(attaLines(adjusted.body).find((item) => !isBag(item)).qtyBaseUnit, 3);
+  assert.equal(attaLines(adjusted.body).find(isBag).approvedAt, null);
+
+  // Reject the bag alone; the approved loose line is untouched.
+  const rejected = await call(ctx.admin, "post", `/${ctx.order._id}/reject`).send({ godownId: ctx.kitchenA._id, items: [{ stockItemId: atta._id, packId: bag._id }], reason: "Too much" });
+  assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+  assert.ok(attaLines(rejected.body).find(isBag).rejectedAt);
+  assert.equal(attaLines(rejected.body).find((item) => !isBag(item)).rejectedAt, null);
+
+  // Approving the loose line again names only that line.
+  assert.equal((await approve({ godownId: ctx.kitchenA._id, items: [loose] })).body.code, "LINE_APPROVED");
+});
+
+const attaWithBag = async () => {
+  const atta = await StockItem.create({ name: "Atta", stockGroupId: ctx.rice.stockGroupId, unitId: ctx.rice.unitId, pricePerUnit: 40, soldInPacks: true, packs: [{ name: "10 kg bag", size: 10, price: 380 }] });
+  const bag = atta.packs[0];
+  const bagLine = { stockItemId: atta._id, qtyBaseUnit: 10, packId: bag._id, packName: bag.name, packSize: 10, packQuantity: 1 };
+  assert.equal((await editA([line(ctx.rice, 10), line(atta, 2), bagLine])).status, 200);
+  return atta;
+};
+const attaLines = (body) => share(body, ctx.kitchenA).items.filter((item) => item.stockItemId.name === "Atta");
+
+test("rejecting the loose line leaves the pack line waiting", async () => {
+  const atta = await attaWithBag();
+  const rejected = await call(ctx.admin, "post", `/${ctx.order._id}/reject`).send({ godownId: ctx.kitchenA._id, items: [{ stockItemId: atta._id, packId: "base" }], reason: "Not needed" });
+  assert.equal(rejected.status, 200, JSON.stringify(rejected.body));
+  assert.ok(attaLines(rejected.body).find((item) => !item.packId).rejectedAt);
+  assert.equal(attaLines(rejected.body).find((item) => item.packId).rejectedAt, null);
+});
+
+test("dispatching the loose line leaves the pack line to follow", async () => {
+  const atta = await attaWithBag();
+  assert.equal((await approve()).status, 200);
+  await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
+  const sent = await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({ godownId: ctx.kitchenA._id, items: [{ stockItemId: atta._id, packId: "base" }] });
+  assert.equal(sent.status, 200, JSON.stringify(sent.body));
+  assert.ok(attaLines(sent.body).find((item) => !item.packId).dispatchedAt);
+  assert.equal(attaLines(sent.body).find((item) => item.packId).dispatchedAt, null);
 });
