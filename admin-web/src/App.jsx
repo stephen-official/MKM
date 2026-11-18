@@ -22,6 +22,7 @@ const PlanningPage = lazyNamed(() => import("./pages/planning/PlanningPage.jsx")
 const ProductsPage = lazyNamed(() => import("./pages/ProductsPage.jsx"), "ProductsPage");
 const PurchaseOrdersPage = lazyNamed(() => import("./pages/PurchaseOrdersPage.jsx"), "PurchaseOrdersPage");
 const ReportsPage = lazyNamed(() => import("./pages/ReportsPage.jsx"), "ReportsPage");
+const SuppliersPage = lazyNamed(() => import("./pages/suppliers/SuppliersPage.jsx"), "SuppliersPage");
 const RequestsPage = lazyNamed(() => import("./pages/RequestsPage.jsx"), "RequestsPage");
 const HomePage = lazyNamed(() => import("./pages/home/HomePage.jsx"), "HomePage");
 const StoreHome = lazyNamed(() => import("./pages/store/StoreHome.jsx"), "StoreHome");
@@ -115,6 +116,8 @@ export const App = () => {
     () => ({
       "/products": <ProductsPage />,
       "/products/requests": <ProductsPage view="requests" />,
+      // Suppliers moved from Purchase Orders to Master data (Anand, 2026-11-18).
+      "/suppliers": <SuppliersPage />,
       // Kitchens are managed on the Users page now (inside each kitchen's card); old links land there.
       "/inventory-info": <Navigate to="/administration/users" replace />,
       "/indent": <PlanningPage superAdmin={isSuperAdmin(session.role)} />,

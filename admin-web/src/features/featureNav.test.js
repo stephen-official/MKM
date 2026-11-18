@@ -40,10 +40,10 @@ describe("featureNav", () => {
     expect(isPathAllowed("/feature-visibility", { flags: all, role: "super_admin" })).toBe(true);
     expect(disabledFeatureForPath("/reports", { flags: { ...all, reports: false }, role: "admin" })).toBe("reports");
     expect(disabledFeatureForPath("/reports", { flags: { ...all, reports: false }, role: "super_admin" })).toBe(null);
-    expect(isPathAllowed("/catalog", { flags: { ...all, products: false, inventory: false }, role: "admin" })).toBe(false);
+    expect(isPathAllowed("/catalog", { flags: { ...all, products: false, inventory: false, "purchase-orders": false }, role: "admin" })).toBe(false); // Suppliers is a Master data tab too
     expect(isPathAllowed("/catalog", { flags: { ...all, inventory: false }, role: "admin" })).toBe(true);
     expect(firstAllowedPath({ flags: { ...all, inventory: false }, role: "admin" })).toBe("/catalog");
-    expect(firstAllowedPath({ flags: { ...all, products: false, inventory: false }, role: "admin" })).toBe("/purchasing");
+    expect(firstAllowedPath({ flags: { ...all, products: false, inventory: false, "purchase-orders": false }, role: "admin" })).toBe("/purchasing");
     expect(firstAllowedPath({ flags: Object.fromEntries(Object.keys(all).map((k) => [k, false])), role: "admin" })).toBe("/no-access");
     expect(firstAllowedPath({ flags: null, role: "admin" })).toBe("/catalog");
     expect(firstAllowedPath({ flags: null, role: "super_admin" })).toBe("/home");

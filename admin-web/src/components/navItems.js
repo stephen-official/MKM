@@ -41,7 +41,9 @@ export const WORKSPACE_NAV = [
       // Super-admins see how many products wait on them for a price (only they may set one).
       { label: "Products", slug: "products", route: "/products", feature: "products", countFor: "super_admin", pendingCount: { path: "/products", count: (data) => data?.counts?.needsPrice || 0 } },
       // Kitchens' "add this product" requests, promoted from a tab inside Products (Anand, 2026-11-01). The count of pending ones sits on the tab.
-      { label: "Product requests", slug: "requests", route: "/products/requests", feature: "products", pendingCount: "/product-requests" }
+      { label: "Product requests", slug: "requests", route: "/products/requests", feature: "products", pendingCount: "/product-requests" },
+      // Suppliers moved here from Purchasing (Anand, 2026-11-18). Its API is part of the purchase-orders feature.
+      { label: "Suppliers", slug: "suppliers", route: "/suppliers", feature: "purchase-orders" }
     ]
   },
   {
