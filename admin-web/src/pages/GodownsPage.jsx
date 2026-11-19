@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import * as XLSX from "xlsx";
-import { FileSpreadsheet, Plus, ChevronDown } from "lucide-react";
+import { FileSpreadsheet, PackagePlus, ChevronDown, Search, X } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
 import { ALL_KITCHENS, getSelectedKitchen, useKitchenColumn, useKitchenRefetch } from "../kitchenScope.js";
@@ -11,9 +11,9 @@ import {
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
-import { ListToolbar } from "../components/ListToolbar.jsx";
+import { FilterButton, StatusWords } from "../components/StatusWords.jsx";
 import { useListFilters } from "../components/useListFilters.js";
-import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
+import { facetOptions } from "../components/listFilters.js";
 import { stockQuantityLabel } from "./procurementPackaging.js";
 import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } from "./openingBalance.js";
 import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
@@ -25,12 +25,12 @@ import { shelfUsedPercent } from "./godowns/expiring.js";
 import { StockPivot } from "./godowns/StockPivot.jsx";
 import { AdjustDialog } from "./godowns/AdjustDialog.jsx";
 import { HistoryDialog } from "./godowns/HistoryDialog.jsx";
+import "./products/products.css";
 
 const ROW_LIMIT = 100;
 // One row per product (side by side counts products, not kitchen-by-product rows).
 const uniqueProducts = (rows) => [...new Map(rows.map((row) => [String(idOf(row.stockItemId)), row])).values()];
-// What each ticked filter reads from a stock row.
-const STOCK_FACETS = { group: (row) => row.stockItemId?.stockGroupId?.name || "General", kitchen: (row) => String(idOf(row.godownId)) };
+const categoryOf = (row) => row.stockItemId?.stockGroupId?.name || "General";
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const fmtQty = (value) => Number(value || 0).toLocaleString("en-IN");
@@ -42,7 +42,11 @@ const STATUS = {
   archived: { label: "Archived", variant: "neutral" }, expired: { label: "Expired", variant: "alert" }, out: { label: "Out of stock", variant: "alert" },
   low: { label: "Low", variant: "warn" }, expiring: { label: "Use first", variant: "warn" }, ok: { label: "In stock", variant: "success" }
 };
-const CHIPS = [["all", "All"], ["low", "Low"], ["out", "Out"], ["expiring", "Expiring"], ["expired", "Expired"], ["archived", "Archived"]];
+// The status words in the heading (Anand's admin look, 2026-11-19): the number boxes above them were dropped as repeats.
+const STATUS_WORDS = [
+  { value: "all", label: "All", tone: "blue" }, { value: "low", label: "Low", tone: "amber" }, { value: "out", label: "Out", tone: "red" },
+  { value: "expiring", label: "Expiring", tone: "amber" }, { value: "expired", label: "Expired", tone: "red" }, { value: "archived", label: "Archived", tone: "grey" }
+];
 
 export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const { showToast } = useToast();
@@ -60,8 +64,10 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const showKitchen = useKitchenColumn();
   const [layout, setLayout] = useState("side"); // under All kitchens: "side" (a column per kitchen) or "list" (one long list)
   const [openRows, setOpenRows] = useState(() => new Set());
-  const filters = useListFilters({ multi: ["group", "kitchen"] });
+  const filters = useListFilters(); // the search box, kept in the address (?q=)
   const searchQuery = filters.query;
+  // Ticked categories (Filters popup), kept in the address like Purchasing: none in the address = all ticked, "none" = none ticked.
+  const categoriesParam = searchParams.get("group");
   const [dialog, setDialog] = useState(null); // { kind: "adjust" | "history", product, options, fixedKitchenId }
   const [busyRow, setBusyRow] = useState("");
   const [showAll, setShowAll] = useState(false);
@@ -102,15 +108,28 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   useEffect(() => { loadData(); }, [loadData]);
   useKitchenRefetch(loadData);
 
-  const filterKey = JSON.stringify([view, filter, filters.query, filters.multi, layout]);
+  const filterKey = JSON.stringify([view, filter, filters.query, categoriesParam, layout]);
   useEffect(() => { setShowAll(false); }, [filterKey]);
 
   // Soonest expiry per kitchen and product (whole days), the chip numbers, and what the stock is worth.
   const expiry = useMemo(() => soonestExpiry(batches), [batches]);
-  // The ticked groups and kitchens narrow the rows first; tiles, chips, the table and the export all follow them.
-  // A kitchen can only be ticked in the long list (side by side already has a column per kitchen).
   const pivoted = showKitchen && layout === "side";
-  const scoped = useMemo(() => applyMulti(stocks, { group: filters.multi.group, kitchen: pivoted || !showKitchen ? [] : filters.multi.kitchen }, STOCK_FACETS), [stocks, filters.multi, pivoted, showKitchen]);
+  // The Filters popup: one round tick per category, counted in products side by side and in rows in the long list.
+  const categoryBoxes = useMemo(() => facetOptions(pivoted ? uniqueProducts(stocks) : stocks, categoryOf)
+    .sort((a, b) => a.label.localeCompare(b.label)), [stocks, pivoted]);
+  const allCategories = categoryBoxes.map((box) => box.value);
+  const tickedCategories = useMemo(() => {
+    const names = categoryBoxes.map((box) => box.value);
+    return categoriesParam === null ? names : categoriesParam === "none" ? [] : categoriesParam.split(",").filter((name) => names.includes(name));
+  }, [categoryBoxes, categoriesParam]);
+  const setTickedCategories = (next) => setSearchParams((previous) => {
+    const params = new URLSearchParams(previous);
+    if (allCategories.every((name) => next.includes(name))) params.delete("group");
+    else params.set("group", next.length ? next.join(",") : "none");
+    return params;
+  }, { replace: true });
+  // The ticked categories narrow the rows first; the status words, the table and the export all follow them.
+  const scoped = useMemo(() => (categoriesParam === null ? stocks : stocks.filter((row) => tickedCategories.includes(categoryOf(row)))), [stocks, categoriesParam, tickedCategories]);
   const rowCounts = useMemo(() => levelCounts(scoped, expiry), [scoped, expiry]);
   const value = useMemo(() => stockValue(batches), [batches]);
   const shelf = useMemo(() => mostUsedShelf(batches), [batches]);
@@ -127,11 +146,6 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     : rowCounts), [pivoted, scoped, expiry, rowCounts]);
   const pivotShown = showAll ? pivotRows : pivotRows.slice(0, ROW_LIMIT);
   const shownCount = pivoted ? pivotRows.length : activeStocks.length;
-  const groupOptions = useMemo(() => [
-    { key: "group", legend: "Product category", chip: "", options: facetOptions(pivoted ? uniqueProducts(stocks) : stocks, STOCK_FACETS.group) },
-    ...(showKitchen && !pivoted ? [{ key: "kitchen", legend: "Kitchen", chip: "", options: facetOptions(stocks, STOCK_FACETS.kitchen, (id) => godowns.find((g) => String(g._id) === id)?.name || id) }] : []),
-  ], [stocks, godowns, showKitchen, pivoted]);
-  const chips = buildChips({ groups: groupOptions, multi: { group: filters.multi.group, kitchen: pivoted ? [] : filters.multi.kitchen } });
   const kitchenName = !showKitchen ? godowns[0]?.name || "" : "";
   const setFilter = (next) => setSearchParams((previous) => { const params = new URLSearchParams(previous); if (next === "all") params.delete("filter"); else params.set("filter", next); return params; }, { replace: true });
   const toggleRow = (id) => setOpenRows((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -259,7 +273,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     body = <ErrorState message={loadError} onRetry={loadData} />;
   } else if (shownCount === 0) {
     body = (
-      <EmptyState title={filters.filtered ? "No items match" : "No stock items in this view"}>
+      <EmptyState className="kg-glass products-empty" title={filters.filtered || categoriesParam !== null ? "No items match" : "No stock items in this view"}>
         {filter === "all" ? "Stock appears here once it is distributed to a kitchen." : "Nothing matches this filter."}
       </EmptyState>
     );
@@ -363,81 +377,77 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     );
   }
 
-  const TILES = [
-    ["all", "Items tracked", counts.all], ["low", "Low", counts.low], ["out", "Out", counts.out],
-    ["expiring", "Expiring in 7 days", counts.expiring], ["expired", "Expired", counts.expired]
-  ];
+  const statusLabel = STATUS_WORDS.find((word) => word.value === filter)?.label || "";
   return (
-    <div style={{ height: "100%", display: "flex", flexDirection: "column" }}>
+    <div className="products-shell">
       <PageHeader
         title="Stock Levels"
         subtitle={`What each kitchen holds${kitchenName ? ` · ${kitchenName}` : ""}. Follows the kitchen chosen in the side menu.`}
         actions={
           <>
+            {view === "levels" && (
+              <TableExport iconOnly name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
+                filters={[
+                  { label: "Kitchen", value: kitchenName },
+                  { label: "Show", value: filter !== "all" ? statusLabel : "" },
+                  { label: "Categories", value: categoriesParam === null ? "" : tickedCategories.join(", ") || "none" },
+                  { label: "Search", value: searchQuery.trim() }
+                ]} />
+            )}
+            <Button variant="ghost" className="icon-tip" aria-label="Master Excel" data-tip="Master Excel" onClick={downloadMasterExcel} disabled={loading}>
+              <FileSpreadsheet size={18} aria-hidden="true" />
+            </Button>
             {canSetOpeningBalance && (
-              <Button variant="primary" size="sm" onClick={openOpeningBalance} disabled={loading || godowns.length === 0}>
-                <Plus size={14} /> Opening balance
+              <Button className="icon-tip" aria-label="Opening balance" data-tip="Opening balance" onClick={openOpeningBalance} disabled={loading || godowns.length === 0}>
+                <PackagePlus size={20} aria-hidden="true" />
               </Button>
             )}
-            <Button variant="dark" size="sm" onClick={downloadMasterExcel} disabled={loading}>
-              <FileSpreadsheet size={14} /> Master Excel
-            </Button>
           </>
         }
       >
-        <Tabs
-          label="Stock view"
-          value={view}
-          onChange={switchView}
-          items={[
-            { value: "levels", label: "Stock levels", count: counts.all },
-            { value: "expiring", label: "Expiring batches", count: expiringCount }
-          ]}
-        />
+        {view === "levels" && (
+          <StatusWords label="Show stock" tabs={STATUS_WORDS.map((word) => ({ ...word, count: loading && stocks.length === 0 ? undefined : counts[word.value] }))} value={filter} onChange={setFilter}>
+            {categoryBoxes.length > 0 && (
+              <FilterButton boxes={categoryBoxes} resetTo={allCategories} heading="Show categories" ticked={tickedCategories}
+                counts={Object.fromEntries(categoryBoxes.map((box) => [box.value, box.count]))} custom={categoriesParam !== null} onChange={setTickedCategories} />
+            )}
+          </StatusWords>
+        )}
       </PageHeader>
 
-      {view === "expiring" ? <ExpiringPanel batches={batches} loading={loading} /> : (
-        <>
-          <div className="levels-tiles" role="group" aria-label="Stock at a glance">
-            {TILES.map(([key, label, count]) => (
-              <button key={key} type="button" className={`levels-tile levels-tile--${key}${filter === key ? " levels-tile--active" : ""}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-                <span>{label}</span><strong>{fmtQty(count)}</strong>
-              </button>
-            ))}
-            <div className="levels-tile levels-tile--value">
-              <span>Stock value</span><strong>{fmtMoney(value.total)}</strong>
-              {value.unpriced > 0 && <small>{value.unpriced} {value.unpriced === 1 ? "batch has" : "batches have"} no price</small>}
-            </div>
-          </div>
-          {showKitchen && (
+      <div className="products-page">
+        {/* Step 3 of the Stock rework decides where these two switches go; for now they sit above the search box. */}
+        <div className="levels-controls">
+          <Tabs
+            label="Stock view"
+            value={view}
+            onChange={switchView}
+            items={[
+              { value: "levels", label: "Stock levels", count: counts.all },
+              { value: "expiring", label: "Expiring batches", count: expiringCount }
+            ]}
+          />
+          {view === "levels" && showKitchen && (
             <Tabs label="Stock layout" value={layout} onChange={setLayout} items={[{ value: "side", label: "Side by side" }, { value: "list", label: "One long list" }]} />
           )}
-          <div className="levels-controls">
-            <Tabs label="Stock filter" value={filter} onChange={setFilter} items={CHIPS.map(([value, label]) => ({ value, label, count: counts[value] }))} />
-          </div>
-          <ListToolbar
-            search={{ value: filters.query, onChange: filters.setQuery, label: "Search item or category", placeholder: "Search item or category..." }}
-            groups={groupOptions} multi={filters.multi} onToggle={filters.toggle}
-            chips={chips} onRemoveChip={filters.removeChip} activeCount={chips.length} filtered={filters.filtered} onClearAll={filters.clearAll}
-            shown={shownCount} total={counts[filter]} loading={loading && stocks.length === 0}>
-            <TableExport name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
-              filters={[
-                { label: "Kitchen", value: kitchenName },
-                { label: "Show", value: filter !== "all" ? CHIPS.find(([key]) => key === filter)?.[1] : "" },
-                ...chips.map((chip) => ({ label: "Filter", value: chip.label })),
-                { label: "Search", value: searchQuery.trim() }
-              ]} />
-          </ListToolbar>
-          <div style={{ paddingTop: 8 }}>
+        </div>
+        {view === "expiring" ? <ExpiringPanel batches={batches} loading={loading} /> : (
+          <>
+            <label className="ks-search">
+              <Search size={16} aria-hidden="true" />
+              <input type="search" aria-label="Search item or category" placeholder="Item or category" value={filters.query} onChange={(e) => filters.setQuery(e.target.value)} />
+              {filters.query && <button type="button" aria-label="Clear search" onClick={() => filters.setQuery("")}><X size={16} aria-hidden="true" /></button>}
+            </label>
+            <p className="products-results" aria-live="polite"><strong>{shownCount}</strong> {pivoted ? (shownCount === 1 ? "product" : "products") : (shownCount === 1 ? "item" : "items")}{searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ""}</p>
             {loadError && stocks.length > 0 && (
-              <Banner variant="warn" style={{ marginBottom: 12 }}>
+              <Banner variant="warn">
                 Could not refresh: {loadError} <Button variant="ghost" size="sm" onClick={loadData}>Retry</Button>
               </Banner>
             )}
-            {body}
-          </div>
-        </>
-      )}
+            <div>{body}</div>
+          </>
+        )}
+      </div>
       {openingForm && (
         <Modal title="Record opening balance" onClose={() => !savingOpening && setOpeningForm(null)} actions={(
           <>

@@ -57,7 +57,8 @@ export const WORKSPACE_NAV = [
     ]
   },
   {
-    label: "Stock", path: "/stock", icon: Warehouse, section: "Workspace",
+    // tabsRight like Master data and Purchasing (2026-11-19).
+    label: "Stock", path: "/stock", icon: Warehouse, section: "Workspace", tabsRight: true,
     tabs: [
       { label: "Levels", slug: "levels", route: "/godowns", feature: "godowns" },
       { label: "Transfers", slug: "transfers", route: "/transfer-stock", feature: "transfer-stock" }

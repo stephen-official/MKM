@@ -580,23 +580,11 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (max-width: 520px) { .table-export__choices { grid-template-columns: 1fr; } }
 
 /* ---- Stock › Levels (pages/GodownsPage.jsx): tiles that double as filters, the product-name toggle, the batch rows ---- */
-.levels-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 4px 0 14px; }
-.levels-tile { display: grid; gap: 2px; padding: 12px 14px; font: inherit; text-align: left; color: var(--ink-2); background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: var(--radius-row); box-shadow: 0 0 0 1px var(--glass-outline); }
-button.levels-tile { cursor: pointer; transition: transform .2s, box-shadow .2s; }
-button.levels-tile:hover, button.levels-tile:focus-visible { outline: none; transform: translateY(-1px); box-shadow: 0 0 0 1px var(--blue), 0 8px 20px -12px var(--blue); }
-.levels-tile span { font-size: 12px; font-weight: 400; color: var(--muted-2); }
-.levels-tile strong { font-size: 22px; font-weight: 300; letter-spacing: -.01em; }
-.levels-tile small { font-size: 11px; color: var(--st-soon-fg); }
-.levels-tile--low strong { color: var(--st-soon-fg); }
-.levels-tile--out strong, .levels-tile--expired strong { color: var(--st-expired-fg); }
-.levels-tile--expiring strong { color: var(--st-soon-fg); }
-.levels-tile--active { box-shadow: 0 0 0 2px var(--blue-deep); }
 .levels-controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .levels-name { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
 .levels-name__chevron { flex: none; transition: transform .2s; }
 .levels-name__chevron--open { transform: rotate(180deg); }
 .levels-batches > td { padding: 0 12px 12px 32px; background: var(--blue-soft); }
-@media (max-width: 520px) { .levels-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .levels-pivot td, .levels-pivot th { white-space: nowrap; }
 .levels-pivot__none { color: var(--muted-2); }
 .levels-pivot td .badge { margin-top: 4px; }
