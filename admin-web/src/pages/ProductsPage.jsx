@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Archive, ArchiveRestore, Ban, Check, Download, Link2, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
+import { Archive, ArchiveRestore, Ban, Check, Download, Info, Link2, FileSpreadsheet, FileText, Loader2, Package, Plus, Search, Upload, X } from "lucide-react";
 import { api } from "../api.js";
 import { useKitchenRefetch } from "../kitchenScope.js";
 import { useToast } from "../useToast.js";
@@ -145,7 +145,8 @@ export function ProductsPage({ view = "products" }) {
     } catch (error) { showToast(errorOf(error, "Could not download the file."), "error"); return false; }
     finally { setDownloading(false); }
   };
-  const exportAs = async (path, name) => { if (await downloadWorkbook(path, name)) setSheet(""); };
+  const [preparing, setPreparing] = useState(""); // which Export card was tapped ("xlsx" | "pdf"), for its "Preparing…"
+  const exportAs = async (format, path, name) => { setPreparing(format); try { if (await downloadWorkbook(path, name)) setSheet(""); } finally { setPreparing(""); } };
 
   const importWorkbook = async (event) => {
     const file = event.target.files?.[0];
@@ -509,35 +510,49 @@ export function ProductsPage({ view = "products" }) {
         </Modal>
       )}
 
+      {/* Export and Bulk add in the Purchasing export popup's look (components/TableExport.jsx), Anand 2026-11-20. */}
       {sheet === "export" && (
-        <Modal title="Export products" onClose={() => !downloading && setSheet("")} closeButton="right">
-          <p className="product-form__hint">Please pick the format for exporting.</p>
-          <div className="export-choices">
-            <button type="button" className="kg-glass export-choice export-choice--excel" disabled={downloading} onClick={() => exportAs("/products/export/excel", downloadName("Products", "xlsx"))}>
-              <FileSpreadsheet size={22} aria-hidden="true" />
-              <span><strong>Excel</strong><small>To change many products: edit it, then upload it with Bulk add.</small></span>
-            </button>
-            <button type="button" className="kg-glass export-choice export-choice--pdf" disabled={downloading} onClick={() => exportAs("/products/export/pdf", downloadName("Products", "pdf"))}>
-              <FileText size={22} aria-hidden="true" />
-              <span><strong>PDF</strong><small>To read or print. Every column is explained at the top.</small></span>
-            </button>
+        <Modal title="Export products" onClose={() => !downloading && setSheet("")} dismissible={!downloading} closeButton="right">
+          <div className="table-export">
+            <p className="table-export__sub">Every product, archived ones included, with its category, unit, packs and food safety details.</p>
+            <p className="table-export__hint">Please pick the format for exporting.</p>
+            <div className="table-export__choices">
+              <button type="button" className="table-export__choice table-export__choice--xlsx" disabled={downloading} aria-busy={preparing === "xlsx"} onClick={() => exportAs("xlsx", "/products/export/excel", downloadName("Products", "xlsx"))}>
+                <span className="table-export__glyph"><FileSpreadsheet size={22} aria-hidden="true" /></span>
+                <span><strong>{preparing === "xlsx" ? "Preparing…" : "Excel"}</strong><small>To change many products: edit it, then upload it with Bulk add.</small></span>
+              </button>
+              <button type="button" className="table-export__choice table-export__choice--pdf" disabled={downloading} aria-busy={preparing === "pdf"} onClick={() => exportAs("pdf", "/products/export/pdf", downloadName("Products", "pdf"))}>
+                <span className="table-export__glyph"><FileText size={22} aria-hidden="true" /></span>
+                <span><strong>{preparing === "pdf" ? "Preparing…" : "PDF"}</strong><small>To read or print. Every column is explained at the top.</small></span>
+              </button>
+            </div>
           </div>
-          {downloading && <p className="product-form__hint" role="status">Preparing the file…</p>}
         </Modal>
       )}
 
       {sheet === "bulk" && (
-        <Modal title="Bulk add products" onClose={() => !importing && setSheet("")} closeButton="right" actions={(
-          <Button className="bulk-choose" disabled={importing || downloading} onClick={() => importInput.current?.click()}><Upload size={15} aria-hidden="true" /> {importing ? "Uploading…" : "Choose file"}</Button>
-        )}>
-          <ol className="bulk-steps">
-            <li>Download the template. To change existing products, use <strong>Export › Excel</strong> instead.</li>
-            <li>Fill one row per product. Use the dropdowns; the grey line under each heading says what goes there.</li>
-            <li>Upload it here. A row with a Product ID updates that product; a row without one adds a new product.</li>
-          </ol>
-          <button type="button" className="bulk-template-link" disabled={downloading || importing} onClick={() => downloadWorkbook("/products/import-template", downloadName("Products-template", "xlsx"))}>
-            <FileSpreadsheet size={15} aria-hidden="true" /> <span>{downloading ? "Preparing…" : "Download template"}</span>
-          </button>
+        <Modal title="Bulk add products" onClose={() => !importing && setSheet("")} dismissible={!importing} closeButton="right">
+          <div className="table-export">
+            <p className="table-export__sub">Add or change many products at once from one Excel file.</p>
+            <section className="table-export__filters" aria-label="How it works">
+              <span className="table-export__filters-title"><Info size={14} aria-hidden="true" /> How it works</span>
+              <ol className="stock-count__steps">
+                <li>Download the template. To change existing products, use <strong>Export › Excel</strong> instead.</li>
+                <li>Fill one row per product. Use the dropdowns; the grey line under each heading says what goes there.</li>
+                <li>Upload it here. A row with a Product ID updates that product; a row without one adds a new product.</li>
+              </ol>
+            </section>
+            <div className="table-export__choices">
+              <button type="button" className="table-export__choice table-export__choice--pdf" disabled={downloading || importing} aria-busy={downloading} onClick={() => downloadWorkbook("/products/import-template", downloadName("Products-template", "xlsx"))}>
+                <span className="table-export__glyph"><Download size={22} aria-hidden="true" /></span>
+                <span><strong>{downloading ? "Preparing…" : "Download template"}</strong><small>An empty sheet with the right headings and dropdowns.</small></span>
+              </button>
+              <button type="button" className="table-export__choice table-export__choice--xlsx" disabled={importing || downloading} aria-busy={importing} onClick={() => importInput.current?.click()}>
+                <span className="table-export__glyph"><Upload size={22} aria-hidden="true" /></span>
+                <span><strong>{importing ? "Uploading…" : "Choose file"}</strong><small>The filled-in template, or an Excel export you edited.</small></span>
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
 
