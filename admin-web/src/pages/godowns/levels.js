@@ -7,6 +7,8 @@ const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 export const FILTERS = Object.freeze(["all", "low", "out", "expiring", "expired", "archived"]);
 export const isFilter = (value) => FILTERS.includes(value);
+// The colour of each rowStatus in the tables, the same tones as the status words in the heading (StockWord in LevelParts.jsx).
+export const STATUS_TONE = Object.freeze({ archived: "grey", expired: "red", out: "red", low: "amber", expiring: "amber", ok: "green" });
 
 /**
  * The one status a row shows, worst first: archived, expired, out, low, expiring ("use first"), else ok.
@@ -32,14 +34,15 @@ export const matchesFilter = (row, filter, days, window = DEFAULT_EXPIRY_WINDOW)
   return stockHealth(row) === filter;
 };
 
+// What the search box looks in: the product, its category and the kitchen (Anand, 2026-11-20: kitchen names too).
+const searchTexts = (row) => [row.stockItemId?.name, row.stockItemId?.stockGroupId?.name || "General", row.godownId?.name];
+
 /** Rows after the search box and the chosen chip, A to Z by product (then kitchen). */
 export const visibleLevels = (rows = [], { query = "", filter = "all", expiry = new Map() } = {}) => {
   const needle = query.trim().toLowerCase();
   return rows
     .filter((row) => matchesFilter(row, filter, expiry.get(expiryKey(row))))
-    .filter((row) => !needle
-      || String(row.stockItemId?.name || "").toLowerCase().includes(needle)
-      || String(row.stockItemId?.stockGroupId?.name || "").toLowerCase().includes(needle))
+    .filter((row) => !needle || searchTexts(row).some((text) => String(text || "").toLowerCase().includes(needle)))
     .sort((a, b) => String(a.stockItemId?.name || "").localeCompare(String(b.stockItemId?.name || ""))
       || String(a.godownId?.name || "").localeCompare(String(b.godownId?.name || "")));
 };
@@ -118,3 +121,96 @@ export const mostUsedShelf = (batches = [], todayKey) => {
   return best;
 };
 
+
+// Worst first, for one product across kitchens (archived is the product's own state, so it is not in this order).
+const WORST_FIRST = ["expired", "out", "low", "expiring", "ok"];
+
+/**
+ * One product under "All kitchens" (a pivotLevels entry): its worst status over the kitchens that hold it, how many kitchens
+ * have that status, and the soonest "use first" days among them (undefined when no batch has an expiry date).
+ */
+export const productSummary = (entry, expiry = new Map()) => {
+  const cells = [...(entry?.cells?.values() || [])];
+  const days = cells.map((cell) => expiry.get(expiryKey(cell))).filter((value) => value !== undefined);
+  const soonest = days.length ? Math.min(...days) : undefined;
+  if (entry?.product?.archived) return { status: "archived", kitchens: cells.length, days: soonest };
+  const statuses = cells.map((cell) => rowStatus(cell, expiry.get(expiryKey(cell))));
+  const status = WORST_FIRST.find((key) => statuses.includes(key)) || "ok";
+  return { status, kitchens: statuses.filter((key) => key === status).length, days: soonest };
+};
+
+/**
+ * From one kitchen's product ledger (GET /product-ledger/:id, oldest first): the latest delivery in (received or transferred
+ * in) and the latest use, each { date, qty, transfer? }; null when there is none.
+ */
+export const lastMoves = (ledger = []) => {
+  let received = null;
+  let used = null;
+  ledger.forEach((line) => {
+    if (line.type === "RECEIVED" || line.type === "TRANSFER_IN") received = { date: line.date, qty: number(line.qtyIn), transfer: line.type === "TRANSFER_IN" };
+    if (line.type === "CONSUMPTION") used = { date: line.date, qty: number(line.qtyOut) };
+  });
+  return { received, used };
+};
+
+const SUGGESTION_LIMIT = 6;
+const topNames = (counts, limit = SUGGESTION_LIMIT) => [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([name]) => name);
+const tally = (names) => names.reduce((counts, name) => (name ? counts.set(name, (counts.get(name) || 0) + 1) : counts), new Map());
+
+/**
+ * What shows under the search box. Empty box: kitchens (when more than one is shown), the biggest categories, and products that
+ * need attention (low, out or expired somewhere). Typing: kitchens, categories and products whose name contains the text.
+ * Archived products are left out. Returns [{ key, label, values: [text] }] with empty groups dropped, at most six values each.
+ */
+export const searchSuggestions = (rows = [], { query = "", expiry = new Map(), kitchens = true } = {}) => {
+  const live = rows.filter((row) => !row?.stockItemId?.archived);
+  const needle = query.trim().toLowerCase();
+  const kitchenNames = tally(kitchens ? live.map((row) => row.godownId?.name) : []);
+  const products = new Map(live.map((row) => [idOf(row.stockItemId), row]));
+  const categories = tally([...products.values()].map((row) => row.stockItemId?.stockGroupId?.name || "General"));
+  let groups;
+  if (!needle) {
+    const attention = new Set(live.filter((row) => ["expired", "out", "low"].includes(rowStatus(row, expiry.get(expiryKey(row))))).map((row) => row.stockItemId?.name));
+    groups = [
+      { key: "kitchens", label: "Kitchens", values: [...kitchenNames.keys()].sort((a, b) => a.localeCompare(b)) },
+      { key: "categories", label: "Categories", values: topNames(categories) },
+      { key: "attention", label: "Needs attention", values: [...attention].filter(Boolean).sort((a, b) => a.localeCompare(b)) },
+    ];
+  } else {
+    const matching = (names) => names.filter((name) => name.toLowerCase().includes(needle)).sort((a, b) => a.localeCompare(b));
+    groups = [
+      { key: "kitchens", label: "Kitchens", values: matching([...kitchenNames.keys()]) },
+      { key: "categories", label: "Categories", values: matching([...categories.keys()]) },
+      { key: "products", label: "Products", values: matching([...new Set([...products.values()].map((row) => row.stockItemId?.name).filter(Boolean))]) },
+    ];
+  }
+  return groups.map((group) => ({ ...group, values: group.values.slice(0, SUGGESTION_LIMIT) })).filter((group) => group.values.length);
+};
+
+/** Date filters (Filters popup): Indian business-day keys "YYYY-MM-DD"; any of them may be "". */
+export const EMPTY_DATES = Object.freeze({ receivedFrom: "", receivedTo: "", expiryFrom: "", expiryTo: "" });
+export const datesActive = (dates = EMPTY_DATES) => Number(Boolean(dates.receivedFrom || dates.receivedTo)) + Number(Boolean(dates.expiryFrom || dates.expiryTo));
+const inRange = (day, from, to) => Boolean(day) && (!from || day >= from) && (!to || day <= to);
+
+/**
+ * Rows with a batch (still holding stock) received between receivedFrom and receivedTo, and one expiring between expiryFrom and
+ * expiryTo (each end optional, both inclusive). With no dates set every row stays; a row without batches drops out once a range
+ * is set. `dayOf(iso)` turns a date into its business-day key.
+ */
+export const filterByDates = (rows = [], batches = [], dates = EMPTY_DATES, dayOf = (iso) => String(iso).slice(0, 10)) => {
+  const receivedSet = Boolean(dates.receivedFrom || dates.receivedTo);
+  const expirySet = Boolean(dates.expiryFrom || dates.expiryTo);
+  if (!receivedSet && !expirySet) return rows;
+  const byRow = new Map();
+  batches.forEach((batch) => {
+    if (number(batch?.remainingQtyBaseUnit) <= 0) return;
+    const key = `${idOf(batch.godownId)}:${idOf(batch.stockItemId)}`;
+    if (!byRow.has(key)) byRow.set(key, []);
+    byRow.get(key).push({ received: batch.receivedAt ? dayOf(batch.receivedAt) : "", expiry: batch.expiryDate ? dayOf(batch.expiryDate) : "" });
+  });
+  return rows.filter((row) => {
+    const days = byRow.get(expiryKey(row)) || [];
+    return (!receivedSet || days.some((day) => inRange(day.received, dates.receivedFrom, dates.receivedTo)))
+      && (!expirySet || days.some((day) => inRange(day.expiry, dates.expiryFrom, dates.expiryTo)));
+  });
+};

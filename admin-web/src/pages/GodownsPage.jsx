@@ -1,51 +1,60 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import * as XLSX from "xlsx";
-import { FileSpreadsheet, PackagePlus, ChevronDown, Search, X } from "lucide-react";
+import { PackagePlus, ChevronDown, Upload } from "lucide-react";
 import { api } from "../api.js";
 import { useToast } from "../useToast.js";
 import { ALL_KITCHENS, getSelectedKitchen, useKitchenColumn, useKitchenRefetch } from "../kitchenScope.js";
 import {
-  PageHeader, Button, Badge, Banner, EmptyState, ErrorState, LoadingState,
-  DataTable, Tabs, Modal, Field
+  PageHeader, Button, Banner, EmptyState, ErrorState, LoadingState,
+  DataTable, DateField, Modal, Field
 } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
 import { FilterButton, StatusWords } from "../components/StatusWords.jsx";
 import { useListFilters } from "../components/useListFilters.js";
+import { todayInBusinessTz } from "../businessTime.js";
 import { facetOptions } from "../components/listFilters.js";
 import { stockQuantityLabel } from "./procurementPackaging.js";
 import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } from "./openingBalance.js";
-import { ExpiringPanel } from "./godowns/ExpiringPanel.jsx";
-import { daysLeftLabel, expiringBatches } from "./godowns/expiring.js";
+import { daysLeftLabel } from "./godowns/expiring.js";
 import { expiryKey, soonestExpiry } from "./store/storeStock.js";
-import { FILTERS, batchesFor, isFilter, levelCounts, mostUsedShelf, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./godowns/levels.js";
+import { FILTERS, STATUS_TONE, batchesFor, isFilter, levelCounts, mostUsedShelf, pivotKitchens, pivotLevels, productSummary, EMPTY_DATES, datesActive, filterByDates, rowStatus, searchSuggestions, stockValue, visibleLevels } from "./godowns/levels.js";
 import { ShelfBar } from "./godowns/ShelfBar.jsx";
-import { shelfUsedPercent } from "./godowns/expiring.js";
-import { StockPivot } from "./godowns/StockPivot.jsx";
+import { KitchenBreakdown, KitchenDetails } from "./godowns/LevelDetails.jsx";
+import { StockSearch } from "./godowns/StockSearch.jsx";
+import { ImportCountDialog } from "./godowns/ImportCountDialog.jsx";
 import { AdjustDialog } from "./godowns/AdjustDialog.jsx";
 import { HistoryDialog } from "./godowns/HistoryDialog.jsx";
+import { RowIcons, StockWord } from "./godowns/LevelParts.jsx";
 import "./products/products.css";
 
 const ROW_LIMIT = 100;
-// One row per product (side by side counts products, not kitchen-by-product rows).
+// One row per product (under All kitchens the list counts products, not kitchen-by-product rows).
 const uniqueProducts = (rows) => [...new Map(rows.map((row) => [String(idOf(row.stockItemId)), row])).values()];
 const categoryOf = (row) => row.stockItemId?.stockGroupId?.name || "General";
+// "1 Nov 2026 – 7 Nov 2026" for the export's filter list ("from 1 Nov 2026" or "until …" when one end is open, "" when neither).
+const dayText = (key) => new Date(`${key}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const rangeText = (from, to) => (from && to ? `${dayText(from)} – ${dayText(to)}` : from ? `from ${dayText(from)}` : to ? `until ${dayText(to)}` : "");
 
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const fmtQty = (value) => Number(value || 0).toLocaleString("en-IN");
 const isoToday = () => new Date().toISOString().split("T")[0];
 const idOf = (ref) => ref?._id || ref;
 const fmtMoney = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
-// One badge per row, worst first (see godowns/levels.js rowStatus).
+// One status word per row, worst first (see godowns/levels.js rowStatus); its colour is STATUS_TONE.
 const STATUS = {
-  archived: { label: "Archived", variant: "neutral" }, expired: { label: "Expired", variant: "alert" }, out: { label: "Out of stock", variant: "alert" },
-  low: { label: "Low", variant: "warn" }, expiring: { label: "Use first", variant: "warn" }, ok: { label: "In stock", variant: "success" }
+  archived: { label: "Archived" }, expired: { label: "Expired" }, out: { label: "Out of stock" },
+  low: { label: "Low" }, expiring: { label: "Use first" }, ok: { label: "In stock" }
 };
 // The status words in the heading (Anand's admin look, 2026-11-19): the number boxes above them were dropped as repeats.
+// Each word's hint is what the filter really checks (godowns/levels.js matchesFilter, store/storeStock.js stockHealth).
 const STATUS_WORDS = [
-  { value: "all", label: "All", tone: "blue" }, { value: "low", label: "Low", tone: "amber" }, { value: "out", label: "Out", tone: "red" },
-  { value: "expiring", label: "Expiring", tone: "amber" }, { value: "expired", label: "Expired", tone: "red" }, { value: "archived", label: "Archived", tone: "grey" }
+  { value: "all", label: "All", tone: "blue", hint: "Every product in stock records, except archived ones." },
+  { value: "low", label: "Low", tone: "amber", hint: "Some stock left, but at or below its low-stock level. Time to order more." },
+  { value: "out", label: "Out", tone: "red", hint: "Nothing left: the stock is at zero." },
+  { value: "expiring", label: "Expiring", tone: "amber", hint: "A batch expires within the next 7 days. Kitchens see it as “use first”." },
+  { value: "expired", label: "Expired", tone: "red", hint: "A batch is past its expiry date. Check with the kitchen whether it was used or thrown away." },
+  { value: "archived", label: "Archived", tone: "grey", hint: "Products taken out of daily use. Kitchens no longer see them; past records keep them." }
 ];
 
 export const GodownsPage = ({ canSetOpeningBalance = false }) => {
@@ -58,17 +67,18 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [view, setView] = useState("levels"); // "levels" or "expiring" (the batch list)
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = isFilter(searchParams.get("filter")) ? searchParams.get("filter") : "all"; // kept in the address so a link opens a filtered view
   const showKitchen = useKitchenColumn();
-  const [layout, setLayout] = useState("side"); // under All kitchens: "side" (a column per kitchen) or "list" (one long list)
   const [openRows, setOpenRows] = useState(() => new Set());
   const filters = useListFilters(); // the search box, kept in the address (?q=)
   const searchQuery = filters.query;
   // Ticked categories (Filters popup), kept in the address like Purchasing: none in the address = all ticked, "none" = none ticked.
   const categoriesParam = searchParams.get("group");
+  // Date ranges (Filters popup), also kept in the address: ?receivedFrom=2026-11-01&expiryTo=…
+  const dates = useMemo(() => Object.fromEntries(Object.keys(EMPTY_DATES).map((key) => [key, searchParams.get(key) || ""])), [searchParams]);
   const [dialog, setDialog] = useState(null); // { kind: "adjust" | "history", product, options, fixedKitchenId }
+  const [importing, setImporting] = useState(false); // the Import stock count popup
   const [busyRow, setBusyRow] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [openingForm, setOpeningForm] = useState(null);
@@ -108,13 +118,14 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   useEffect(() => { loadData(); }, [loadData]);
   useKitchenRefetch(loadData);
 
-  const filterKey = JSON.stringify([view, filter, filters.query, categoriesParam, layout]);
+  const filterKey = JSON.stringify([filter, filters.query, categoriesParam, dates]);
   useEffect(() => { setShowAll(false); }, [filterKey]);
 
   // Soonest expiry per kitchen and product (whole days), the chip numbers, and what the stock is worth.
   const expiry = useMemo(() => soonestExpiry(batches), [batches]);
-  const pivoted = showKitchen && layout === "side";
-  // The Filters popup: one round tick per category, counted in products side by side and in rows in the long list.
+  // Under All kitchens the list has one row per product (tap it for each kitchen); under one kitchen, one row per stock record.
+  const pivoted = showKitchen;
+  // The Filters popup: one round tick per category, counted in products.
   const categoryBoxes = useMemo(() => facetOptions(pivoted ? uniqueProducts(stocks) : stocks, categoryOf)
     .sort((a, b) => a.label.localeCompare(b.label)), [stocks, pivoted]);
   const allCategories = categoryBoxes.map((box) => box.value);
@@ -128,29 +139,45 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     else params.set("group", next.length ? next.join(",") : "none");
     return params;
   }, { replace: true });
-  // The ticked categories narrow the rows first; the status words, the table and the export all follow them.
-  const scoped = useMemo(() => (categoriesParam === null ? stocks : stocks.filter((row) => tickedCategories.includes(categoryOf(row)))), [stocks, categoriesParam, tickedCategories]);
+  const setDate = (key, day) => setSearchParams((previous) => {
+    const params = new URLSearchParams(previous);
+    if (day) params.set(key, day); else params.delete(key);
+    return params;
+  }, { replace: true });
+  const clearDates = () => setSearchParams((previous) => {
+    const params = new URLSearchParams(previous);
+    Object.keys(EMPTY_DATES).forEach((key) => params.delete(key));
+    return params;
+  }, { replace: true });
+  // The ticked categories and the date ranges narrow the rows first; the status words, the table and the export all follow them.
+  const scoped = useMemo(() => {
+    const ticked = categoriesParam === null ? stocks : stocks.filter((row) => tickedCategories.includes(categoryOf(row)));
+    return filterByDates(ticked, batches, dates, (iso) => todayInBusinessTz(new Date(iso)));
+  }, [stocks, categoriesParam, tickedCategories, batches, dates]);
   const rowCounts = useMemo(() => levelCounts(scoped, expiry), [scoped, expiry]);
   const value = useMemo(() => stockValue(batches), [batches]);
   const shelf = useMemo(() => mostUsedShelf(batches), [batches]);
-  // Expired or expiring within the default window, for the tab count; the panel itself lets the admin widen the window.
-  const expiringCount = useMemo(() => expiringBatches(batches).length, [batches]);
   const activeStocks = useMemo(() => visibleLevels(scoped, { query: searchQuery, filter, expiry }), [scoped, searchQuery, filter, expiry]);
   const visibleStocks = showAll ? activeStocks : activeStocks.slice(0, ROW_LIMIT);
   const openingProducts = eligibleOpeningProducts(products, stocks, batches, openingForm?.godownId);
   const pivotColumns = useMemo(() => pivotKitchens(godowns), [godowns]);
+  // Under the search box: kitchens (All kitchens only), categories and products that need attention, or matches while typing.
+  const suggestions = useMemo(() => searchSuggestions(scoped, { query: searchQuery, expiry, kitchens: showKitchen }), [scoped, searchQuery, expiry, showKitchen]);
   const pivotRows = useMemo(() => (pivoted ? pivotLevels(scoped, { query: searchQuery, filter, expiry }) : []), [pivoted, scoped, searchQuery, filter, expiry]);
-  // Side by side, every number counts products (a row each), not kitchen-by-product rows.
+  // Under All kitchens every number counts products (a row each), not kitchen-by-product rows.
   const counts = useMemo(() => (pivoted
     ? Object.fromEntries(FILTERS.map((key) => [key, pivotLevels(scoped, { filter: key, expiry }).length]))
     : rowCounts), [pivoted, scoped, expiry, rowCounts]);
   const pivotShown = showAll ? pivotRows : pivotRows.slice(0, ROW_LIMIT);
+  // A product's value under All kitchens: the sum over its kitchens' priced batches (undefined when none is priced).
+  const valueOfRow = (row) => value.byRow.get(expiryKey(row));
+  const productValue = (entry) => [...entry.cells.values()].map(valueOfRow).filter((amount) => amount !== undefined).reduce((sum, amount) => (sum ?? 0) + amount, undefined);
   const shownCount = pivoted ? pivotRows.length : activeStocks.length;
   const kitchenName = !showKitchen ? godowns[0]?.name || "" : "";
   const setFilter = (next) => setSearchParams((previous) => { const params = new URLSearchParams(previous); if (next === "all") params.delete("filter"); else params.set("filter", next); return params; }, { replace: true });
   const toggleRow = (id) => setOpenRows((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
-  // Adjust and History: from a row (its kitchen is known) or from a side-by-side product (the kitchen is asked for).
+  // Adjust and History: from a row (its kitchen is known) or from an All-kitchens product (the kitchen is asked for).
   const openForRow = (kind, row) => setDialog({ kind, product: row.stockItemId, options: [row], fixedKitchenId: String(idOf(row.godownId)) });
   const openForProduct = (kind, entry) => setDialog({ kind, product: entry.product, options: [...entry.cells.values()], fixedKitchenId: "" });
 
@@ -179,15 +206,8 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     }
   };
 
-  const writeSheet = (rows, sheetName, fileName) => {
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-    XLSX.writeFile(workbook, fileName);
-    return worksheet;
-  };
-
-  // The standard Export: the same rows and columns the old "Export view" wrote, every row the filters leave.
+  // The standard Export: every row the filters leave. Import reads this same file back (godowns/stockCount.js), so the
+  // "Godown", "Item" and "Current Qty" headings, and the pivot's "Product", kitchen names and "Combined", must stay as they are.
   const exportColumns = [
     { label: "Godown", value: (it) => it.godownId?.name || "N/A" },
     { label: "Item", value: (it) => it.stockItemId?.name || "N/A" },
@@ -208,35 +228,6 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
     { label: "Combined", type: "number", value: (entry) => entry.total }
   ];
 
-  const downloadMasterExcel = () => {
-    if (stocks.length === 0) return showToast("No data to export", "error");
-
-    const godownNames = [...new Set(godowns.map((g) => g.name))].sort();
-    const itemMap = {};
-    stocks.forEach((it) => {
-      const itemId = idOf(it.stockItemId);
-      if (!itemMap[itemId]) {
-        itemMap[itemId] = {
-          "Stock Item": it.stockItemId?.name || "Unknown Item",
-          "Category": it.stockItemId?.stockGroupId?.name || "General",
-          Units: it.stockItemId?.unitId?.symbol || "",
-          ...Object.fromEntries(godownNames.map((name) => [name, 0]))
-        };
-      }
-      const gName = it.godownId?.name || "N/A";
-      if (gName in itemMap[itemId]) itemMap[itemId][gName] = it.qtyBaseUnit;
-    });
-
-    const rows = Object.values(itemMap).map((row, index) => ({ "S.No": index + 1, ...row }));
-    const worksheet = writeSheet(rows, "Master_Stock", `Master_Inventory_Pivoted_${isoToday()}.xlsx`);
-    worksheet["!cols"] = [{ wch: 5 }, { wch: 25 }, { wch: 15 }, { wch: 10 }, ...godownNames.map(() => ({ wch: 15 })) ];
-  };
-
-  const switchView = (next) => {
-    setView(next);
-    filters.setQuery("");
-  };
-
   const openOpeningBalance = () => {
     setOpeningErrors({});
     setOpeningForm(emptyOpeningBalance(godowns.length === 1 ? godowns[0]._id : ""));
@@ -255,7 +246,6 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         reason: openingForm.reason.trim(),
       });
       showToast("Opening balance recorded", "success");
-      setView("levels");
       setFilter("all");
       setOpeningForm(null);
       await loadData();
@@ -277,100 +267,89 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         {filter === "all" ? "Stock appears here once it is distributed to a kitchen." : "Nothing matches this filter."}
       </EmptyState>
     );
-  } else if (pivoted) {
-    body = (
-      <>
-        <p className="page-subtitle" style={{ marginBottom: 8 }}>Every kitchen side by side. Pick one kitchen in the side menu to change its stock.</p>
-        <StockPivot products={pivotShown} kitchens={pivotColumns} expiry={expiry} adjustLabel={canSetOpeningBalance ? "Adjust" : "Manage"} onAdjust={(entry) => openForProduct("adjust", entry)} onHistory={(entry) => openForProduct("history", entry)} />
-        {!showAll && pivotRows.length > ROW_LIMIT && (
-          <div style={{ display: "flex", justifyContent: "center", paddingTop: 12 }}>
-            <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {pivotRows.length} products</Button>
-          </div>
-        )}
-      </>
-    );
   } else {
+    // One table for both cases (Anand, 2026-11-19). Under All kitchens: a row per product with the combined amount, its worst
+    // status, soonest use-first and total value; tapping it shows each kitchen. Under one kitchen: a row per product with its
+    // low-stock level; tapping it shows last received, last used and the batches in stock.
+    const adjustLabel = canSetOpeningBalance ? "Adjust" : "Manage";
+    const columnCount = pivoted ? 6 : 7;
+    const rows = pivoted
+      ? pivotShown.map((entry) => {
+        const summary = productSummary(entry, expiry);
+        // "Low · 2 kitchens": how many kitchens have the worst status, when more than one kitchen holds it.
+        const many = entry.cells.size > 1 && !["ok", "archived"].includes(summary.status);
+        return {
+          id: entry.id, name: entry.name, category: entry.group,
+          amount: stockQuantityLabel(entry.total, entry.product, entry.product?.unitId?.symbol || ""),
+          status: summary.status,
+          statusText: `${STATUS[summary.status].label}${many ? ` · ${summary.kitchens} ${summary.kitchens === 1 ? "kitchen" : "kitchens"}` : ""}`,
+          days: summary.days, value: productValue(entry), shelf: undefined,
+          onAdjust: () => openForProduct("adjust", entry), onHistory: () => openForProduct("history", entry),
+          details: () => <KitchenBreakdown entry={entry} kitchens={pivotColumns} expiry={expiry} valueOf={valueOfRow} />,
+        };
+      })
+      : visibleStocks.map((it) => {
+        const unit = it.stockItemId?.unitId?.symbol || "";
+        const days = expiry.get(expiryKey(it));
+        const status = rowStatus(it, days);
+        return {
+          id: it._id, name: it.stockItemId?.name || "Unknown item", category: categoryOf(it),
+          amount: stockQuantityLabel(it.qtyBaseUnit, it.stockItemId, unit), status, statusText: STATUS[status].label,
+          level: Number(it.thresholdBaseUnit) > 0 ? `${fmtQty(it.thresholdBaseUnit)} ${unit}` : "",
+          days, value: valueOfRow(it), shelf: shelf.get(expiryKey(it))?.percent,
+          onAdjust: () => openForRow("adjust", it), onHistory: () => openForRow("history", it),
+          details: () => <KitchenDetails row={it} batches={batchesFor(batches, it)} />,
+        };
+      });
+    const total = pivoted ? pivotRows.length : activeStocks.length;
     body = (
       <>
-        <DataTable cards className="table--compact">
+        <DataTable cards className="table--compact levels-table">
           <thead>
             <tr>
-              <th scope="col">#</th>
               <th scope="col">Product</th>
-              {showKitchen && <th scope="col">Kitchen</th>}
-              <th scope="col">In stock</th>
+              <th scope="col" className="levels-num">{pivoted ? "In stock (all kitchens)" : "In stock"}</th>
               <th scope="col">Status</th>
-              <th scope="col">Low-stock level</th>
+              {!pivoted && <th scope="col" className="levels-num">Low-stock level</th>}
               <th scope="col">Use first</th>
-              <th scope="col">Value</th>
+              <th scope="col" className="levels-num">Value</th>
               <th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody>
-            {visibleStocks.map((it, index) => {
-              const rowId = it._id;
-              const unit = it.stockItemId?.unitId?.symbol || "";
-                            const itemName = it.stockItemId?.name || "Unknown item";
-              const days = expiry.get(expiryKey(it));
-              const status = STATUS[rowStatus(it, days)];
-              const rowValue = value.byRow.get(expiryKey(it));
-              const open = openRows.has(rowId);
-              const rowBatches = open ? batchesFor(batches, it) : [];
-              return (
-                <Fragment key={rowId}>
-                  <tr>
-                    <td>{index + 1}</td>
-                    <td>
-                      <button type="button" className="levels-name" aria-expanded={open} onClick={() => toggleRow(rowId)}>
-                        <ChevronDown size={14} aria-hidden="true" className={open ? "levels-name__chevron levels-name__chevron--open" : "levels-name__chevron"} />
-                        <strong>{itemName}</strong>
-                      </button>
-                      <div className="page-subtitle">{it.stockItemId?.stockGroupId?.name || "General"}</div>
-                    </td>
-                    {showKitchen && <td>{it.godownId?.name || ""}</td>}
-                    <td>{stockQuantityLabel(it.qtyBaseUnit, it.stockItemId, unit)}</td>
-                    <td><Badge variant={status.variant}>{status.label}</Badge></td>
-                    <td>{Number(it.thresholdBaseUnit) > 0 ? `${fmtQty(it.thresholdBaseUnit)} ${unit}` : "Never flags"}</td>
-                    <td>
-                      {days === undefined ? "—" : <Badge variant={days < 0 ? "alert" : days <= 7 ? "warn" : "neutral"}>{daysLeftLabel(days)}</Badge>}
-                      <ShelfBar percent={shelf.get(expiryKey(it))?.percent} />
-                    </td>
-                    <td>{rowValue === undefined ? "—" : fmtMoney(rowValue)}</td>
-                    <td>
-                      <div className="row-actions">
-                        <Button size="sm" variant="ghost" onClick={() => openForRow("adjust", it)}>{canSetOpeningBalance ? "Adjust" : "Manage"}</Button>
-                        <Button size="sm" variant="ghost" onClick={() => openForRow("history", it)}>History</Button>
-                      </div>
-                    </td>
-                  </tr>
-                  {open && (
-                    <tr className="levels-batches">
-                      <td colSpan={showKitchen ? 9 : 8}>
-                        {rowBatches.length === 0 ? <span className="page-subtitle">No batches with stock left.</span> : (
-                          <DataTable className="table--compact">
-                            <thead><tr><th>Received</th><th>Expiry</th><th>Lot</th><th>Condition</th><th>Shelf life</th><th>Remaining</th><th>Price / unit</th></tr></thead>
-                            <tbody>{rowBatches.map((batch) => <tr key={batch._id}>
-                              <td>{new Date(batch.receivedAt).toLocaleDateString("en-GB")}</td>
-                              <td>{batch.expiryDate ? new Date(batch.expiryDate).toLocaleDateString("en-GB") : "—"}</td>
-                              <td>{batch.lotNumber || "—"}</td>
-                              <td><Badge>{String(batch.condition || "unchecked").replace("_", " ")}</Badge></td>
-                              <td>{batch.expiryDate ? <ShelfBar percent={shelfUsedPercent(batch)} /> : "—"}</td>
-                              <td>{fmtQty(batch.remainingQtyBaseUnit)} {unit}</td>
-                              <td>{batch.unitPrice == null ? "Unpriced" : fmtMoney(batch.unitPrice)}</td>
-                            </tr>)}</tbody>
-                          </DataTable>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              );
-            })}
-          </tbody>
+          {/* Each product is its own group (its row and, when open, the panel under it), so an open one can be raised as one card. */}
+          {rows.map((row) => {
+            const open = openRows.has(row.id);
+            return (
+              <tbody key={row.id} className={`levels-group${open ? " levels-group--open" : ""}`}>
+                {/* Tapping anywhere on the row opens it; the name is the keyboard button, the icons do their own thing. */}
+                <tr className={`levels-row${open ? " levels-row--open" : ""}`} onClick={() => toggleRow(row.id)}>
+                  <td>
+                    <button type="button" className="levels-name" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} ${pivoted ? "each kitchen's stock" : "details"} of ${row.name}`}>
+                      <ChevronDown size={14} aria-hidden="true" className={open ? "levels-name__chevron levels-name__chevron--open" : "levels-name__chevron"} />
+                      <strong>{row.name}</strong>
+                    </button>
+                    <div className="levels-sub">{row.category}</div>
+                  </td>
+                  <td className="levels-num">{row.amount}</td>
+                  <td><StockWord tone={STATUS_TONE[row.status]}>{row.statusText}</StockWord></td>
+                  {!pivoted && <td className="levels-num">{row.level || <span className="levels-none">Never flags</span>}</td>}
+                  <td>
+                    {row.days === undefined ? <span className="levels-none">—</span> : <StockWord tone={row.days < 0 ? "red" : row.days <= 7 ? "amber" : "grey"}>{daysLeftLabel(row.days)}</StockWord>}
+                    <ShelfBar percent={row.shelf} />
+                  </td>
+                  <td className="levels-num">{row.value === undefined ? <span className="levels-none">—</span> : fmtMoney(row.value)}</td>
+                  <td onClick={(event) => event.stopPropagation()}>
+                    <RowIcons name={row.name} adjustLabel={adjustLabel} onAdjust={row.onAdjust} onHistory={row.onHistory} />
+                  </td>
+                </tr>
+                {open && <tr className="levels-batches"><td colSpan={columnCount}>{row.details()}</td></tr>}
+              </tbody>
+            );
+          })}
         </DataTable>
-        {!showAll && activeStocks.length > ROW_LIMIT && (
+        {!showAll && total > ROW_LIMIT && (
           <div style={{ display: "flex", justifyContent: "center", paddingTop: 12 }}>
-            <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {activeStocks.length} items</Button>
+            <Button variant="ghost" size="sm" onClick={() => setShowAll(true)}>Show all {total} {pivoted ? "products" : "items"}</Button>
           </div>
         )}
       </>
@@ -385,18 +364,21 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
         subtitle={`What each kitchen holds${kitchenName ? ` · ${kitchenName}` : ""}. Follows the kitchen chosen in the side menu.`}
         actions={
           <>
-            {view === "levels" && (
-              <TableExport iconOnly name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
-                filters={[
-                  { label: "Kitchen", value: kitchenName },
-                  { label: "Show", value: filter !== "all" ? statusLabel : "" },
-                  { label: "Categories", value: categoriesParam === null ? "" : tickedCategories.join(", ") || "none" },
-                  { label: "Search", value: searchQuery.trim() }
-                ]} />
+          <TableExport iconOnly name="Stock levels" columns={pivoted ? pivotExportColumns : exportColumns} rows={pivoted ? pivotRows : activeStocks} disabled={loading}
+              filters={[
+                { label: "Kitchen", value: kitchenName },
+                { label: "Show", value: filter !== "all" ? statusLabel : "" },
+                { label: "Categories", value: categoriesParam === null ? "" : tickedCategories.join(", ") || "none" },
+                { label: "Received", value: rangeText(dates.receivedFrom, dates.receivedTo) },
+                { label: "Expiring", value: rangeText(dates.expiryFrom, dates.expiryTo) },
+                { label: "Search", value: searchQuery.trim() }
+              ]} />
+            {/* Import replaced Master Excel (Anand, 2026-11-20): a stock count typed into the Export file. Super admin, like Adjust. */}
+            {canSetOpeningBalance && (
+              <Button variant="ghost" className="icon-tip" aria-label="Import stock count" data-tip="Import stock count" onClick={() => setImporting(true)} disabled={loading || stocks.length === 0}>
+                <Upload size={18} aria-hidden="true" />
+              </Button>
             )}
-            <Button variant="ghost" className="icon-tip" aria-label="Master Excel" data-tip="Master Excel" onClick={downloadMasterExcel} disabled={loading}>
-              <FileSpreadsheet size={18} aria-hidden="true" />
-            </Button>
             {canSetOpeningBalance && (
               <Button className="icon-tip" aria-label="Opening balance" data-tip="Opening balance" onClick={openOpeningBalance} disabled={loading || godowns.length === 0}>
                 <PackagePlus size={20} aria-hidden="true" />
@@ -405,48 +387,40 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
           </>
         }
       >
-        {view === "levels" && (
-          <StatusWords label="Show stock" tabs={STATUS_WORDS.map((word) => ({ ...word, count: loading && stocks.length === 0 ? undefined : counts[word.value] }))} value={filter} onChange={setFilter}>
-            {categoryBoxes.length > 0 && (
-              <FilterButton boxes={categoryBoxes} resetTo={allCategories} heading="Show categories" ticked={tickedCategories}
-                counts={Object.fromEntries(categoryBoxes.map((box) => [box.value, box.count]))} custom={categoriesParam !== null} onChange={setTickedCategories} />
-            )}
-          </StatusWords>
-        )}
+        {/* Expiring (within 7 days) and Expired replace the old "Expiring batches" view (Anand, 2026-11-19). */}
+        <StatusWords label="Show stock" tabs={STATUS_WORDS.map((word) => ({ ...word, count: loading && stocks.length === 0 ? undefined : counts[word.value] }))} value={filter} onChange={setFilter}>
+          {categoryBoxes.length > 0 && (
+            <FilterButton boxes={categoryBoxes} resetTo={allCategories} heading="Show categories" ticked={tickedCategories}
+              counts={Object.fromEntries(categoryBoxes.map((box) => [box.value, box.count]))} custom={categoriesParam !== null} onChange={setTickedCategories}
+              extraActive={datesActive(dates)} onReset={clearDates}
+              extra={(
+                <div className="lt-group levels-dates">
+                  {[["received", "Received between", "receivedFrom", "receivedTo"], ["expiry", "Expiring between", "expiryFrom", "expiryTo"]].map(([key, legend, from, to]) => (
+                    <div key={key}>
+                      <span className="lt-legend">{legend}</span>
+                      <div className="levels-dates__range">
+                        <DateField aria-label={`${legend}: from`} placeholder="From" value={dates[from]} max={dates[to] || undefined} portalId="levels-date-portal" onChange={(e) => setDate(from, e.target.value)} />
+                        <span aria-hidden="true">–</span>
+                        <DateField aria-label={`${legend}: to`} placeholder="To" value={dates[to]} min={dates[from] || undefined} portalId="levels-date-portal" onChange={(e) => setDate(to, e.target.value)} />
+                      </div>
+                    </div>
+                  ))}
+                  <p className="levels-dates__hint">Looks at the batches still in stock.</p>
+                </div>
+              )} />
+          )}
+        </StatusWords>
       </PageHeader>
 
       <div className="products-page">
-        {/* Step 3 of the Stock rework decides where these two switches go; for now they sit above the search box. */}
-        <div className="levels-controls">
-          <Tabs
-            label="Stock view"
-            value={view}
-            onChange={switchView}
-            items={[
-              { value: "levels", label: "Stock levels", count: counts.all },
-              { value: "expiring", label: "Expiring batches", count: expiringCount }
-            ]}
-          />
-          {view === "levels" && showKitchen && (
-            <Tabs label="Stock layout" value={layout} onChange={setLayout} items={[{ value: "side", label: "Side by side" }, { value: "list", label: "One long list" }]} />
-          )}
-        </div>
-        {view === "expiring" ? <ExpiringPanel batches={batches} loading={loading} /> : (
-          <>
-            <label className="ks-search">
-              <Search size={16} aria-hidden="true" />
-              <input type="search" aria-label="Search item or category" placeholder="Item or category" value={filters.query} onChange={(e) => filters.setQuery(e.target.value)} />
-              {filters.query && <button type="button" aria-label="Clear search" onClick={() => filters.setQuery("")}><X size={16} aria-hidden="true" /></button>}
-            </label>
-            <p className="products-results" aria-live="polite"><strong>{shownCount}</strong> {pivoted ? (shownCount === 1 ? "product" : "products") : (shownCount === 1 ? "item" : "items")}{searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ""}</p>
-            {loadError && stocks.length > 0 && (
-              <Banner variant="warn">
-                Could not refresh: {loadError} <Button variant="ghost" size="sm" onClick={loadData}>Retry</Button>
-              </Banner>
-            )}
-            <div>{body}</div>
-          </>
+        <StockSearch value={filters.query} onChange={filters.setQuery} groups={suggestions} placeholder={showKitchen ? "Product, category or kitchen" : "Product or category"} />
+        <p className="products-results" aria-live="polite"><strong>{shownCount}</strong> {pivoted ? (shownCount === 1 ? "product" : "products") : (shownCount === 1 ? "item" : "items")}{searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ""}</p>
+        {loadError && stocks.length > 0 && (
+          <Banner variant="warn">
+            Could not refresh: {loadError} <Button variant="ghost" size="sm" onClick={loadData}>Retry</Button>
+          </Banner>
         )}
+        <div>{body}</div>
       </div>
       {openingForm && (
         <Modal title="Record opening balance" onClose={() => !savingOpening && setOpeningForm(null)} actions={(
@@ -495,6 +469,7 @@ export const GodownsPage = ({ canSetOpeningBalance = false }) => {
           onRemove={async (row) => { if (await deleteStockItem(row)) setDialog(null); }} />
       )}
       {dialog?.kind === "history" && <HistoryDialog product={dialog.product} options={dialog.options} fixedKitchenId={dialog.fixedKitchenId} onClose={() => setDialog(null)} />}
+      {importing && <ImportCountDialog stocks={stocks} onClose={() => setImporting(false)} onDone={() => { setImporting(false); loadData(); }} />}
       {confirmDialog}
     </div>
   );

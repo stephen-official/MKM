@@ -579,15 +579,93 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .table-export__choice, .table-export__choice::before { transition: none; } }
 @media (max-width: 520px) { .table-export__choices { grid-template-columns: 1fr; } }
 
-/* ---- Stock › Levels (pages/GodownsPage.jsx): tiles that double as filters, the product-name toggle, the batch rows ---- */
-.levels-controls { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.levels-name { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
-.levels-name__chevron { flex: none; transition: transform .2s; }
+/* ---- Stock › Levels (pages/GodownsPage.jsx, godowns/LevelDetails.jsx): the product table and what opens under a tapped row ---- */
+/* The product name opens its batches: plain text with a chevron, no button box (it had the console's button ring). */
+.levels-name, .levels-name:hover, .levels-name:active { display: inline-flex; align-items: center; gap: 6px; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: 4px; box-shadow: none; transform: none; cursor: pointer; }
+.levels-name:hover strong { color: var(--blue-deep); }
+.levels-name:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.levels-name strong { font-weight: 500; }
+.levels-name__chevron { flex: none; color: var(--muted-2); transition: transform .2s; }
 .levels-name__chevron--open { transform: rotate(180deg); }
-.levels-batches > td { padding: 0 12px 12px 32px; background: var(--blue-soft); }
-.levels-pivot td, .levels-pivot th { white-space: nowrap; }
-.levels-pivot__none { color: var(--muted-2); }
-.levels-pivot td .badge { margin-top: 4px; }
+/* A tapped row opens a panel under it (each kitchen, or last received + batches), tinted and indented under the product. */
+.levels-row { cursor: pointer; }
+.levels-row--open > td { border-bottom-color: transparent; }
+.levels-batches > td { padding: 4px 14px 14px 40px; background: var(--blue-soft); }
+.levels-batches:hover { background: none; }
+/* Each product is its own <tbody>. The table keeps separate borders so cell corners can round; the base table rule drops the
+   last row's line, so it is put back between groups. */
+.levels-table { border-collapse: separate; border-spacing: 0; }
+.levels-table > tbody:not(:last-child) > tr:last-child > td { border-bottom: 1px solid rgba(170,186,210,.22); }
+/* An open product (Anand, 2026-11-19): its row and panel become one rounded card, lifted a little with a soft shadow and a thin
+   blue edge, so it is clear what to look at. The wrap gets a little room so the shadow is not cut at the sides. */
+.table-wrap:has(> .levels-table) { padding: 0 8px 8px; }
+.levels-group { transition: box-shadow .2s ease, transform .2s ease; }
+.levels-group--open { position: relative; z-index: 1; border-radius: 16px; box-shadow: 0 0 0 1px var(--st-low-line), 0 14px 30px -14px rgba(30,52,92,.35); transform: translateY(-2px); }
+.levels-group--open > tr > td { border-bottom-color: transparent !important; }
+.levels-group--open > .levels-row > td { background: #fff; }
+.levels-group--open > .levels-row > td:first-child { border-top-left-radius: 16px; }
+.levels-group--open > .levels-row > td:last-child { border-top-right-radius: 16px; }
+.levels-group--open > .levels-row:last-child > td:first-child { border-bottom-left-radius: 16px; }
+.levels-group--open > .levels-row:last-child > td:last-child { border-bottom-right-radius: 16px; }
+.levels-group--open > .levels-batches > td { border-radius: 0 0 16px 16px; }
+.levels-group--open > .levels-row:hover { background: none; }
+@media (prefers-reduced-motion: reduce) { .levels-group { transition: none; } .levels-group--open { transform: none; } }
+.levels-details { display: grid; gap: 12px; }
+/* "Last received:" on the left, its answer next to it (Anand's question-and-answer rows). */
+.levels-facts { display: flex; flex-wrap: wrap; gap: 6px 32px; margin: 6px 0 0; }
+.levels-facts > div { display: flex; gap: 8px; align-items: baseline; }
+.levels-facts dt { color: var(--muted-2); font-size: 12px; font-weight: 500; }
+.levels-facts dd { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--ink-2); font-size: 13px; }
+/* The table inside the panel: flat, smaller, same alignment rules as the product table. */
+.levels-sub-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.levels-sub-table th, .levels-sub-table td { padding: 8px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid rgba(170,186,210,.25); }
+.levels-sub-table th { color: var(--muted-2); font-size: 10.5px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.levels-sub-table td { color: var(--ink-2); font-size: 13px; }
+.levels-sub-table tbody tr:last-child td { border-bottom: 0; }
+.levels-sub-table .levels-num { text-align: right; white-space: nowrap; }
+/* The tables (Anand's admin look, 2026-11-19): every cell centred top to bottom, amounts lined up on the right, statuses as plain coloured words (no badge box), Adjust and History as round icons. */
+.levels-table > tbody > tr > td, .levels-table > thead > tr > th { vertical-align: middle; }
+.levels-table .levels-num { text-align: right; white-space: nowrap; }
+.levels-table td strong { font-weight: 500; }
+.levels-sub { margin-top: 2px; color: var(--muted-2); font-size: 12px; font-weight: 300; }
+.levels-none { color: var(--muted-2); font-weight: 300; }
+.levels-word { display: inline-block; color: var(--tone, var(--muted-2)); font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.levels-table .levels-num .levels-word { margin-top: 2px; }
+.levels-table td .shelf-bar { margin-top: 4px; }
+/* Row icons: the actions column only as wide as its two icons. Words open above; the right-most opens leftwards, lined up with
+   its right edge, so neither is cut by the table box. */
+.levels-table td:last-child { width: 1%; }
+.levels-icons { flex-wrap: nowrap; gap: 6px; }
+.levels-icons > .icon-tip { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
+.levels-icons > .icon-tip:last-child::after { left: auto; right: 0; transform: translate(0, 4px); }
+.levels-icons > .icon-tip:last-child:hover::after, .levels-icons > .icon-tip:last-child:focus-visible::after { transform: translate(0, 0); }
+/* Phones (DataTable cards): each row is a card of labelled lines, so amounts sit on the left like every other value. */
+@media (max-width: 640px) {
+  .levels-table.table--cards .levels-num { width: 100%; text-align: left; white-space: normal; }
+  /* The category sits under the product name, not under the "Product" label. */
+  .levels-table.table--cards .levels-sub { grid-column: 2; margin-top: -6px; }
+  /* The open panel: no indent, and its table scrolls sideways inside the card rather than widening the page. */
+  .levels-table.table--cards .levels-batches > td { padding: 8px 10px; border-radius: 12px; }
+  .levels-table.table--cards .levels-details, .levels-table.table--cards .levels-batches > td { overflow-x: auto; }
+  /* An open product on a phone: its card and the panel join into one raised card (the row cells keep no white box of their own). */
+  .levels-table.table--cards .levels-group--open { transform: none; box-shadow: none; border-radius: 0; }
+  .levels-table.table--cards .levels-group--open > .levels-row > td { background: none; border-radius: 0; }
+  .levels-table.table--cards .levels-group--open > .levels-row { margin-bottom: 0; background: #fff; border-color: var(--st-low-line); border-bottom: 0; border-radius: 16px 16px 0 0; }
+  .levels-table.table--cards .levels-group--open > .levels-batches { margin-top: 0; background: var(--blue-soft); border-color: var(--st-low-line); border-top: 0; border-radius: 0 0 16px 16px; box-shadow: 0 14px 30px -14px rgba(30,52,92,.35); }
+  .levels-table.table--cards .levels-group--open > .levels-batches > td { border-radius: 0; }
+  .levels-table.table--cards .levels-sub-table { display: table; width: 100%; min-width: 520px; }
+  /* The phone card rules (and DataTable's labels) reach the panel's own table too: keep it a plain table. */
+  .levels-table.table--cards .levels-sub-table thead { display: table-header-group; }
+  .levels-table.table--cards .levels-sub-table tbody { display: table-row-group; }
+  .levels-table.table--cards .levels-sub-table tr { display: table-row; width: auto; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  .levels-table.table--cards .levels-sub-table td, .levels-table.table--cards .levels-sub-table th { display: table-cell; width: auto; padding: 8px 10px; border-bottom: 1px solid rgba(170,186,210,.25); }
+  .levels-table.table--cards .levels-sub-table td::before { content: none; }
+  .levels-table.table--cards .levels-sub-table .levels-num { width: auto; text-align: right; white-space: nowrap; }
+  .levels-table.table--cards td:last-child { width: 100%; }
+  .levels-table.table--cards .levels-icons { justify-content: flex-start; }
+  .levels-table.table--cards .levels-icons > .icon-tip:last-child::after { left: 50%; right: auto; transform: translate(-50%, 4px); }
+  .levels-table.table--cards .levels-icons > .icon-tip:last-child:hover::after, .levels-table.table--cards .levels-icons > .icon-tip:last-child:focus-visible::after { transform: translate(-50%, 0); }
+}
 .adjust-extra { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--glass-outline); display: grid; gap: 6px; }
 .adjust-extra h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .adjust-extra--danger h3 { color: var(--st-expired-fg); }
@@ -659,3 +737,40 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .modal-actions:has(> .icon-tip) { justify-content: center; }
 /* Round icons keep their size on phones too (the phone rule above stretches popup buttons to fill the bar). */
 .modal-actions:has(> .icon-tip) > .icon-tip { flex: 0 0 auto; }
+/* Stock › Levels search suggestions (godowns/StockSearch.jsx, Anand 2026-11-20): a flat panel under the box, a small heading per
+   group and the suggestions as plain words that turn blue and underline on hover (no chip boxes, like the status words). */
+.stock-search { position: relative; z-index: 20; }
+.stock-search__panel { position: absolute; top: calc(100% + 6px); right: 0; left: 0; display: grid; gap: 12px; padding: 14px 16px; background: #fff; border: 1px solid var(--glass-border); border-radius: 12px; box-shadow: 0 0 0 1px var(--glass-outline), 0 14px 30px -12px rgba(30,52,92,.28); }
+.stock-search__group { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 4px 14px; align-items: baseline; }
+.stock-search__label { color: var(--muted-2); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.stock-search__values { display: flex; flex-wrap: wrap; gap: 4px 18px; min-width: 0; }
+.stock-search__value, .stock-search__value:hover { padding: 2px 0; color: var(--ink-2); background: none; border: 0; border-radius: 0; box-shadow: none; font: inherit; font-size: 13.5px; font-weight: 400; text-align: left; cursor: pointer; transform: none; }
+.stock-search__value:hover, .stock-search__value:focus-visible { color: var(--blue-deep); text-decoration: underline; text-underline-offset: 3px; outline: none; }
+.stock-search__value--attention { color: var(--st-soon-fg); }
+@media (max-width: 520px) { .stock-search__group { grid-template-columns: minmax(0, 1fr); } }
+/* Stock › Levels Filters popup: two date ranges under the category ticks (From – To on one line). */
+.levels-dates { gap: 12px; padding-top: 12px; border-top: 1px solid rgba(170,186,210,.3); }
+.levels-dates__range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.levels-dates__range > span { color: var(--muted-2); }
+.levels-dates__range .date-field { width: 100%; min-width: 0; }
+.levels-dates__hint { margin: 0; color: var(--muted-2); font-size: 12px; }
+/* Stock › Levels › Import stock count (godowns/ImportCountDialog.jsx): the Export popup's pieces, plus the preview list. */
+.stock-count__steps { display: grid; gap: 4px; margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 13px; line-height: 1.45; }
+/* The Export popup draws its filter list items as pills; these steps are plain numbered lines. */
+.table-export__filters .stock-count__steps li { padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: 0; }
+.stock-count__choices { grid-template-columns: minmax(0, 1fr); }
+.stock-count__file { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ink-2); font-size: 13.5px; }
+.stock-count__file > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.stock-count__again.icon-tip { width: 36px; min-width: 36px; height: 36px; min-height: 36px; }
+.stock-count__changes { display: grid; margin: 0; padding: 0; max-height: 40vh; overflow-y: auto; list-style: none; border-top: 1px solid rgba(170,186,210,.3); }
+.stock-count__changes > li { display: grid; grid-template-columns: minmax(0, 1fr) auto 70px; align-items: center; gap: 12px; padding: 8px 2px; border-bottom: 1px solid rgba(170,186,210,.22); font-variant-numeric: tabular-nums; }
+.stock-count__what { display: grid; min-width: 0; }
+.stock-count__what strong { color: var(--ink-2); font-size: 13.5px; font-weight: 500; }
+.stock-count__what small { color: var(--muted-2); font-size: 12px; }
+.stock-count__qty { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.stock-count__diff { font-size: 13px; font-weight: 600; text-align: right; white-space: nowrap; }
+.stock-count__diff--up { color: var(--st-ok-fg); }
+.stock-count__diff--down { color: var(--st-expired-fg); }
+.stock-count__problems { display: grid; gap: 6px; padding: 10px 12px; color: var(--st-soon-fg); background: var(--st-soon-bg); border-radius: 10px; font-size: 12.5px; }
+.stock-count__problems ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; max-height: 20vh; overflow-y: auto; }
+@media (max-width: 520px) { .stock-count__changes > li { grid-template-columns: minmax(0, 1fr) auto; } .stock-count__qty { grid-column: 1; grid-row: 2; } .stock-count__diff { grid-row: 1 / span 2; grid-column: 2; } }

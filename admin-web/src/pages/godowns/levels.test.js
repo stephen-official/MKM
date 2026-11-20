@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchesFor, levelCounts, matchesFilter, mostUsedShelf, pivotKitchens, pivotLevels, rowStatus, stockValue, visibleLevels } from "./levels.js";
+import { EMPTY_DATES, batchesFor, datesActive, filterByDates, lastMoves, searchSuggestions, levelCounts, matchesFilter, mostUsedShelf, pivotKitchens, pivotLevels, productSummary, rowStatus, stockValue, visibleLevels } from "./levels.js";
 import { soonestExpiry } from "../store/storeStock.js";
 
 const row = (name, qty, extra = {}, kitchen = "K1", threshold = 0) => ({
@@ -91,3 +91,83 @@ describe("mostUsedShelf", () => {
   });
 });
 
+
+describe("productSummary", () => {
+  const entryOf = (rows) => pivotLevels(rows)[0];
+  it("shows the worst kitchen's status and how many kitchens share it", () => {
+    const rows = [row("Rice", 5, {}, "K1"), row("Rice", 0, {}, "K2"), row("Rice", 0, {}, "K3"), row("Rice", 1, {}, "K4", 3)];
+    expect(productSummary(entryOf(rows))).toEqual({ status: "out", kitchens: 2, days: undefined });
+  });
+  it("puts expired above out, and keeps the soonest use-first days", () => {
+    const rows = [row("Rice", 0, {}, "K1"), row("Rice", 5, {}, "K2")];
+    const expiry = soonestExpiry([batch("Rice", 5, "2026-11-10T00:00:00Z", 10, "K2")], "2026-11-16");
+    expect(productSummary(entryOf(rows), expiry)).toEqual({ status: "expired", kitchens: 1, days: -6 });
+  });
+  it("says archived for an archived product, and ok when every kitchen is fine", () => {
+    expect(productSummary(pivotLevels([row("Old", 5, { archived: true })], { filter: "archived" })[0]).status).toBe("archived");
+    expect(productSummary(entryOf([row("Salt", 5, {}, "K1"), row("Salt", 9, {}, "K2")]))).toEqual({ status: "ok", kitchens: 2, days: undefined });
+  });
+});
+
+describe("lastMoves", () => {
+  it("finds the latest delivery in and the latest use", () => {
+    const ledger = [
+      { date: "2026-10-01", type: "RECEIVED", qtyIn: 10, qtyOut: 0 },
+      { date: "2026-10-05", type: "CONSUMPTION", qtyIn: 0, qtyOut: 2 },
+      { date: "2026-10-09", type: "TRANSFER_IN", qtyIn: 3, qtyOut: 0 },
+      { date: "2026-10-12", type: "ADJUSTMENT", qtyIn: 1, qtyOut: 0 },
+    ];
+    expect(lastMoves(ledger)).toEqual({ received: { date: "2026-10-09", qty: 3, transfer: true }, used: { date: "2026-10-05", qty: 2 } });
+  });
+  it("gives null when nothing came in or was used", () => {
+    expect(lastMoves([])).toEqual({ received: null, used: null });
+  });
+});
+
+describe("search", () => {
+  const rows = [row("Rice", 5, {}, "Main Kitchen"), row("Dal", 0, {}, "Main Kitchen"), row("Rice", 9, {}, "Central Store"), row("Oil", 2, { stockGroupId: { name: "Oils" } }, "Central Store", 3), row("Old", 1, { archived: true })];
+  it("finds rows by kitchen name as well as product and category", () => {
+    expect(visibleLevels(rows, { query: "central" }).map((r) => r.stockItemId.name)).toEqual(["Oil", "Rice"]);
+    expect(visibleLevels(rows, { query: "oils" }).map((r) => r.stockItemId.name)).toEqual(["Oil"]);
+  });
+  it("suggests kitchens, the biggest categories and products needing attention when the box is empty", () => {
+    expect(searchSuggestions(rows)).toEqual([
+      { key: "kitchens", label: "Kitchens", values: ["Central Store", "Main Kitchen"] },
+      { key: "categories", label: "Categories", values: ["Veg", "Oils"] },
+      { key: "attention", label: "Needs attention", values: ["Dal", "Oil"] },
+    ]);
+  });
+  it("leaves kitchens out for one kitchen, and narrows every group while typing", () => {
+    expect(searchSuggestions(rows, { kitchens: false }).map((g) => g.key)).toEqual(["categories", "attention"]);
+    expect(searchSuggestions(rows, { query: "o" })).toEqual([
+      { key: "kitchens", label: "Kitchens", values: ["Central Store"] },
+      { key: "categories", label: "Categories", values: ["Oils"] },
+      { key: "products", label: "Products", values: ["Oil"] },
+    ]);
+  });
+});
+
+describe("filterByDates", () => {
+  const rows = [row("Rice", 5), row("Dal", 4), row("Salt", 3)];
+  const batches = [
+    { ...batch("Rice", 5, "2026-12-01T00:00:00Z"), receivedAt: "2026-11-02T00:00:00Z" },
+    { ...batch("Dal", 4, "2027-03-01T00:00:00Z"), receivedAt: "2026-10-10T00:00:00Z" },
+    { ...batch("Dal", 0, "2026-11-20T00:00:00Z"), receivedAt: "2026-11-05T00:00:00Z" }, // used up: ignored
+  ];
+  const names = (list) => list.map((r) => r.stockItemId.name);
+  it("keeps every row when no date is set", () => {
+    expect(names(filterByDates(rows, batches, EMPTY_DATES))).toEqual(["Rice", "Dal", "Salt"]);
+  });
+  it("keeps rows with a batch received in the range, ends included, and ignores used-up batches", () => {
+    expect(names(filterByDates(rows, batches, { ...EMPTY_DATES, receivedFrom: "2026-11-01", receivedTo: "2026-11-02" }))).toEqual(["Rice"]);
+    expect(names(filterByDates(rows, batches, { ...EMPTY_DATES, receivedTo: "2026-10-31" }))).toEqual(["Dal"]);
+  });
+  it("keeps rows with a batch expiring in the range, and needs both ranges when both are set", () => {
+    expect(names(filterByDates(rows, batches, { ...EMPTY_DATES, expiryFrom: "2026-11-15", expiryTo: "2026-12-31" }))).toEqual(["Rice"]);
+    expect(names(filterByDates(rows, batches, { receivedFrom: "2026-10-01", receivedTo: "2026-10-31", expiryFrom: "2026-11-15", expiryTo: "2026-12-31" }))).toEqual([]);
+  });
+  it("counts how many ranges are set", () => {
+    expect(datesActive(EMPTY_DATES)).toBe(0);
+    expect(datesActive({ ...EMPTY_DATES, receivedTo: "2026-11-01", expiryFrom: "2026-11-02" })).toBe(2);
+  });
+});
