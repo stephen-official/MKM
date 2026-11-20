@@ -19,7 +19,7 @@ const serialize = (doc) => {
   return { _id, name, fssaiLicence, phone, active, createdAt, updatedAt };
 };
 
-/** Validates the fields present in `body`; `creating` makes name and licence mandatory. */
+/** Validates the fields present in `body`; `creating` makes the name mandatory. The licence may be left empty and added later. */
 const readFields = (body, creating) => {
   const out = {};
   if (creating || body.name !== undefined) {
@@ -30,7 +30,7 @@ const readFields = (body, creating) => {
   }
   if (creating || body.fssaiLicence !== undefined) {
     const licence = String(body.fssaiLicence ?? "").replace(/\s+/g, "");
-    if (!/^\d{14}$/.test(licence)) throw fail(400, "FSSAI licence number must be 14 digits");
+    if (licence && !/^\d{14}$/.test(licence)) throw fail(400, "FSSAI licence number must be 14 digits");
     out.fssaiLicence = licence;
   }
   if (body.phone !== undefined) out.phone = String(body.phone ?? "").trim().slice(0, 20);

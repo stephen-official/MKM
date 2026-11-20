@@ -5,7 +5,8 @@ import mongoose from "mongoose";
 const supplierSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true, maxlength: 120 },
   nameKey: { type: String, required: true, unique: true }, // lower-cased name, for case-insensitive uniqueness
-  fssaiLicence: { type: String, required: true, match: /^\d{14}$/ },
+  // Empty until the admin adds it (Anand, 2026-11-20: a supplier can be typed in by name while buying; the licence comes later).
+  fssaiLicence: { type: String, match: /^(\d{14})?$/, default: "" },
   phone: { type: String, trim: true, default: "" },
   active: { type: Boolean, default: true },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

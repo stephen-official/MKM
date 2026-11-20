@@ -50,6 +50,16 @@ test("a bad licence number or missing name is refused with a plain message", asy
   assert.match(noName.body.message, /name/i);
 });
 
+test("a supplier can be added by name alone; the licence is added later and must still be 14 digits", async () => {
+  const created = await as(ctx.admin).create({ name: "Kurnool Fresh" });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.fssaiLicence, "");
+  assert.equal((await as(ctx.admin).update(created.body._id, { fssaiLicence: "12" })).status, 400);
+  const later = await as(ctx.admin).update(created.body._id, { fssaiLicence: "1234 5678 9012 34" });
+  assert.equal(later.status, 200, JSON.stringify(later.body));
+  assert.equal(later.body.fssaiLicence, "12345678901234");
+});
+
 test("two suppliers cannot share a name", async () => {
   assert.equal((await as(ctx.admin).create(good)).status, 201);
   const dup = await as(ctx.admin).create({ ...good, name: "sri lakshmi traders" });
