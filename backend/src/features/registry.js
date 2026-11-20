@@ -146,6 +146,7 @@ export const ROUTE_RULES = Object.freeze([
   feature("GET", "/api/procurement/stock-batches", ["godowns"], "read"),
   feature("POST", "/api/procurement/opening-balances", ["godowns"], "mutation"),
   feature("POST", "/api/procurement/stock-adjustments", ["godowns"], "mutation"),
+  feature("POST", "/api/procurement/stock-counts", ["godowns"], "mutation"),
   feature("POST", "/api/procurement/godown-stocks/:id/threshold", ["godowns"], "mutation"),
   feature("DELETE", "/api/procurement/godown-stocks/:id", ["godowns"], "mutation"),
 

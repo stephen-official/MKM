@@ -128,6 +128,59 @@ export const adjustStock = async ({ input, actor, session }) => {
 };
 
 /** Product Ledger rows for one kitchen and product: every manual adjustment, + as qtyIn and - as qtyOut. */
+const MAX_COUNT_ROWS = 2000;
+
+/**
+ * A stock count sheet (Stock › Levels › Import, Anand 2026-11-20): the counted amount of each kitchen's product and one reason.
+ * Rows must be valid ids with a counted amount of 0 or more; a kitchen and product may appear once.
+ */
+export const stockCountInput = (input) => {
+  const { counts, reason } = input || {};
+  const cleanReason = String(reason || "").trim();
+  if (cleanReason.length < 3 || cleanReason.length > 500) throw fail(400, "Write a reason of 3 to 500 characters", "REASON_REQUIRED");
+  if (!Array.isArray(counts) || counts.length === 0) throw fail(400, "The sheet has no counted amounts", "NO_COUNTS");
+  if (counts.length > MAX_COUNT_ROWS) throw fail(400, `A sheet can have at most ${MAX_COUNT_ROWS} rows`, "TOO_MANY_ROWS");
+  const seen = new Set();
+  const rows = counts.map((row, index) => {
+    const { godownId, stockItemId, countedBaseUnit } = row || {};
+    const counted = typeof countedBaseUnit === "number" || (typeof countedBaseUnit === "string" && countedBaseUnit.trim() !== "") ? Number(countedBaseUnit) : Number.NaN;
+    if (!mongoose.isValidObjectId(godownId) || !mongoose.isValidObjectId(stockItemId)) throw fail(400, `Row ${index + 1}: choose a valid kitchen and product`, "INVALID_INPUT");
+    if (!Number.isFinite(counted) || counted < 0 || counted > 1e9) throw fail(400, `Row ${index + 1}: the counted amount must be 0 or more`, "INVALID_COUNT");
+    const key = `${godownId}:${stockItemId}`;
+    if (seen.has(key)) throw fail(400, `Row ${index + 1}: this kitchen and product appear twice`, "DUPLICATE_ROW");
+    seen.add(key);
+    return { godownId: String(godownId), stockItemId: String(stockItemId), counted: Math.round(counted * 1e6) / 1e6 };
+  });
+  return { rows, cleanReason };
+};
+
+/**
+ * Saves a stock count inside the caller's transaction: each counted amount is compared with the stock as it is now, and any
+ * difference becomes an ordinary adjustment (adjustStock) with the sheet's reason. Rows that already match are left alone.
+ * One failing row fails the whole sheet, named in the message.
+ */
+export const recordStockCount = async ({ input, actor, session }) => {
+  const changed = [];
+  let unchanged = 0;
+  // One operation at a time: MongoDB does not support parallel operations inside a transaction.
+  for (const row of input.rows) {
+    const stock = await GodownStock.findOne({ godownId: row.godownId, stockItemId: row.stockItemId }).session(session);
+    const product = await StockItem.findById(row.stockItemId).select("name").session(session).lean();
+    const name = product?.name || "A product";
+    if (!stock) throw fail(409, `${name}: this kitchen has no stock record for it yet. Record an opening balance first.`, "NO_STOCK_RECORD");
+    const change = Math.round((row.counted - Number(stock.qtyBaseUnit || 0)) * 1e6) / 1e6;
+    if (change === 0) { unchanged += 1; continue; }
+    try {
+      const { adjustment } = await adjustStock({ input: { godownId: row.godownId, stockItemId: row.stockItemId, change, cleanReason: input.cleanReason }, actor, session });
+      changed.push({ godownId: row.godownId, stockItemId: row.stockItemId, before: adjustment.qtyBeforeBaseUnit, after: adjustment.qtyAfterBaseUnit });
+    } catch (error) {
+      if (error?.status) error.message = `${name}: ${error.message}`;
+      throw error;
+    }
+  }
+  return { changed, unchanged };
+};
+
 export const adjustmentMovements = async (godownId, productId) => {
   const rows = await StockAdjustment.find({ godownId, stockItemId: productId }).select("changeBaseUnit createdAt reason").lean();
   return rows.map((row) => ({

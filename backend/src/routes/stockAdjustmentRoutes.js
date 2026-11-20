@@ -6,7 +6,7 @@ import { notifyKitchen } from "../realtime.js";
 import { stockTransaction } from "../shared/stockCommandHttp.js";
 import { StockItem } from "../models/InventoryModels.js";
 import { logActivity } from "../modules/activity/activityLogger.js";
-import { adjustStock, changeStockThreshold, stockAdjustmentInput, openingBalanceInput, recordOpeningBalance, removeStockRecord } from "../modules/stock-adjustments/stockAdjustmentService.js";
+import { adjustStock, changeStockThreshold, stockAdjustmentInput, openingBalanceInput, recordOpeningBalance, recordStockCount, removeStockRecord, stockCountInput } from "../modules/stock-adjustments/stockAdjustmentService.js";
 
 export const stockAdjustmentRoutes = express.Router();
 const adminOnly = authorize(["admin"]);
@@ -33,6 +33,20 @@ stockAdjustmentRoutes.post("/stock-adjustments", superAdminOnly, asyncRoute(asyn
   try {
     const result = await stockTransaction(req, session, () => adjustStock({ input, actor: req.user, session }));
     if (!req.stockCommandReplayed) notifyKitchen(input.godownId, "stock");
+    return res.status(201).json(result);
+  } finally {
+    await session.endSession();
+  }
+}));
+
+// A stock count sheet (Stock › Levels › Import): every counted amount that differs from the stock becomes an adjustment with the
+// sheet's reason, all in one transaction. Super admin only, like a single adjustment. New endpoint: errors are { code, message }.
+stockAdjustmentRoutes.post("/stock-counts", superAdminOnly, asyncRoute(async (req, res) => {
+  const input = stockCountInput(req.body);
+  const session = await mongoose.startSession();
+  try {
+    const result = await stockTransaction(req, session, () => recordStockCount({ input, actor: req.user, session }));
+    if (!req.stockCommandReplayed) [...new Set(result.changed.map((row) => row.godownId))].forEach((godownId) => notifyKitchen(godownId, "stock"));
     return res.status(201).json(result);
   } finally {
     await session.endSession();
