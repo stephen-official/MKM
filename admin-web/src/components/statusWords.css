@@ -29,3 +29,9 @@
 /* Filters popup: Reset (round arrow) and Done (green tick) as round icons. */
 .products-filter__icon.icon-tip { width: 38px; min-width: 38px; height: 38px; min-height: 38px; }
 .products-filter__done.icon-tip, .products-filter__done.icon-tip:hover { color: var(--st-ok-fg); background: var(--st-ok-bg); border-color: var(--st-ok-line); }
+/* A word's explanation (StatusWords `hint`, Anand 2026-11-20): a small dark-blue box under the word on hover or keyboard focus, in
+   the same colours as the round icons' words. It wraps (up to 260px) and slides left (--hint-x, set on hover) so it stays inside the window. */
+.products-status__tab--hint::before { content: attr(data-hint); position: absolute; z-index: 60; top: calc(100% + 6px); left: var(--hint-x, 0px); width: max-content; max-width: min(260px, calc(100vw - 32px)); padding: 8px 11px; color: #fff; background: var(--blue-deep); border-radius: 8px; box-shadow: 0 4px 12px rgba(35,74,126,.25); font-size: 12px; font-weight: 400; letter-spacing: 0; line-height: 1.45; text-align: left; text-transform: none; white-space: normal; pointer-events: none; opacity: 0; transform: translateY(-4px); transition: opacity .12s ease, transform .12s ease; }
+.products-status__tab--hint:hover::before, .products-status__tab--hint:focus-visible::before { opacity: 1; transform: translateY(0); }
+.products-status__tab--hint:hover, .products-status__tab--hint:focus-visible { z-index: 60; }
+@media (prefers-reduced-motion: reduce) { .products-status__tab--hint::before { transition: none; } }
