@@ -603,14 +603,16 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .shelf-bar small { font-size: 11px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
 
 /* ---- alert strip under the header (components/IssueAlertStrip.jsx) ---- */
-.alert-strip { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 9px 14px; font-size: 13px; color: var(--st-soon-fg); background: var(--tint-warm); border: 1px solid var(--glass-border); border-radius: 999px; box-shadow: 0 0 0 1px var(--st-soon-line); }
+.alert-strip { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin: 0 0 14px; padding: 9px 14px; font-size: 13px; color: var(--st-soon-fg); background: var(--tint-warm); border: 1px solid var(--glass-border); border-radius: 10px; box-shadow: 0 0 0 1px var(--st-soon-line); }
 .alert-strip__item { color: var(--ink-2); text-decoration: none; }
 .alert-strip__item strong { font-weight: 600; }
 .alert-strip__item--out, .alert-strip__item--expired { color: var(--st-expired-fg); }
 .alert-strip__item:hover, .alert-strip__item:focus-visible { text-decoration: underline; outline: none; }
 .alert-strip--issues { color: var(--st-expired-fg); background: var(--tint-rose); box-shadow: 0 0 0 1px var(--st-expired-line); }
 .alert-strip--issues .alert-strip__item { margin-left: auto; color: var(--st-expired-fg); }
-@media (max-width: 520px) { .alert-strip { border-radius: 22px; } .alert-strip--issues .alert-strip__item { margin-left: 0; } }
+@media (max-width: 520px) { .alert-strip--issues .alert-strip__item { margin-left: 0; } }
+/* The issues strip sits above the page (Layout), lined up with the page's own left and right edges (Anand, 2026-11-19). */
+.layout-main > .alert-strip { margin: 12px var(--page-gutter) 0; }
 .alert-strip--issues > span { flex: 1 1 200px; min-width: 0; }
 
 /* DataTable `cards` (components/ui DataTable): on a phone every row is a labelled card instead of a sideways scroll. */
