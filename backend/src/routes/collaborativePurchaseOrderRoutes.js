@@ -11,7 +11,7 @@ import { presentOrder } from "../modules/collaborative-orders/orderPresenter.js"
 import { getOrderDetails, getOrderPage } from "../modules/collaborative-orders/orderReadService.js";
 import { createCollaborativeOrder, editOwnContribution, joinCollaborativeOrder, leaveCollaborativeOrder } from "../modules/collaborative-orders/orderContributionService.js";
 import {
-  adjustCollaborativeOrderQuantity, approveCollaborativeOrder, rejectCollaborativeOrderItems, replaceKitchenItems,
+  addKitchenItems, adjustCollaborativeOrderQuantity, approveCollaborativeOrder, rejectCollaborativeOrderItems, replaceKitchenItems,
 } from "../modules/collaborative-orders/orderReviewService.js";
 import { dispatchCollaborativeOrder } from "../modules/collaborative-orders/orderDispatchService.js";
 import { receiveCollaborativeOrder } from "../modules/collaborative-orders/orderReceivingService.js";
@@ -83,6 +83,17 @@ collaborativePurchaseOrderRoutes.put("/:id/kitchens/:godownId/items", authorize(
 }));
 
 /** Kitchen: "OK" on the admin's change — the notice goes away for everyone in that kitchen. */
+/**
+ * Super-admin: add items for any kitchen while the order waits for approval or is approved (Anand, 2026-11-20). The items are
+ * approved at once; a kitchen not on the order joins it. The kitchen is shown what was added until it taps OK.
+ */
+collaborativePurchaseOrderRoutes.post("/:id/kitchens/:godownId/items", authorize(["super_admin"]), route(async (req, res) => {
+    await closeExpiredOrders();
+    const order = await addKitchenItems({ orderId: req.params.id, godownId: req.params.godownId, input: req.body, actor: req.user });
+    notifyKitchens("orders");
+    return res.json(presentOrder(await getOrderDetails(order._id), req.user));
+}));
+
 collaborativePurchaseOrderRoutes.post("/:id/contributions/me/change-seen", kitchenOnly, route(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) throw fail(404, "Collaborative purchase order not found");
     const order = await CollaborativePurchaseOrder.findOneAndUpdate(

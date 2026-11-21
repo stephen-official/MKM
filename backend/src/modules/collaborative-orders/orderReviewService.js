@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { assertKitchenCanUse } from "../../catalog/productService.js";
 import { CollaborativePurchaseOrder } from "../../models/CollaborativePurchaseOrderModel.js";
+import { Godown } from "../../models/InventoryModels.js";
 import { eventItems, orderEvent } from "../../ordering/orderEvents.js";
 import { fail } from "../../shared/httpErrors.js";
 import {
@@ -87,6 +88,57 @@ export const replaceKitchenItems = async ({ orderId, godownId, input, actor }) =
   order.events.push(orderEvent(actor, "items_changed", { godownId: share.godownId, items: changedEventItems(previous, share.items) }));
   await order.save();
   return { order, changed: true };
+};
+
+/**
+ * Super-admin: add items for a kitchen while the order waits for approval or is approved (Anand, 2026-11-20). A kitchen not on
+ * the order joins it with these items; a kitchen already on it gets them added to its list (same item and pack: quantities add up).
+ * Either way the added lines are approved straight away, and the kitchen is told what changed (adminChange, as for Change items).
+ * A product that was turned down for this kitchen on this order cannot be added back (LINE_REJECTED), as for the kitchen itself.
+ */
+export const addKitchenItems = async ({ orderId, godownId, input, actor }) => {
+  const items = normalizeCollaborativeItems(input?.items);
+  if (!items) throw fail(400, "Add at least one item with a valid quantity");
+  if (!mongoose.isValidObjectId(orderId)) throw fail(404, "Collaborative purchase order not found");
+  const order = await CollaborativePurchaseOrder.findById(orderId);
+  if (!order) throw fail(404, "Collaborative purchase order not found");
+  if (!["closed", "approved"].includes(order.status)) {
+    throw fail(409, order.status === "open" ? "The order is still open: the kitchen can add its own items until it closes" : "Items can only be added until the order is bought", "ORDER_CLOSED");
+  }
+  if (!mongoose.isValidObjectId(godownId) || !(await Godown.exists({ _id: godownId, active: { $ne: false } }))) throw fail(400, "Choose an active kitchen");
+  let share = order.contributions.find((entry) => String(entry.godownId) === String(godownId));
+  const had = new Set((share?.items || []).map(productOf));
+  await assertKitchenCanUse({ role: "user" }, items.map((line) => line.stockItemId).filter((id) => !had.has(String(id))));
+  const turnedDown = new Set((share?.items || []).filter(isRejected).map(productOf));
+  if (items.some((line) => turnedDown.has(String(line.stockItemId)))) {
+    throw fail(409, "An item turned down for this kitchen cannot be added back on this order", "LINE_REJECTED");
+  }
+
+  const now = new Date();
+  const stamp = { approvedAt: now, approvedBy: actor.sub };
+  const previous = share ? snapshotOf(share.items) : [];
+  if (!share) {
+    order.contributions.push({ godownId, userId: actor.sub, items: [], addedAt: now, updatedAt: now });
+    share = order.contributions[order.contributions.length - 1];
+  }
+  for (const line of items) {
+    const same = share.items.find((existing) => lineKey(existing) === lineKey(line));
+    if (same) {
+      same.qtyBaseUnit = Number(same.qtyBaseUnit) + Number(line.qtyBaseUnit);
+      if (line.packId) same.packQuantity = Number(same.packQuantity || 0) + Number(line.packQuantity || 0);
+      if (!same.approvedAt) Object.assign(same, stamp);
+    } else share.items.push({ ...line, ...stamp });
+  }
+  // Every line still wanted is decided: the kitchen counts as approved (no longer as rejected, now that it has items to get).
+  if (liveLines(share).every((line) => line.approvedAt)) {
+    if (!share.approvedAt) Object.assign(share, stamp);
+    Object.assign(share, { rejectedAt: null, rejectedBy: null, rejectionReason: "" });
+  }
+  share.updatedAt = now;
+  noteAdminChange(share, previous, actor);
+  order.events.push(orderEvent(actor, "items_changed", { godownId: share.godownId, items: changedEventItems(previous, share.items) }));
+  await order.save();
+  return order;
 };
 
 export const approveCollaborativeOrder = async ({ orderId, input, actor }) => {
