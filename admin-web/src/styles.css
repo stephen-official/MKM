@@ -774,3 +774,7 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .stock-count__problems { display: grid; gap: 6px; padding: 10px 12px; color: var(--st-soon-fg); background: var(--st-soon-bg); border-radius: 10px; font-size: 12.5px; }
 .stock-count__problems ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; max-height: 20vh; overflow-y: auto; }
 @media (max-width: 520px) { .stock-count__changes > li { grid-template-columns: minmax(0, 1fr) auto; } .stock-count__qty { grid-column: 1; grid-row: 2; } .stock-count__diff { grid-row: 1 / span 2; grid-column: 2; } }
+/* Accented round icons in every confirm popup (ConfirmDialog, Anand 2026-11-20): the yes in green, the no in red, as a soft
+   fill and edge in that colour (the Purchasing kitchen-row icons' look). */
+.icon-accent--ok.icon-tip, .icon-accent--ok.icon-tip:hover { color: var(--st-ok-fg); background: var(--st-ok-bg); border-color: var(--st-ok-line); }
+.icon-accent--no.icon-tip, .icon-accent--no.icon-tip:hover { color: var(--st-expired-fg); background: var(--st-expired-bg); border-color: var(--st-expired-line); }

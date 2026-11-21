@@ -324,20 +324,19 @@ export function Modal({ title, onClose, children, actions, wide = false, dismiss
 /* `details`: a short list under the message (what will happen). `confirmIcon`: a lucide icon; the two buttons become round icons
    (a cross to cancel) whose words show on hover or focus. Both are optional; without them the popup is as before. */
 /* `cancel: false` leaves only the confirm button (a popup that just explains). */
-export function ConfirmDialog({ title, message, details, confirmLabel = "Confirm", confirmIcon: ConfirmIcon, cancel = true, variant = "primary", busy = false, onCancel, onConfirm }) {
+/* Every confirm popup has round icons with accents (Anand, 2026-11-20): the confirm in green and ✕ Cancel in red, each a soft fill
+   and edge in its colour (.icon-accent in styles.css). A destructive one (variant "danger": archive, remove, reject) keeps its
+   confirm red and ✕ Cancel plain, so the safe choice still looks safe. Without a confirmIcon the confirm is a ✓. */
+export function ConfirmDialog({ title, message, details, confirmLabel = "Confirm", confirmIcon: ConfirmIcon = Check, cancel = true, variant = "primary", busy = false, onCancel, onConfirm }) {
+  const danger = variant === "danger";
   return (
     <Modal
       title={title}
       onClose={() => !busy && onCancel()}
-      actions={ConfirmIcon ? (
+      actions={(
         <>
-          {cancel && <Button variant="ghost" className="icon-tip icon-tip--up" aria-label="Cancel" data-tip="Cancel" disabled={busy} onClick={onCancel}><X size={18} aria-hidden="true" /></Button>}
-          <Button variant={variant} className="icon-tip icon-tip--up" aria-label={confirmLabel} data-tip={confirmLabel} disabled={busy} onClick={onConfirm}><ConfirmIcon size={18} aria-hidden="true" /></Button>
-        </>
-      ) : (
-        <>
-          <Button variant="ghost" block disabled={busy} onClick={onCancel}>Cancel</Button>
-          <Button variant={variant} block disabled={busy} onClick={onConfirm}>{confirmLabel}</Button>
+          {cancel && <Button variant="ghost" className={cx("icon-tip icon-tip--up", !danger && "icon-accent icon-accent--no")} aria-label="Cancel" data-tip="Cancel" disabled={busy} onClick={onCancel}><X size={18} aria-hidden="true" /></Button>}
+          <Button variant="ghost" className={cx("icon-tip icon-tip--up icon-accent", danger ? "icon-accent--no" : "icon-accent--ok")} aria-label={confirmLabel} data-tip={confirmLabel} disabled={busy} onClick={onConfirm}><ConfirmIcon size={18} aria-hidden="true" /></Button>
         </>
       )}
     >
