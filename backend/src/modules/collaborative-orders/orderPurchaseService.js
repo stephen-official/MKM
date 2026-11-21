@@ -5,20 +5,37 @@ import { Supplier } from "../../models/SupplierModel.js";
 import { orderEvent } from "../../ordering/orderEvents.js";
 import { fail } from "../../shared/httpErrors.js";
 import { text } from "../../shared/text.js";
+import { isRejected } from "./orderContributionRules.js";
 
 const purchaseSnapshot = (order) => ({
   supplierId: order.supplierId ? String(order.supplierId) : "",
   invoiceNo: order.invoiceNo || "",
+  deliverByDate: order.deliverByDate || "",
   overrides: JSON.stringify(order.supplierByProduct.map((entry) => [String(entry.stockItemId), String(entry.supplierId)]).sort()),
   expiry: JSON.stringify(order.expiryByProduct.map((entry) => [String(entry.stockItemId), entry.expiryDate]).sort()),
 });
 
-/** Applies only purchase-detail keys present in input and returns how many fields were supplied. */
+/** Products still wanted on the order with no supplier: neither their own (supplierByProduct) nor the order's. */
+export const productsWithoutSupplier = (order) => {
+  if (order.supplierId) return [];
+  const own = new Set((order.supplierByProduct || []).map((entry) => String(entry.stockItemId)));
+  const missing = new Set();
+  for (const share of order.contributions || []) {
+    for (const line of share.items || []) {
+      if (!isRejected(line) && !own.has(String(line.stockItemId))) missing.add(String(line.stockItemId));
+    }
+  }
+  return [...missing];
+};
+
+/**
+ * Applies only purchase-detail keys present in input and returns how many fields were supplied. An ordered order must keep a
+ * supplier for every item still wanted (2026-11-20: each item can have its own; the order's supplier covers the rest).
+ */
 export const applyPurchaseDetails = async (order, input) => {
   let changed = 0;
   if (input.supplierId !== undefined) {
     if (input.supplierId === null || input.supplierId === "") {
-      if (order.status === "ordered") throw fail(400, "An ordered order must keep a supplier", "SUPPLIER_REQUIRED");
       order.supplierId = null;
     } else {
       const supplier = mongoose.isValidObjectId(input.supplierId) ? await Supplier.findById(input.supplierId).select("active") : null;
@@ -29,6 +46,12 @@ export const applyPurchaseDetails = async (order, input) => {
   }
   if (input.invoiceNo !== undefined) {
     order.invoiceNo = text(input.invoiceNo, 60, "Invoice number");
+    changed += 1;
+  }
+  if (input.deliverByDate !== undefined) {
+    const day = input.deliverByDate === null ? "" : String(input.deliverByDate);
+    if (day && !isIsoDate(day)) throw fail(400, "Deliver-by must be a date like 2026-12-31");
+    order.deliverByDate = day;
     changed += 1;
   }
   if (input.supplierOverrides !== undefined) {
@@ -62,6 +85,7 @@ export const applyPurchaseDetails = async (order, input) => {
     order.expiryByProduct = [...kept].map(([stockItemId, expiryDate]) => ({ stockItemId, expiryDate }));
     changed += 1;
   }
+  if (order.status === "ordered" && productsWithoutSupplier(order).length) throw fail(400, "An ordered order must keep a supplier for every item", "SUPPLIER_REQUIRED");
   return changed;
 };
 
@@ -74,6 +98,7 @@ export const purchaseChanges = async (before, order) => {
     parts.push(supplier ? `Supplier ${supplier.name}` : "Supplier removed");
   }
   if (after.invoiceNo !== before.invoiceNo) parts.push(after.invoiceNo ? `Invoice ${after.invoiceNo}` : "Invoice removed");
+  if (after.deliverByDate !== before.deliverByDate) parts.push(after.deliverByDate ? `Deliver by ${after.deliverByDate}` : "Deliver-by date removed");
   if (after.overrides !== before.overrides) parts.push("Per-item suppliers updated");
   if (after.expiry !== before.expiry) parts.push("Bulk expiry dates updated");
   return parts.join("; ");
@@ -84,7 +109,7 @@ export const updateOrderPurchaseDetails = async ({ orderId, input, actor }) => {
   if (!order) throw fail(404, "Collaborative purchase order not found");
   if (!["approved", "ordered"].includes(order.status)) throw fail(409, "Approve the order before adding supplier or invoice details", "NOT_APPROVED");
   const before = purchaseSnapshot(order);
-  if ((await applyPurchaseDetails(order, input || {})) === 0) throw fail(400, "Send a supplierId, an invoiceNo, supplierOverrides or expiryDates");
+  if ((await applyPurchaseDetails(order, input || {})) === 0) throw fail(400, "Send a supplierId, an invoiceNo, a deliverByDate, supplierOverrides or expiryDates");
   const summary = await purchaseChanges(before, order);
   if (summary) order.events.push(orderEvent(actor, "purchase_updated", { note: summary }));
   await order.save();

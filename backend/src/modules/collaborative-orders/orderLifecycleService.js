@@ -4,7 +4,7 @@ import { eventItems, orderEvent } from "../../ordering/orderEvents.js";
 import { fail } from "../../shared/httpErrors.js";
 import { text } from "../../shared/text.js";
 import { isOrderStatus } from "./orderReadService.js";
-import { applyPurchaseDetails, purchaseChanges, purchaseSnapshot } from "./orderPurchaseService.js";
+import { applyPurchaseDetails, productsWithoutSupplier, purchaseChanges, purchaseSnapshot } from "./orderPurchaseService.js";
 import { isRejected, liveLines } from "./orderContributionRules.js";
 import { isReceived, isSent } from "./orderDeliveryRules.js";
 
@@ -97,10 +97,12 @@ export const transitionOrderStatus = async ({ orderId, input, actor }) => {
   if (!order) throw fail(404, "Collaborative purchase order not found");
   if (next !== order.status && !TRANSITIONS[order.status].has(next)) throw fail(409, `An ${order.status} order cannot move to ${next}`);
   const before = purchaseSnapshot(order);
-  // "Mark as ordered" may name the supplier in the same call, and must end up with one: kitchens see the
-  // supplier's name and FSSAI licence on every batch they receive.
+  // "Mark as ordered" may name the order's supplier or each item's supplier in the same call, and every item still wanted must
+  // end up with one: kitchens see the supplier's name and FSSAI licence on every batch they receive.
   if (next === "ordered" && input.supplierId !== undefined) await applyPurchaseDetails(order, { supplierId: input.supplierId });
-  if (next === "ordered" && !order.supplierId) throw fail(400, "Choose a supplier before marking the order as ordered", "SUPPLIER_REQUIRED");
+  if (next === "ordered" && input.supplierOverrides !== undefined) await applyPurchaseDetails(order, { supplierOverrides: input.supplierOverrides });
+  if (next === "ordered" && input.deliverByDate !== undefined) await applyPurchaseDetails(order, { deliverByDate: input.deliverByDate });
+  if (next === "ordered" && productsWithoutSupplier(order).length) throw fail(400, "Choose a supplier for every item before marking the order as ordered", "SUPPLIER_REQUIRED");
   // Retrying the current status keeps its audit fields; only a supplier named with it is applied.
   if (next === order.status) {
     const note = await purchaseChanges(before, order);

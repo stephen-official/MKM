@@ -64,6 +64,49 @@ test("an order cannot be marked ordered without a supplier, and an ordered order
 });
 
 test("the admin sets the invoice number after ordering; kitchens read it, never write it", async () => {
+test("an order can be marked ordered with a supplier for each item instead of one for the whole order", async () => {
+  const other = await Supplier.create({ name: "Venkat Oils", nameKey: "venkat oils", fssaiLicence: "22222222222222" });
+  const dal = await StockItem.create({ name: "Dal", stockGroupId: ctx.rice.stockGroupId, unitId: ctx.rice.unitId, pricePerUnit: 80 });
+  const order = (await call(ctx.cookA, "post", "/").send({ neededIn: "1w", items: [{ stockItemId: ctx.rice._id, qtyBaseUnit: 10 }, { stockItemId: dal._id, qtyBaseUnit: 5 }] })).body;
+  await call(ctx.admin, "post", `/${order._id}/approve`).send({});
+  const mark = (body) => call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", ...body });
+
+  // One item without a supplier: refused, and nothing is saved.
+  const partly = await mark({ supplierOverrides: [{ stockItemId: ctx.rice._id, supplierId: ctx.supplier._id }] });
+  assert.equal(partly.status, 400);
+  assert.equal(partly.body.code, "SUPPLIER_REQUIRED");
+  const unchanged = (await call(ctx.admin, "get", `/${order._id}`)).body;
+  assert.equal(unchanged.status, "approved");
+  assert.deepEqual(unchanged.supplierByProduct, []);
+
+  const ordered = await mark({ supplierOverrides: [{ stockItemId: ctx.rice._id, supplierId: ctx.supplier._id }, { stockItemId: dal._id, supplierId: other._id }] });
+  assert.equal(ordered.status, 200, JSON.stringify(ordered.body));
+  assert.equal(ordered.body.status, "ordered");
+  assert.equal(ordered.body.supplierId, null);
+  assert.deepEqual(ordered.body.supplierByProduct.map((e) => e.supplierId.name).sort(), ["Sri Lakshmi Traders", "Venkat Oils"]);
+
+  // Once ordered, an item cannot be left without a supplier.
+  const cleared = await call(ctx.admin, "patch", `/${order._id}/purchase`).send({ supplierOverrides: [{ stockItemId: dal._id, supplierId: null }] });
+  assert.equal(cleared.status, 400);
+  assert.equal(cleared.body.code, "SUPPLIER_REQUIRED");
+  const moved = await call(ctx.admin, "patch", `/${order._id}/purchase`).send({ supplierOverrides: [{ stockItemId: dal._id, supplierId: ctx.supplier._id }] });
+  assert.equal(moved.status, 200, JSON.stringify(moved.body));
+});
+
+test("the admin sets the deliver-by date, saved with the order, kept when marked ordered, and cleared with null", async () => {
+  assert.equal((await call(ctx.admin, "get", `/${ctx.order._id}`)).body.deliverByDate, "");
+  assert.equal((await purchase(ctx.admin, { deliverByDate: "26/11/2026" })).status, 400);
+  const saved = await purchase(ctx.admin, { deliverByDate: "2026-11-26" });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(saved.body.deliverByDate, "2026-11-26");
+  const ordered = await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id, deliverByDate: "2026-11-25" });
+  assert.equal(ordered.status, 200, JSON.stringify(ordered.body));
+  assert.equal(ordered.body.deliverByDate, "2026-11-25");
+  const history = (await call(ctx.admin, "get", `/${ctx.order._id}`)).body.events.map((e) => e.note).join(" | ");
+  assert.match(history, /Deliver by 2026-11-26/);
+  assert.equal((await purchase(ctx.admin, { deliverByDate: null })).body.deliverByDate, "");
+});
+
   await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
   assert.equal((await purchase(ctx.cookA, { invoiceNo: "INV-1" })).status, 403);
   const saved = await purchase(ctx.admin, { invoiceNo: "  INV-2026-0042 " });
