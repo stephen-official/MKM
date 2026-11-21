@@ -38,6 +38,18 @@ describe("allItems", () => {
       { id: "d", name: "Toor Dal", unit: "kg", total: "3 kg", parts: [] },
     ]);
   });
+  it("leaves out rejected lines, and a product whose every line was rejected", () => {
+    const kg = { symbol: "kg" };
+    const rice = { _id: "r", name: "Rice", unitId: kg };
+    const dal = { _id: "d", name: "Toor Dal", unitId: kg };
+    const order = {
+      contributions: [
+        { godownId: { _id: "a" }, items: [{ stockItemId: rice, qtyBaseUnit: 5 }, { stockItemId: dal, qtyBaseUnit: 3, rejectedAt: "2026-11-10" }] },
+        { godownId: { _id: "b" }, items: [{ stockItemId: rice, qtyBaseUnit: 2, rejectedAt: "2026-11-10" }] },
+      ],
+    };
+    expect(allItems(order)).toEqual([{ id: "r", name: "Rice", unit: "kg", total: "5 kg", parts: [] }]);
+  });
 });
 
 describe("closingRange", () => {

@@ -27,12 +27,14 @@ const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFract
 /**
  * Every product on the order with its total and each kitchen's part, in base units:
  * [{ id, name, unit, total: "7 kg", parts: ["5", "2"] }] — parts only when more than one kitchen asked for it.
+ * Rejected lines are left out: they are never bought or delivered (Anand, 2026-11-20).
  */
 export const allItems = (order) => {
   const byProduct = new Map();
   for (const share of order?.contributions || []) {
     const kitchen = String(share.godownId?._id || share.godownId);
     for (const line of share.items || []) {
+      if (line.rejectedAt) continue;
       const product = line.stockItemId || {};
       const id = String(product._id || product);
       const entry = byProduct.get(id) || { id, name: product.name || "Product", unit: product.unitId?.symbol || "", total: 0, byKitchen: new Map() };
