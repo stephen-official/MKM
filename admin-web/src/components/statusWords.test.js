@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { missingHints } from "./statusWords.js";
+import { KITCHEN_WORDS, ORDER_EXPORT_WORDS, PURCHASING_WORDS } from "../pages/purchasing/purchasing.js";
 import { REQUEST_TABS, STATUS_TABS } from "../pages/products/productFilters.js";
 import { STATUS_WORDS as SUPPLIER_WORDS } from "../pages/suppliers/suppliers.js";
 import { STATUS_WORDS as STOCK_WORDS } from "../pages/godowns/levels.js";
@@ -9,6 +10,11 @@ const LISTS = {
   "Products": STATUS_TABS,
   "Product requests": REQUEST_TABS,
   "Suppliers": SUPPLIER_WORDS,
+  "Purchasing › Planning": PURCHASING_WORDS.planning,
+  "Purchasing › Orders": PURCHASING_WORDS.orders,
+  "Purchasing › Distribution": PURCHASING_WORDS.distribution,
+  "Planning order popup › kitchens": KITCHEN_WORDS,
+  "Order popup › Export": ORDER_EXPORT_WORDS,
   "Stock levels": STOCK_WORDS,
 };
 

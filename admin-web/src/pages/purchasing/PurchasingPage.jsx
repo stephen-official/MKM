@@ -14,17 +14,21 @@ import { allItems, dayText, timeLeft } from "../planning/planning.js";
 import { NewOrderDialog } from "../planning/NewOrderDialog.jsx";
 import { RaiseOrderDialog } from "../sharedOrders/RaiseOrderDialog.jsx";
 import { OrderDialog } from "./OrderDialog.jsx";
-import { DEFAULT_WORD, PURCHASING_WORDS, isLate, orderName, ordersUnder, purchasingWord, tabOrders, wordCounts } from "./purchasing.js";
+import { DEFAULT_WORD, PURCHASING_WORDS, isLate, kitchenLines, lastSupplierByProduct, orderedTile, orderName, ordersUnder, planningAction, planningOrder, purchasingWord, tabOrders, wordCounts } from "./purchasing.js";
 import "../InventorySetup.css";
 import "../products/products.css";
+// The item rows of Change items and New order (planning/ItemRows.jsx) are styled in planning.css, their round − / + / bin in
+// kitchens.css. Before 2026-11-20 only the Store pages loaded them, so on a fresh Purchasing load those popups came out unstyled.
+import "../kitchens/kitchens.css";
+import "../planning/planning.css";
 import "./purchasing.css";
 
 const BASE = "/procurement/collaborative-purchase-orders";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const HEADINGS = {
   planning: { title: "Planning", subtitle: "Kitchen orders still being gathered, and the ones waiting for your approval. Tap an order to open it." },
-  orders: { title: "Orders", subtitle: "Approved orders to place with a supplier. Tap an order, choose the supplier and mark it as ordered." },
-  distribution: { title: "Distribution", subtitle: "Placed orders: send each kitchen its items, settle problems, and see what was delivered or cancelled." },
+  orders: { title: "Purchasing", subtitle: "Approved orders to buy. Tap an order, choose a supplier for each item, send each supplier its sheet, and mark it as bought." },
+  distribution: { title: "Distribution", subtitle: "Bought orders: send each kitchen its items, settle problems, and see what was delivered or cancelled." },
 };
 const time = (value) => (value ? new Date(value).getTime() : Number.NaN);
 // Work waiting: soonest needed first (no date last). Finished (delivered, cancelled): most recently changed first.
@@ -39,7 +43,6 @@ const kitchenIdsOf = (order) => (order.contributions || []).map((share) => Strin
 const cardFact = (order, word, now) => {
   if (word === "open") return `Open to join · ${timeLeft(order.closesAt, now)}`;
   if (word === "closed") return "Ordering closed · waiting for your approval";
-  if (word === "toPlace") return order.supplier ? `Supplier: ${order.supplier.name}` : "No supplier chosen yet";
   if (word === "problem") return "A kitchen raised a problem with its delivery";
   if (word === "cancelled") return order.cancellationReason ? `Cancelled: ${order.cancellationReason}` : "Cancelled";
   return order.supplier ? `From ${order.supplier.name}${order.invoiceNo ? ` · invoice ${order.invoiceNo}` : ""}` : "";
@@ -63,7 +66,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
   const [starting, setStarting] = useState(false); // Planning's New order popup
   const [raising, setRaising] = useState(false); // Orders' Raise order popup
   const [busy, setBusy] = useState(false);
-  const [products, setProducts] = useState([]); // for New order and a super-admin changing a kitchen's items
+  const [products, setProducts] = useState([]); // for New order, a super-admin changing a kitchen's items, and Add items
   const requestRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -84,7 +87,8 @@ export function PurchasingPage({ tab, superAdmin = false }) {
   // "Closes in …" counts down; an order whose time runs out moves to Needs approval on the next load.
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(timer); }, []);
   useEffect(() => {
-    if (tab !== "planning") return;
+    // Planning (New order, Change items) and Purchasing (Add items for a kitchen on a To buy order) both search products.
+    if (tab !== "planning" && tab !== "orders") return;
     api.get("/inventory/stock-items")
       .then((res) => setProducts((res.data || []).filter((p) => !p.archived).map((p) => ({ ...p, stockGroup: p.stockGroupId?.name || "" }))))
       .catch(() => setProducts([]));
@@ -121,7 +125,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
   underWord.forEach((order) => kitchenIdsOf(order).forEach((id) => { kitchenCounts[id] = (kitchenCounts[id] || 0) + 1; }));
   const list = underWord
     .filter((order) => kitchenShown(order) && matchesSearch(order, search, orderName(order), allItems(order).map((item) => item.name)))
-    .sort(["delivered", "cancelled"].includes(word) ? byRecent : byUrgency);
+    .sort(tab === "planning" || tab === "orders" ? planningOrder(now) : ["delivered", "cancelled"].includes(word) ? byRecent : byUrgency);
   const openOrder = orders.find((order) => order._id === openId) || null;
 
   const startOrder = async (body, kitchenName) => {
@@ -175,6 +179,43 @@ export function PurchasingPage({ tab, superAdmin = false }) {
       <ul className="po-cards" aria-label={`${heading.title} orders`}>
         {list.map((order) => {
           const orderWord = wordOf[purchasingWord(order, now)];
+          const open = () => setOpenId(order._id);
+          const onKey = (event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); open(); } };
+          if (tab === "planning" || tab === "orders") {
+            // Planning and Purchasing card (Anand, 2026-11-20): a tile with the day the order was started, the kitchens with their
+            // item counts, and what to do.
+            const tile = orderedTile(order, now);
+            const kitchens = kitchenLines(order);
+            const action = planningAction(order, now);
+            return (
+              <li key={order._id} className={`kg-glass kg-lift po-card plan-card${action.act ? " plan-card--act" : ""}`} role="button" tabIndex={0} aria-label={`Open ${orderName(order)}`} onClick={open} onKeyDown={onKey}>
+                <div className="plan-card__main">
+                  <div className={`plan-tile plan-tile--${tile.tone}`} aria-label={`Ordered ${dayText(order.createdAt)}, ${tile.note}`}>
+                    <span className="plan-tile__month" aria-hidden="true">{tile.month}</span>
+                    <strong className="plan-tile__day" aria-hidden="true">{tile.day}</strong>
+                    <span className="plan-tile__weekday" aria-hidden="true">{tile.weekday}</span>
+                    <span className="plan-tile__note" aria-hidden="true">{tile.note}</span>
+                  </div>
+                  <div className="plan-card__body">
+                    <p className="po-card__top">
+                      <span className={`po-card__word products-status__tab--${orderWord?.tone || "blue"}`}>{orderWord?.label}</span>
+                      {order.emergency && <span className="po-card__word products-status__tab--red">Urgent</span>}
+                    </p>
+                    <strong>{orderName(order)}</strong>
+                    {kitchens.shown.length ? (
+                      <ul className="plan-kitchens" aria-label="Kitchens on this order">
+                        {kitchens.shown.map((kitchen) => <li key={kitchen.name}><span>{kitchen.name}</span><span>{kitchen.items} {kitchen.items === 1 ? "item" : "items"}</span></li>)}
+                        {kitchens.more > 0 && <li className="plan-kitchens__more">+ {kitchens.more} more {kitchens.more === 1 ? "kitchen" : "kitchens"}</li>}
+                      </ul>
+                    ) : <p>No kitchen has added items yet</p>}
+                  </div>
+                </div>
+                <p className={`plan-card__action plan-card__action--${action.act ? "act" : "wait"}`}>
+                  {action.text}
+                </p>
+              </li>
+            );
+          }
           const kitchens = kitchenNamesOf(order);
           const items = allItems(order);
           // Item names tell apart orders with the same needed-by day and kitchens.
@@ -229,7 +270,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
         {body}
       </div>
 
-      {openOrder && <OrderDialog key={openOrder._id} order={openOrder} now={now} superAdmin={superAdmin} products={products} onChanged={load} onClose={() => setOpenId(null)} />}
+      {openOrder && <OrderDialog key={openOrder._id} order={openOrder} now={now} superAdmin={superAdmin} products={products} lastUsed={lastSupplierByProduct(orders, openOrder._id)} onChanged={load} onClose={() => setOpenId(null)} />}
       {starting && <NewOrderDialog products={products} busy={busy} onStart={startOrder} onClose={() => setStarting(false)} />}
       {raising && <RaiseOrderDialog onClose={() => setRaising(false)} onCreated={async (created) => { setRaising(false); await load(); setOpenId(created._id); }} />}
       {dialog}

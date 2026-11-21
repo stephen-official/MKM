@@ -24,7 +24,6 @@
 .po-window { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; }
 .po-window > div:first-child { display: grid; gap: 2px; min-width: 0; }
 .po-window small { color: var(--muted-2); }
-.po-purchase { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .po-share { display: grid; gap: 8px; padding: 12px 14px; }
 .po-share__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .po-share__head strong { color: var(--ink-2); font-weight: 500; }
@@ -47,3 +46,110 @@
 .po-footer__danger.icon-tip::after { left: 0; transform: translate(0, 4px); }
 .po-footer__danger.icon-tip:hover::after, .po-footer__danger.icon-tip:focus-visible::after { transform: translate(0, 0); }
 @media (max-width: 600px) { .po-footer__danger.icon-tip { left: 18px; top: 12px; } }
+
+/* Planning cards (Anand, 2026-11-20): a calendar tile with the needed-by day on the left (coloured by urgency), the order and its
+   kitchens on the right, and a strip at the bottom saying what to do. They lift on hover like the Products cards (kg-lift). */
+.plan-card { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
+.plan-card__main { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 16px 18px 14px; }
+.plan-tile { --tile: var(--blue-deep); --tile-bg: rgba(228,237,249,.7); display: grid; align-content: start; justify-items: center; gap: 1px; padding: 8px 4px 9px; color: var(--tile); background: var(--tile-bg); border-radius: 12px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile) 22%, transparent); text-align: center; }
+.plan-tile--red { --tile: var(--st-expired-fg); --tile-bg: var(--st-expired-bg); }
+.plan-tile--amber { --tile: var(--st-soon-fg); --tile-bg: var(--st-soon-bg); }
+.plan-tile--grey { --tile: var(--muted-2); --tile-bg: rgba(235,239,245,.8); }
+.plan-tile__month, .plan-tile__weekday { font-size: 10.5px; font-weight: 600; letter-spacing: .12em; }
+.plan-tile__day { font-size: 26px; font-weight: 400; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.plan-tile__note { margin-top: 4px; font-size: 11.5px; font-weight: 600; line-height: 1.2; }
+.plan-card__body { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.plan-kitchens { display: grid; gap: 3px; margin: 6px 0 0; padding: 0; list-style: none; }
+.plan-kitchens li { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-2); font-size: 13px; }
+.plan-kitchens li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.plan-kitchens li span:last-child { flex: none; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+.plan-kitchens .plan-kitchens__more { color: var(--muted-2); }
+/* What to do: the admin's turn in dark blue on a soft blue strip; waiting in grey. */
+.plan-card .plan-card__action { display: flex; align-items: center; gap: 8px; margin: auto 0 0 !important; padding: 10px 18px; font-size: 13px; border-top: 1px solid rgba(170,186,210,.3); }
+.plan-card .plan-card__action--act { color: var(--blue-deep) !important; background: rgba(228,237,249,.75); font-weight: 600 !important; }
+.plan-card .plan-card__action--wait { color: var(--muted-2) !important; }
+
+/* Planning order popup: the kitchens table (PlanningKitchens.jsx). Same row look and icon rules as Stock levels (levels-table,
+   levels-icons in styles.css): cells centred, words above the icons, the right-most word opening leftwards. */
+.plan-kitchens-table { gap: 12px; }
+.plan-kitchens-table .products-status { padding: 0 2px; }
+.plan-kitchens-table__grid td:first-child { width: 30%; }
+.plan-kitchens-table__reason { color: var(--st-expired-fg) !important; }
+/* Each item on its own line with a thin rule between (Anand, 2026-11-20); the amount sits right after the name, in a column of
+   its own so amounts line up, rather than out at the cell's far edge. */
+.plan-items { display: grid; margin: 0; padding: 0; list-style: none; }
+.plan-items li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); align-items: baseline; gap: 2px 16px; padding: 6px 0; font-size: 13.5px; border-bottom: 1px solid rgba(170,186,210,.28); }
+.plan-items li:first-child { padding-top: 0; }
+.plan-items li:last-child { padding-bottom: 0; border-bottom: 0; }
+.plan-items__qty { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .plan-items li { grid-template-columns: minmax(0, 1fr) auto; } }
+.plan-items__qty small { color: var(--muted-2); font-size: 12px; }
+.plan-items__line--rejected, .plan-items__line--rejected .plan-items__qty { color: var(--muted-2); text-decoration: line-through; text-decoration-color: rgba(120,130,150,.5); }
+.plan-items__line--rejected small { text-decoration: none; display: inline-block; }
+.plan-items .plan-items__ok { color: var(--st-ok-fg); }
+/* Accent on the kitchen row icons (Anand, 2026-11-20), the Filters popup's Done look: soft fill and edge in the action's colour. */
+.plan-icon--edit.icon-tip, .plan-icon--edit.icon-tip:hover { color: var(--blue-deep); background: rgba(228,237,249,.9); border-color: var(--st-low-line); }
+.plan-icon--reject.icon-tip, .plan-icon--reject.icon-tip:hover { color: var(--st-expired-fg); background: var(--st-expired-bg); border-color: var(--st-expired-line); }
+.plan-icon--approve.icon-tip, .plan-icon--approve.icon-tip:hover { color: var(--st-ok-fg); background: var(--st-ok-bg); border-color: var(--st-ok-line); }
+/* Order popup heading (2026-11-20): the popup's title is "Ordered 2 Nov 2026 → Needed by 9 Nov 2026"; needed-by in the urgency
+   colour of the card's date tile. */
+.po-dialog__dates { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--ink-2); }
+.po-dialog__dates svg { flex: none; color: var(--muted-2); }
+/* The ordered date in dark blue, bold (Anand, 2026-11-20). */
+.po-dialog__ordered { color: var(--blue-deep); font-weight: 600; }
+.po-dialog__needed { font-weight: 600; }
+.po-dialog__needed--red { color: var(--st-expired-fg); }
+.po-dialog__needed--amber { color: var(--st-soon-fg); }
+.po-dialog__needed--blue { color: var(--blue-deep); }
+.po-dialog__needed--grey { color: var(--muted-2); font-weight: 400; }
+
+/* Change items inside the order popup (planning/KitchenItemsEditor.jsx `embedded`, Anand 2026-11-20): flat rows with a thin
+   line between them (no glass box per item), the name on the left and − amount + bin lined up on the right; ✕ / ✓ centred. */
+.pl-editor--embedded .pl-editor__rows { gap: 0; padding: 0; border-top: 1px solid rgba(170,186,210,.35); }
+.pl-editor--embedded .pl-editor__row.kg-row { padding: 10px 6px; background: none; border: 0; border-bottom: 1px solid rgba(170,186,210,.28); border-radius: 0; box-shadow: none; }
+.pl-editor--embedded .pl-editor__name { font-size: 14px; }
+.pl-editor--embedded .pl-editor__change { padding-left: 2px; }
+.pl-editor--embedded .pl-editor__icons { margin: 0; padding: 4px 0 0; border: 0; background: none; }
+
+/* Purchasing popup (Anand, 2026-11-20): a supplier for each item, and Export (all items, one supplier or one kitchen). */
+.po-suppliers { gap: 12px; }
+.po-suppliers__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; }
+@media (min-width: 641px) { .po-suppliers__grid td:first-child { width: 40%; } .po-suppliers__grid td:last-child { width: 40%; } }
+.po-suppliers__grid td:nth-child(2) { white-space: nowrap; }
+.po-suppliers__grid .custom-select, .po-suppliers__grid .custom-select__trigger { width: 100%; min-width: 0; }
+.po-suppliers__icons { display: flex; align-items: center; gap: 8px; }
+.po-export { display: grid; gap: 10px; }
+.po-deliver { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 14px; }
+.po-deliver .field { min-width: 170px; }
+.po-deliver p { margin: 0 0 10px; flex: 1 1 220px; }
+/* The Deliver by calendar is drawn on <body> (portalId "po-date-portal"); it must sit above the order popup. */
+#po-date-portal .react-datepicker-popper { z-index: 120; }
+/* Hover words of the last round icon on the right edge of a heading or a row (Anand, 2026-11-20): open leftwards, so the popup
+   edge does not cut them off. */
+.po-suppliers__head .icon-tip:last-child::after, .po-actions > .icon-tip:last-child::after { left: auto; right: 0; transform: translate(0, -4px); }
+.po-suppliers__head .icon-tip:last-child:hover::after, .po-suppliers__head .icon-tip:last-child:focus-visible::after,
+.po-actions > .icon-tip:last-child:hover::after, .po-actions > .icon-tip:last-child:focus-visible::after { transform: translate(0, 0); }
+/* History as a drop-down (Anand, 2026-11-20): just the word, underlined, opens and closes it; hovering explains it. */
+.po-history-toggle, .po-history-toggle:hover { position: relative; align-self: flex-start; justify-self: start; min-height: 0; padding: 2px 0; color: var(--blue-deep); background: none; border: 0; border-radius: 0; box-shadow: none; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+/* History is the last thing in the popup: its explanation opens above the word, not over the footer icons. */
+.po-history-toggle.products-status__tab--hint::before { top: auto; bottom: calc(100% + 6px); }
+/* "+ New supplier": the supplier box becomes a name field with ✕ and ✓ (Anand, 2026-11-20): the field starts a little left of
+   the box, the two icons stand apart, and the last icon's word opens leftwards so the table edge does not cut it off. */
+.po-new-supplier { display: flex; align-items: center; gap: 12px; margin-left: -8px; }
+.po-new-supplier input { flex: 1; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--glass-border); border-radius: 10px; background: #fff; }
+.po-new-supplier__icons { display: flex; align-items: center; gap: 10px; flex: none; }
+.po-new-supplier .icon-tip { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+.po-new-supplier__icons > .icon-tip:last-child::after { left: auto; right: 0; transform: translate(0, 4px); }
+.po-new-supplier__icons > .icon-tip:last-child:hover::after, .po-new-supplier__icons > .icon-tip:last-child:focus-visible::after { transform: translate(0, 0); }
+.po-suppliers__licence { margin: 0; }
+.po-history-toggle { display: inline-flex; align-items: center; gap: 4px; }
+.po-history-toggle__chevron { flex: none; transition: transform .15s ease; }
+.po-history-toggle__chevron--open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .po-history-toggle__chevron { transition: none; } }
+/* Prices on a bought order (Anand, 2026-11-20). */
+.po-price { display: flex; align-items: center; gap: 6px; }
+.po-price input { width: 110px; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--glass-border); border-radius: 10px; background: #fff; text-align: right; }
+.po-price small { color: var(--muted-2); font-size: 12px; white-space: nowrap; }
+.po-price-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
+.po-price-total strong { color: var(--blue-deep); font-size: 16px; }
+.po-price-total small { flex-basis: 100%; color: var(--muted-2); font-size: 12px; }
