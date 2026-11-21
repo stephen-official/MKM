@@ -123,7 +123,8 @@ export function SuppliersPage() {
             <div>
               <p className={`supplier-card__word products-status__tab--${supplier.active ? "green" : "grey"}`}>{supplier.active ? "Active" : "Archived"}</p>
               <strong>{supplier.name}</strong>
-              <p>FSSAI licence {formatLicence(supplier.fssaiLicence)}</p>
+              {supplier.fssaiLicence ? <p>FSSAI licence {formatLicence(supplier.fssaiLicence)}</p>
+                : <p className="supplier-card__missing">FSSAI licence not added yet</p>}
               <p>{supplier.phone ? `Phone ${supplier.phone}` : "No phone"}</p>
             </div>
           </li>
@@ -172,7 +173,7 @@ export function SuppliersPage() {
               <input type="text" value={editing.form.name} maxLength={120} autoFocus onChange={(e) => set({ name: e.target.value })} aria-invalid={Boolean(errors.name) || undefined} />
               {errors.name && <small className="supplier-form__error">{errors.name}</small>}
             </Field>
-            <Field label="FSSAI licence number (14 digits)">
+            <Field label="FSSAI licence number (14 digits, can be added later)">
               <input type="text" inputMode="numeric" value={editing.form.fssaiLicence} placeholder="1234 5678 9012 34" onChange={(e) => set({ fssaiLicence: e.target.value })} aria-invalid={Boolean(errors.fssaiLicence) || undefined} />
               {errors.fssaiLicence && <small className="supplier-form__error">{errors.fssaiLicence}</small>}
             </Field>

@@ -4,8 +4,9 @@ import { emptySupplierForm, formFromSupplier, formatLicence, payloadFromSupplier
 const filled = (extra = {}) => ({ ...emptySupplierForm(), name: "Sri Lakshmi Traders", fssaiLicence: "1234 5678 9012 34", ...extra });
 
 describe("supplier form", () => {
-  it("needs a name and a 14-digit licence, spaces allowed", () => {
+  it("needs a name; the licence can wait, but a typed one is 14 digits, spaces allowed", () => {
     expect(validateSupplierForm(filled())).toEqual({});
+    expect(validateSupplierForm(filled({ fssaiLicence: "" }))).toEqual({});
     expect(validateSupplierForm(filled({ name: "  " })).name).toBeTruthy();
     expect(validateSupplierForm(filled({ fssaiLicence: "1234" })).fssaiLicence).toBeTruthy();
     expect(validateSupplierForm(filled({ fssaiLicence: "1234567890123x" })).fssaiLicence).toBeTruthy();

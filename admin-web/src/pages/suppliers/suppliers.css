@@ -5,3 +5,5 @@
 .supplier-card--archived strong { color: var(--muted-2); }
 .supplier-form { display: grid; gap: 14px; }
 .supplier-form__error { color: var(--danger); }
+/* A supplier typed in while buying, whose licence is still to be added (Anand, 2026-11-20). */
+.supplier-card__missing { color: var(--st-soon-fg) !important; font-weight: 500; }

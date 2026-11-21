@@ -20,7 +20,9 @@ export const validateSupplierForm = (form) => {
   const errors = {};
   if (!form.name.trim()) errors.name = "Enter the supplier's name.";
   else if (form.name.trim().length > 120) errors.name = "Keep the name under 120 characters.";
-  if (!/^\d{14}$/.test(normalizeLicence(form.fssaiLicence))) errors.fssaiLicence = "The FSSAI licence number is 14 digits.";
+  // The licence can be added later (Anand, 2026-11-20), but one that is typed must be 14 digits.
+  const licence = normalizeLicence(form.fssaiLicence);
+  if (licence && !/^\d{14}$/.test(licence)) errors.fssaiLicence = "The FSSAI licence number is 14 digits.";
   return errors;
 };
 
