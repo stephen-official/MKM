@@ -7,15 +7,10 @@ import { Button, EmptyState, ErrorState, Field, Modal, PageHeader } from "../../
 import { useConfirm } from "../../components/ui/useConfirm.jsx";
 import { StatusWords } from "../../components/StatusWords.jsx";
 import TableExport from "../../components/TableExport.jsx";
-import { emptySupplierForm, formFromSupplier, formatLicence, payloadFromSupplierForm, validateSupplierForm } from "./suppliers.js";
+import { STATUS_WORDS, emptySupplierForm, formFromSupplier, formatLicence, payloadFromSupplierForm, validateSupplierForm } from "./suppliers.js";
 import "../products/products.css";
 import "./suppliers.css";
 
-const STATUS_WORDS = [
-  { value: "active", label: "Active", tone: "green" },
-  { value: "archived", label: "Archived", tone: "grey" },
-  { value: "all", label: "All", tone: "blue" },
-];
 const EXPORT_COLUMNS = [
   { label: "Name", value: (s) => s.name },
   { label: "FSSAI licence", value: (s) => formatLicence(s.fssaiLicence) },

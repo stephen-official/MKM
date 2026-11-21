@@ -15,26 +15,10 @@ import { createRequestTracker } from "./executive/requestTracker.js";
 import { ProductForm } from "./products/ProductForm.jsx";
 import { emptyProductForm, formFromProduct, formatPrice, missingText, packSummary, payloadFromForm } from "./products/productForm.js";
 import { foodSafetySummary } from "./products/foodSafety.js";
-import { FILTER_BOXES, TAB_BOXES, boxCounts, matchesBoxes, paramFromTicks, tabFor, ticksFromParam } from "./products/productFilters.js";
+import { FILTER_BOXES, REQUEST_TABS, STATUS_TABS, TAB_BOXES, boxCounts, matchesBoxes, paramFromTicks, tabFor, ticksFromParam } from "./products/productFilters.js";
 import { FilterButton, StatusWords } from "../components/StatusWords.jsx";
 import "./products/products.css";
 
-// Plain words with a coloured underline when picked (Anand, 2026-11-17). "Available" = nothing missing; "Incomplete" = anything
-// missing, photo and FSSAI facts included (kitchens still use those that are only missing a photo or FSSAI facts).
-// Each tab is a ready-made set of the Filters boxes (productFilters.js); the list itself is filtered by the ticked boxes.
-const STATUS_TABS = [
-  { value: "all", label: "All", tone: "blue" },
-  { value: "complete", label: "Available", tone: "green" },
-  { value: "unfinished", label: "Incomplete", tone: "red" },
-  { value: "archived", label: "Archived", tone: "grey" }
-];
-// Product requests: the same coloured, underlined words as the Products tabs (Anand, 2026-11-17). Waiting is amber (needs a decision).
-const REQUEST_TABS = [
-  { value: "pending", label: "Waiting", tone: "amber" },
-  { value: "approved", label: "Approved", tone: "green" },
-  { value: "rejected", label: "Rejected", tone: "red" },
-  { value: "all", label: "All", tone: "blue" }
-];
 const IMPORT_ACTION = { created: "Added", updated: "Updated", error: "Needs attention" };
 const SEARCH_DEBOUNCE_MS = 250;
 const errorOf = (error, fallback) => error?.response?.data?.message || fallback;

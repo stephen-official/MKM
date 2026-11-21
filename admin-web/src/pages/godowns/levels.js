@@ -7,6 +7,17 @@ const number = (value) => (Number.isFinite(Number(value)) ? Number(value) : 0);
 
 export const FILTERS = Object.freeze(["all", "low", "out", "expiring", "expired", "archived"]);
 export const isFilter = (value) => FILTERS.includes(value);
+// The status words in the heading (Anand's admin look, 2026-11-19): the number boxes above them were dropped as repeats.
+// Each word's hint is what the filter really checks (matchesFilter here, store/storeStock.js stockHealth).
+export const STATUS_WORDS = Object.freeze([
+  { value: "all", label: "All", tone: "blue", hint: "Every product in stock records, except archived ones." },
+  { value: "low", label: "Low", tone: "amber", hint: "Some stock left, but at or below its low-stock level. Time to order more." },
+  { value: "out", label: "Out", tone: "red", hint: "Nothing left: the stock is at zero." },
+  { value: "expiring", label: "Expiring", tone: "amber", hint: "A batch expires within the next 7 days. Kitchens see it as “use first”." },
+  { value: "expired", label: "Expired", tone: "red", hint: "A batch is past its expiry date. Check with the kitchen whether it was used or thrown away." },
+  { value: "archived", label: "Archived", tone: "grey", hint: "Products taken out of daily use. Kitchens no longer see them; past records keep them." }
+]);
+
 // The colour of each rowStatus in the tables, the same tones as the status words in the heading (StockWord in LevelParts.jsx).
 export const STATUS_TONE = Object.freeze({ archived: "grey", expired: "red", out: "red", low: "amber", expiring: "amber", ok: "green" });
 

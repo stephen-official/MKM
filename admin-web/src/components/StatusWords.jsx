@@ -3,6 +3,7 @@ import { Check, Filter, RotateCcw } from "lucide-react";
 import { Button } from "./ui/index.jsx";
 import "./listToolbar.css";
 import "./statusWords.css";
+import { missingHints } from "./statusWords.js";
 
 /* The heading row Anand chose for admin lists (2026-11-17): coloured, underlined status words with counts, then a Filters
    button. Moved from Products on 2026-11-18 so Purchasing uses the same pieces. */
@@ -19,7 +20,18 @@ const placeHint = (event) => {
 
 /** `tabs` [{ value, label, tone: blue|green|red|grey|amber, count, hint? }]; `children` (a FilterButton) sits after the words.
     `hint`: a sentence explaining the word, shown in a small box on hover or keyboard focus (Anand, 2026-11-20). */
+// While developing, a word list without hints is reported once per row (the test catches lists it knows about).
+const warned = new Set();
+const checkHints = (label, tabs) => {
+  if (!import.meta.env.DEV || warned.has(label)) return;
+  const missing = missingHints(tabs);
+  if (!missing.length) return;
+  warned.add(label);
+  console.warn(`StatusWords "${label}": every word needs a hint (shown on hover). Missing: ${missing.join(", ")}`);
+};
+
 export function StatusWords({ label, tabs, value, onChange, children }) {
+  checkHints(label, tabs);
   return (
     <div className="products-status" role="group" aria-label={label}>
       {tabs.map((tab) => (

@@ -1,5 +1,12 @@
 // Pure helpers behind the Suppliers tab. The server repeats every check (routes/supplierRoutes.js).
 
+// Status words over the list, each with a hover `hint` (2026-11-20; components/statusWords.test.js checks every word has one).
+export const STATUS_WORDS = Object.freeze([
+  { value: "active", label: "Active", tone: "green", hint: "Suppliers you can choose when placing an order." },
+  { value: "archived", label: "Archived", tone: "grey", hint: "No longer chosen for new orders. Past orders keep their name and FSSAI licence." },
+  { value: "all", label: "All", tone: "blue", hint: "Every supplier, active and archived." },
+]);
+
 export const emptySupplierForm = () => ({ name: "", fssaiLicence: "", phone: "", active: true });
 
 export const formFromSupplier = (supplier) => ({

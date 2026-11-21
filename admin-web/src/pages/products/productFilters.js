@@ -10,6 +10,23 @@ export const FILTER_BOXES = Object.freeze([
   { value: "archived", label: "Archived" }
 ]);
 
+// The status words over the list (Anand, 2026-11-17): plain words with a coloured underline when picked, each a ready-made set of
+// the Filters boxes. "Available" = nothing missing; "Incomplete" = anything missing (kitchens still use products that only miss a
+// photo or FSSAI facts). Every word has a `hint` shown on hover (2026-11-20; components/statusWords.test.js checks it).
+export const STATUS_TABS = Object.freeze([
+  { value: "all", label: "All", tone: "blue", hint: "Every product in the catalog, except archived ones." },
+  { value: "complete", label: "Available", tone: "green", hint: "Nothing missing: price, photo and FSSAI details are all filled in." },
+  { value: "unfinished", label: "Incomplete", tone: "red", hint: "Something is missing: a price, photo, FSSAI details or another detail. Open the product to fill it in." },
+  { value: "archived", label: "Archived", tone: "grey", hint: "Taken out of daily use. Kitchens no longer see it; you can restore it at any time." }
+]);
+// Product requests: the same words (Anand, 2026-11-17). Waiting is amber (needs a decision).
+export const REQUEST_TABS = Object.freeze([
+  { value: "pending", label: "Waiting", tone: "amber", hint: "A kitchen asked for a product that is not in the catalog. Create it, link it to one that is, or reject it." },
+  { value: "approved", label: "Approved", tone: "green", hint: "Requests you accepted: the product was created or linked, and the kitchen can use it." },
+  { value: "rejected", label: "Rejected", tone: "red", hint: "Requests you turned down. The kitchen sees the reason you gave." },
+  { value: "all", label: "All", tone: "blue", hint: "Every request, whatever was decided." }
+]);
+
 const PROBLEMS = ["price", "photo", "fssai", "other"];
 export const TAB_BOXES = Object.freeze({
   all: FILTER_BOXES.map((box) => box.value),

@@ -18,7 +18,7 @@ import { stockQuantityLabel } from "./procurementPackaging.js";
 import { eligibleOpeningProducts, emptyOpeningBalance, openingBalanceErrors } from "./openingBalance.js";
 import { daysLeftLabel } from "./godowns/expiring.js";
 import { expiryKey, soonestExpiry } from "./store/storeStock.js";
-import { FILTERS, STATUS_TONE, batchesFor, isFilter, levelCounts, mostUsedShelf, pivotKitchens, pivotLevels, productSummary, EMPTY_DATES, datesActive, filterByDates, rowStatus, searchSuggestions, stockValue, visibleLevels } from "./godowns/levels.js";
+import { FILTERS, STATUS_TONE, STATUS_WORDS, batchesFor, isFilter, levelCounts, mostUsedShelf, pivotKitchens, pivotLevels, productSummary, EMPTY_DATES, datesActive, filterByDates, rowStatus, searchSuggestions, stockValue, visibleLevels } from "./godowns/levels.js";
 import { ShelfBar } from "./godowns/ShelfBar.jsx";
 import { KitchenBreakdown, KitchenDetails } from "./godowns/LevelDetails.jsx";
 import { StockSearch } from "./godowns/StockSearch.jsx";
@@ -46,16 +46,6 @@ const STATUS = {
   archived: { label: "Archived" }, expired: { label: "Expired" }, out: { label: "Out of stock" },
   low: { label: "Low" }, expiring: { label: "Use first" }, ok: { label: "In stock" }
 };
-// The status words in the heading (Anand's admin look, 2026-11-19): the number boxes above them were dropped as repeats.
-// Each word's hint is what the filter really checks (godowns/levels.js matchesFilter, store/storeStock.js stockHealth).
-const STATUS_WORDS = [
-  { value: "all", label: "All", tone: "blue", hint: "Every product in stock records, except archived ones." },
-  { value: "low", label: "Low", tone: "amber", hint: "Some stock left, but at or below its low-stock level. Time to order more." },
-  { value: "out", label: "Out", tone: "red", hint: "Nothing left: the stock is at zero." },
-  { value: "expiring", label: "Expiring", tone: "amber", hint: "A batch expires within the next 7 days. Kitchens see it as “use first”." },
-  { value: "expired", label: "Expired", tone: "red", hint: "A batch is past its expiry date. Check with the kitchen whether it was used or thrown away." },
-  { value: "archived", label: "Archived", tone: "grey", hint: "Products taken out of daily use. Kitchens no longer see them; past records keep them." }
-];
 
 export const GodownsPage = ({ canSetOpeningBalance = false }) => {
   const { showToast } = useToast();
