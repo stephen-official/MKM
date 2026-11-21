@@ -15,6 +15,9 @@ import { MAX_PDF_ROWS, activeFilters, buildExcelBytes, buildPdfRequest, exportFi
      loadRows async () => rows, when the server pages them (every page is fetched)
      count    how many rows that will be, when rows is not given
      filters  [{ label, value }]; empty ones are left out
+     fileName optional name for the file instead of `name` (e.g. the supplier's name)
+     hideFilters  leave out the box listing the filters (the order popup's Export, Anand 2026-11-20)
+     children optional choices drawn above the filters (e.g. what part of an order to export); the screen keeps their state
    Excel is built here; the PDF is drawn by POST /api/exports/table-pdf (the same description goes in). */
 
 const XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -24,7 +27,7 @@ const FORMATS = [
 ];
 const plural = (n, word) => `${n.toLocaleString("en-IN")} ${word}${n === 1 ? "" : "s"}`;
 
-function ExportDialog({ name, columns, rows, loadRows, count, filters, onClose }) {
+function ExportDialog({ name, fileName, columns, rows, loadRows, count, filters, hideFilters, children, onClose }) {
   const { showToast } = useToast();
   const [busy, setBusy] = useState("");
   const shown = activeFilters(filters);
@@ -39,14 +42,14 @@ function ExportDialog({ name, columns, rows, loadRows, count, filters, onClose }
       const now = new Date();
       const spec = { name, columns, rows: all, filters, now };
       if (format.id === "xlsx") {
-        saveBlob(new Blob([buildExcelBytes(spec)], { type: XLSX_MIME }), exportFileName(name, "xlsx", now));
+        saveBlob(new Blob([buildExcelBytes(spec)], { type: XLSX_MIME }), exportFileName(fileName || name, "xlsx", now));
       } else {
         if (all.length > MAX_PDF_ROWS) {
           showToast(`A PDF holds up to ${MAX_PDF_ROWS.toLocaleString("en-IN")} rows. This has ${all.length.toLocaleString("en-IN")}. Please use Excel.`, "error");
           return;
         }
         const res = await api.post("/exports/table-pdf", buildPdfRequest(spec), { responseType: "blob", timeout: 60_000 });
-        saveBlob(res.data, exportFileName(name, "pdf", now));
+        saveBlob(res.data, exportFileName(fileName || name, "pdf", now));
       }
       showToast(`${name}: ${plural(all.length, "row")} saved as ${format.label}.`, "success");
       onClose();
@@ -63,14 +66,16 @@ function ExportDialog({ name, columns, rows, loadRows, count, filters, onClose }
     <Modal title={`Export ${name.toLowerCase()}`} onClose={onClose} dismissible={!busy} closeButton="right">
       <div className="table-export">
         <p className="table-export__sub">
-          {typeof total === "number" ? `${plural(total, "row")}, every page, just as the filters show them.` : "Every page, just as the filters show them."}
+          {hideFilters ? (typeof total === "number" ? `${plural(total, "row")}.` : "")
+            : typeof total === "number" ? `${plural(total, "row")}, every page, just as the filters show them.` : "Every page, just as the filters show them."}
         </p>
-        <section className="table-export__filters" aria-label="Filters the file follows">
+        {children}
+        {!hideFilters && <section className="table-export__filters" aria-label="Filters the file follows">
           <span className="table-export__filters-title"><Filter size={14} aria-hidden="true" /> Filters</span>
           {shown.length ? (
             <ul>{shown.map((f) => <li key={`${f.label}-${f.value}`}><span>{f.label}</span> {f.value}</li>)}</ul>
           ) : <p>None. Every row is included.</p>}
-        </section>
+        </section>}
         {empty ? (
           <p className="table-export__empty">The filters leave no rows, so there is nothing to export. Clear a filter and try again.</p>
         ) : (
@@ -107,7 +112,7 @@ function ExportDialog({ name, columns, rows, loadRows, count, filters, onClose }
 }
 
 /* `iconOnly`: a round download icon whose name (label) shows on hover or focus (.icon-tip in styles.css); off by default. */
-export default function TableExport({ name, columns, rows, loadRows, count, filters = [], disabled = false, label = "Export", className, iconOnly = false }) {
+export default function TableExport({ name, fileName, columns, rows, loadRows, count, filters = [], disabled = false, label = "Export", className, iconOnly = false, hideFilters = false, children }) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -120,7 +125,7 @@ export default function TableExport({ name, columns, rows, loadRows, count, filt
           <Download size={14} aria-hidden="true" /> {label}
         </Button>
       )}
-      {open && <ExportDialog name={name} columns={columns} rows={rows} loadRows={loadRows} count={count} filters={filters} onClose={() => setOpen(false)} />}
+      {open && <ExportDialog name={name} fileName={fileName} columns={columns} rows={rows} loadRows={loadRows} count={count} filters={filters} hideFilters={hideFilters} onClose={() => setOpen(false)}>{children}</ExportDialog>}
     </>
   );
 }
