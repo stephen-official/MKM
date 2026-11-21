@@ -14,6 +14,7 @@ import {
   addKitchenItems, adjustCollaborativeOrderQuantity, approveCollaborativeOrder, rejectCollaborativeOrderItems, replaceKitchenItems,
 } from "../modules/collaborative-orders/orderReviewService.js";
 import { dispatchCollaborativeOrder } from "../modules/collaborative-orders/orderDispatchService.js";
+import { approveOrderPrices, saveOrderPrices } from "../modules/collaborative-orders/orderPriceService.js";
 import { receiveCollaborativeOrder } from "../modules/collaborative-orders/orderReceivingService.js";
 import { updateOrderPurchaseDetails } from "../modules/collaborative-orders/orderPurchaseService.js";
 import { changeOrderClosingTime, closeExpiredOrders, completeOrder, transitionOrderStatus } from "../modules/collaborative-orders/orderLifecycleService.js";
@@ -82,7 +83,6 @@ collaborativePurchaseOrderRoutes.put("/:id/kitchens/:godownId/items", authorize(
     return res.json(presentOrder(await getOrderDetails(order._id), req.user));
 }));
 
-/** Kitchen: "OK" on the admin's change — the notice goes away for everyone in that kitchen. */
 /**
  * Super-admin: add items for any kitchen while the order waits for approval or is approved (Anand, 2026-11-20). The items are
  * approved at once; a kitchen not on the order joins it. The kitchen is shown what was added until it taps OK.
@@ -94,6 +94,7 @@ collaborativePurchaseOrderRoutes.post("/:id/kitchens/:godownId/items", authorize
     return res.json(presentOrder(await getOrderDetails(order._id), req.user));
 }));
 
+/** Kitchen: "OK" on the admin's change — the notice goes away for everyone in that kitchen. */
 collaborativePurchaseOrderRoutes.post("/:id/contributions/me/change-seen", kitchenOnly, route(async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) throw fail(404, "Collaborative purchase order not found");
     const order = await CollaborativePurchaseOrder.findOneAndUpdate(
@@ -197,6 +198,19 @@ collaborativePurchaseOrderRoutes.post("/:id/receive", kitchenOnly, route(async (
 collaborativePurchaseOrderRoutes.patch("/:id/purchase", adminOnly, route(async (req, res) => {
     await closeExpiredOrders();
     const order = await updateOrderPurchaseDetails({ orderId: req.params.id, input: req.body, actor: req.user });
+    notifyKitchens("orders");
+    return res.json(presentOrder(await getOrderDetails(order._id), req.user));
+}));
+
+/** Super-admin: prices on a bought order (Anand, 2026-11-20). Save some or all of them, then approve them all at once. */
+collaborativePurchaseOrderRoutes.patch("/:id/prices", authorize(["super_admin"]), route(async (req, res) => {
+    const order = await saveOrderPrices({ orderId: req.params.id, input: req.body, actor: req.user });
+    return res.json(presentOrder(await getOrderDetails(order._id), req.user));
+}));
+
+/** Approving copies each price to the product in Master data and opens sending to the kitchens. */
+collaborativePurchaseOrderRoutes.post("/:id/prices/approve", authorize(["super_admin"]), route(async (req, res) => {
+    const order = await approveOrderPrices({ orderId: req.params.id, actor: req.user });
     notifyKitchens("orders");
     return res.json(presentOrder(await getOrderDetails(order._id), req.user));
 }));

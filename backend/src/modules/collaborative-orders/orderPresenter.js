@@ -37,5 +37,6 @@ export const presentOrder = (order, viewer, { includeHistory = true } = {}) => {
     combinedItems: [...totals.values()],
     events: includeHistory ? visibleEvents(value.events, viewer) : undefined,
   };
-  return isKitchenRole(viewer?.role) ? hideOtherKitchenDetails({ ...full, supplierId: undefined }, viewer) : full;
+  // Kitchens never see prices (CLAUDE.md product rules).
+  return isKitchenRole(viewer?.role) ? hideOtherKitchenDetails({ ...full, supplierId: undefined, prices: undefined }, viewer) : full;
 };

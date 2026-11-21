@@ -126,6 +126,11 @@ const collaborativePurchaseOrderSchema = new mongoose.Schema({
   // The day the suppliers must deliver to the campus (Anand, 2026-11-20): the admin's choice, shown on the supplier sheets.
   // Empty = not chosen yet (the sheet then uses the day before needed-by).
   deliverByDate: { type: String, match: /^(\d{4}-\d{2}-\d{2})?$/, default: "" },
+  // Prices on a bought order (Anand, 2026-11-20): one per item, per its base unit (kg, litre, piece; never per bag). The super
+  // admin fills them in, then approves them: the products' prices in Master data are updated and the order can be sent.
+  prices: { type: [{ _id: false, stockItemId: { type: mongoose.Schema.Types.ObjectId, ref: "StockItem", required: true }, price: { type: Number, required: true, min: 0.01 } }], default: [] },
+  pricesApprovedAt: { type: Date, default: null },
+  pricesApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   // A combined order may be split across vendors: a product bought elsewhere than the order's supplier.
   supplierByProduct: { type: [{ _id: false, stockItemId: { type: mongoose.Schema.Types.ObjectId, ref: "StockItem", required: true }, supplierId: { type: mongoose.Schema.Types.ObjectId, ref: "Supplier", required: true } }], default: [] },
   // Expiry the admin read off a bulk buy, one per product (YYYY-MM-DD). Kitchens see it pre-filled when

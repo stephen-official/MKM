@@ -12,6 +12,7 @@ import { liveLines } from "./orderContributionRules.js";
 import { isReceived, isSent } from "./orderDeliveryRules.js";
 import { problemDetails, receiptDetails, supplierSnapshotFor } from "./orderReceivingRules.js";
 import { runStockTransaction } from "../stock-commands/stockCommandService.js";
+import { linePrice } from "./orderPriceService.js";
 
 const detailKey = (stockItemId, packId) => `${String(stockItemId)}:${packId ? String(packId) : "base"}`;
 
@@ -70,7 +71,7 @@ export const receiveCollaborativeOrder = async ({ orderId, input, actor, command
         const trackingId = await nextTrackingId({ session, now: receivedAt });
         await createStockBatch({
           godownId: share.godownId, stockItemId: line.stockItemId, quantity: line.qtyBaseUnit,
-          unitPrice: product?.pricePerUnit, sourceType: "collaborative_order", sourceId: order._id,
+          unitPrice: linePrice(order, line) ?? product?.pricePerUnit, sourceType: "collaborative_order", sourceId: order._id,
           receivedAt, condition: "good", expectedQtyBaseUnit: line.qtyBaseUnit, createdBy: actor.sub, session,
           trackingId, ...checked, ...supplier,
         });

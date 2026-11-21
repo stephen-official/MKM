@@ -6,6 +6,7 @@ import { createGodown, createUser } from "./helpers/auth.js";
 import { StockGroup, StockItem, Unit } from "../models/InventoryModels.js";
 import { Supplier } from "../models/SupplierModel.js";
 import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
+import { pricesApproved } from "./helpers/prices.js";
 
 // Every change to a shared order leaves an event in its history: who did what, when, to which kitchen and items.
 
@@ -49,6 +50,7 @@ test("each step of an order's life is recorded, in order, with who did it", asyn
   await call(ctx.admin, "post", `/${id}/approve`).send({});
   await call(ctx.admin, "patch", `/${id}/purchase`).send({ invoiceNo: "INV-7" });
   await call(ctx.admin, "patch", `/${id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
+  await pricesApproved(id);
   await call(ctx.admin, "post", `/${id}/dispatch`).send({ godownId: ctx.kitchenA._id });
   const receipt = { items: [{ stockItemId: ctx.rice._id, expiryDate: "2030-01-01", photos: { goods: "/uploads/receipts/g.jpg", label: "/uploads/receipts/l.jpg" } }] };
   assert.equal((await call(ctx.cookA, "post", `/${id}/receive`).send(receipt)).status, 200);

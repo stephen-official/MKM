@@ -14,6 +14,9 @@ export const dispatchCollaborativeOrder = async ({ orderId, input, actor }) => {
   const order = await CollaborativePurchaseOrder.findById(orderId);
   if (!order) throw fail(404, "Collaborative purchase order not found");
   if (order.status !== "ordered") throw fail(409, "Mark the order as ordered before dispatching it", "NOT_ORDERED");
+  // Sending opens once the prices are approved (Anand, 2026-11-20). Orders that were already being sent before then carry on.
+  const started = order.contributions.some((share) => share.items.some((line) => isSent(line, share)));
+  if (!order.pricesApprovedAt && !started) throw fail(409, "Approve the prices on Purchasing › Bought before sending", "PRICES_NOT_APPROVED");
 
   const shares = godownId
     ? order.contributions.filter((entry) => String(entry.godownId) === String(godownId))

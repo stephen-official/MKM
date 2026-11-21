@@ -5,6 +5,7 @@ import { clearDb, startDb, stopDb, syncAllIndexes } from "./helpers/db.js";
 import { createGodown, createUser } from "./helpers/auth.js";
 import { StockGroup, StockItem, Unit } from "../models/InventoryModels.js";
 import { Supplier } from "../models/SupplierModel.js";
+import { pricesApproved } from "./helpers/prices.js";
 
 // Supplier and invoice number on a shared order: set by the admin, shown read-only to kitchens.
 let app;
@@ -63,7 +64,6 @@ test("an order cannot be marked ordered without a supplier, and an ordered order
   assert.equal(cleared.body.code, "SUPPLIER_REQUIRED");
 });
 
-test("the admin sets the invoice number after ordering; kitchens read it, never write it", async () => {
 test("an order can be marked ordered with a supplier for each item instead of one for the whole order", async () => {
   const other = await Supplier.create({ name: "Venkat Oils", nameKey: "venkat oils", fssaiLicence: "22222222222222" });
   const dal = await StockItem.create({ name: "Dal", stockGroupId: ctx.rice.stockGroupId, unitId: ctx.rice.unitId, pricePerUnit: 80 });
@@ -107,6 +107,7 @@ test("the admin sets the deliver-by date, saved with the order, kept when marked
   assert.equal((await purchase(ctx.admin, { deliverByDate: null })).body.deliverByDate, "");
 });
 
+test("the admin sets the invoice number after ordering; kitchens read it, never write it", async () => {
   await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
   assert.equal((await purchase(ctx.cookA, { invoiceNo: "INV-1" })).status, 403);
   const saved = await purchase(ctx.admin, { invoiceNo: "  INV-2026-0042 " });
@@ -164,6 +165,7 @@ test("a product can come from a different supplier than the order; kitchens see 
   assert.equal(seen.supplier.name, "Sri Lakshmi Traders");
   assert.deepEqual(seen.supplierByProduct.map((e) => [String(e.stockItemId), e.supplierId.name, e.supplierId.fssaiLicence]), [[String(dal._id), "Venkat Oils", "22222222222222"]]);
 
+  await pricesApproved(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.cookA.user.godownId });
   const photos = { goods: "https://x/g.jpg", label: "https://x/l.jpg" };
   const received = await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [
