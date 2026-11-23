@@ -1,5 +1,5 @@
 // "Done by admin": work a super admin did for this kitchen (the server flags it on the kitchen's own lists).
-// Orders need nothing here: their history already says "Central store ..." for anything the admin side did.
+// Orders need nothing here: their history already says "The office ..." for anything the admin side did.
 
 export const DONE_BY_ADMIN = "Done by admin";
 

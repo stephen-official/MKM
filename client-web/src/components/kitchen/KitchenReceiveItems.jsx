@@ -193,11 +193,11 @@ function ItemCard({ order, line, form, today, onChange }) {
         <small className="kr-prefill">Ordered: {qty(line.qtyBaseUnit)} {unitOf(line)}. Enter 0 if none of it can be used.</small>
       </div>
       <div className="kr-field">
-        <span className="kr-label">Tell the central store (optional)</span>
+        <span className="kr-label">Tell the office (optional)</span>
         <textarea rows={2} value={problem.note} maxLength={500} placeholder="e.g. two bags torn and wet" aria-label={`Note about ${product.name}`} onChange={(event) => onChange({ problem: { ...problem, note: event.target.value } })} />
       </div>
       <VoiceNote orderId={order._id} url={problem.voiceNoteUrl} onChange={(url) => onChange({ problem: { ...problem, voiceNoteUrl: url } })} />
-      <p className="kr-hint">The central store will check this and decide what goes into your stock. The usable part still needs its details below.</p>
+      <p className="kr-hint">The office will check this and decide what goes into your stock. The usable part still needs its details below.</p>
     </div>}
 
     <div className="kr-field">
@@ -205,8 +205,8 @@ function ItemCard({ order, line, form, today, onChange }) {
       <Chips label={`Expiry for ${product.name}`} options={expiryChips} value={chip} onPick={pickExpiry} />
       <DateField value={form.expiryDate} min={today} label={`Expiry date for ${product.name}`} placeholder="Pick the date from the label" inputRef={expiryInput} onChange={(value) => onChange({ expiryDate: value })} />
       {adminExpiry && (form.expiryDate === adminExpiry
-        ? <small className="kr-prefill">Set by the central store. Change it if the label says otherwise.</small>
-        : <button type="button" className="kr-revert" onClick={() => onChange({ expiryDate: adminExpiry })}><RotateCcw size={13} aria-hidden="true" /> Central store said {formatDateKey(adminExpiry)} — use that</button>)}
+        ? <small className="kr-prefill">Set by the office. Change it if the label says otherwise.</small>
+        : <button type="button" className="kr-revert" onClick={() => onChange({ expiryDate: adminExpiry })}><RotateCcw size={13} aria-hidden="true" /> The office said {formatDateKey(adminExpiry)} — use that</button>)}
     </div>
 
     <div className="kr-field">
@@ -250,7 +250,7 @@ export default function KitchenReceiveItems({ order, lines, notSentCount = 0, on
     try {
       const { data } = await api.post(`${BASE}/${order._id}/receive`, receiptPayload(lines, forms));
       const raised = Object.values(forms).filter((form) => form.problem).length;
-      toast.success(raised ? `Saved. ${raised === 1 ? "1 problem" : `${raised} problems`} sent to the central store` : "Added to your stock");
+      toast.success(raised ? `Saved. ${raised === 1 ? "1 problem" : `${raised} problems`} sent to the office` : "Added to your stock");
       onDone(data);
     } catch (error) {
       toast.error(errorText(error, "Could not save. Check your connection and try again."));

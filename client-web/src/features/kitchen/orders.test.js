@@ -114,8 +114,8 @@ test("a kitchen whose items were all rejected sees Not approved, and cannot edit
   assert.equal(canEditShare(order({ contributions: [allRejected] }), me, now), false);
 });
 
-test("an order the central store raised for the kitchen says so", () => {
-  assert.equal(orderSourceLabel({ source: "admin" }), "Sent by central store");
+test("an order the office raised for the kitchen says so", () => {
+  assert.equal(orderSourceLabel({ source: "admin" }), "Sent by the office");
   assert.equal(orderSourceLabel({ source: "kitchen" }), null);
   assert.equal(orderSourceLabel({}), null);
 });
@@ -138,27 +138,28 @@ test("the kitchen's history reads from the kitchen's side, newest first", () => 
   const ev = (action, extra = {}) => ({ action, at: at(0), actorRole: "admin", actorId: { name: "Asha" }, godownId: { _id: me }, items: [], fromStatus: null, toStatus: null, note: "", ...extra });
   const cook = { actorRole: "kitchen", actorId: { name: "Cook A" } };
   const cases = [
-    [ev("raised", { items: [rice] }), "Central store raised this order for your kitchen: Rice"],
+    [ev("raised", { items: [rice] }), "The office raised this order for your kitchen: Rice"],
     [ev("raised", { ...cook, items: [rice] }), "Cook A asked for Rice"],
     [ev("joined", { ...cook, items: [rice] }), "Cook A added your items: Rice"],
     [ev("edited", { ...cook, items: [rice] }), "Cook A changed your items: Rice"],
     [ev("left", cook), "Cook A took your items off this order"],
-    [ev("approved", { items: [rice] }), "Central store approved Rice"],
-    [ev("approved", { godownId: null, toStatus: "approved" }), "Central store approved the order"],
-    [ev("rejected", { items: [rice], note: "In stock" }), "Central store did not approve Rice: In stock"],
-    [ev("quantity_changed", { items: [{ ...rice, qtyBaseUnit: 6, fromQtyBaseUnit: 10 }] }), "Central store changed Rice from 10 kg to 6 kg"],
+    [ev("approved", { items: [rice] }), "The office approved Rice"],
+    [ev("approved", { godownId: null, toStatus: "approved" }), "The office approved the order"],
+    [ev("rejected", { items: [rice], note: "In stock" }), "The office did not approve Rice: In stock"],
+    [ev("quantity_changed", { items: [{ ...rice, qtyBaseUnit: 6, fromQtyBaseUnit: 10 }] }), "The office changed Rice from 10 kg to 6 kg"],
+    [ev("quantity_changed", { items: [{ ...rice, qtyBaseUnit: 24, fromQtyBaseUnit: 30 }], note: "The supplier sent less" }), "The office changed Rice from 30 kg to 24 kg: The supplier sent less"],
     [ev("items_changed", { items: [{ ...rice, fromQtyBaseUnit: 10, qtyBaseUnit: 8 }, { stockItemId: { name: "Dal", unitId: { symbol: "kg" } }, fromQtyBaseUnit: null, qtyBaseUnit: 3 }, { stockItemId: { name: "Oats" }, fromQtyBaseUnit: 2, qtyBaseUnit: null }] }),
-      "Central store changed your items: Rice 10 → 8 kg, Dal 3 kg added, Oats removed"],
-    [ev("closing_time_changed", { godownId: null, fromClosesAt: "2026-11-04T06:30:00.000Z", toClosesAt: "2026-11-05T12:00:00.000Z" }), "Central store moved the closing time to Thu, 5 Nov, 5:30 pm"],
-    [ev("purchase_updated", { godownId: null, note: "Invoice INV-7" }), "Central store updated the purchase details: Invoice INV-7"],
+      "The office changed your items: Rice 10 → 8 kg, Dal 3 kg added, Oats removed"],
+    [ev("closing_time_changed", { godownId: null, fromClosesAt: "2026-11-04T06:30:00.000Z", toClosesAt: "2026-11-05T12:00:00.000Z" }), "The office moved the closing time to Thu, 5 Nov, 5:30 pm"],
+    [ev("purchase_updated", { godownId: null, note: "Invoice INV-7" }), "The office updated the purchase details: Invoice INV-7"],
     [ev("status_changed", { godownId: null, actorRole: "system", actorId: null, toStatus: "closed" }), "Ordering closed"],
-    [ev("status_changed", { godownId: null, toStatus: "closed" }), "Central store closed the order to new items"],
-    [ev("status_changed", { godownId: null, toStatus: "ordered", note: "Supplier Sri Lakshmi Traders" }), "Central store placed the order: Supplier Sri Lakshmi Traders"],
-    [ev("status_changed", { godownId: null, toStatus: "cancelled", note: "Supplier closed" }), "Central store cancelled the order: Supplier closed"],
-    [ev("dispatched", { items: [rice] }), "Central store sent Rice"],
+    [ev("status_changed", { godownId: null, toStatus: "closed" }), "The office closed the order to new items"],
+    [ev("status_changed", { godownId: null, toStatus: "ordered", note: "Supplier Sri Lakshmi Traders" }), "The office placed the order: Supplier Sri Lakshmi Traders"],
+    [ev("status_changed", { godownId: null, toStatus: "cancelled", note: "Supplier closed" }), "The office cancelled the order: Supplier closed"],
+    [ev("dispatched", { items: [rice] }), "The office sent Rice"],
     [ev("received", { ...cook, items: [rice] }), "Cook A received Rice"],
     [ev("problem_raised", { ...cook, items: [rice], note: "short" }), "Cook A reported a problem with Rice: short"],
-    [ev("problem_settled", { items: [rice], note: "Accepted 60 of 100" }), "Central store settled the problem with Rice: Accepted 60 of 100"],
+    [ev("problem_settled", { items: [rice], note: "Accepted 60 of 100" }), "The office settled the problem with Rice: Accepted 60 of 100"],
   ];
   for (const [event, text] of cases) assert.equal(kitchenEventText(event), text, event.action);
   assert.equal(kitchenEventText(ev("raised", { actorRole: "kitchen", actorId: null, items: [rice] })), "Your kitchen asked for Rice");

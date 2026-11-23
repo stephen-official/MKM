@@ -78,7 +78,7 @@ test("items are grouped by the supplier they came from, falling back to the orde
   assert.deepEqual(groupBySupplier({}, [line(rice)]).map((g) => [g.supplier, g.lines.length]), [[null, 1]]);
 });
 
-test("the central store's expiry pre-fills the form for that product only, and stays editable", () => {
+test("the office's expiry pre-fills the form for that product only, and stays editable", () => {
   const order = { expiryByProduct: [{ stockItemId: "rice", expiryDate: "2027-03-31" }] };
   assert.equal(adminExpiryFor(order, line(rice)), "2027-03-31");
   assert.equal(adminExpiryFor(order, line(salt)), "");

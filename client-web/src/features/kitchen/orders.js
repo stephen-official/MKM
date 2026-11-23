@@ -9,12 +9,12 @@ const LABELS = Object.freeze({ requested: "Requested", approved: "Approved", ord
 export const myShare = (order, godownId) =>
   (order?.contributions || []).find((share) => idOf(share.godownId) === String(godownId)) || null;
 
-/** A line the central store closed because it never arrived (an order completed or cancelled after it was placed): the server
+/** A line the office closed because it never arrived (an order completed or cancelled after it was placed): the server
  *  marks it like a rejected line, with a reason that starts "Not delivered". Backend: orderLifecycleService closeOwedLines. */
 export const isClosedLine = (line) => Boolean(line?.rejectedAt) && String(line?.rejectionReason || "").startsWith("Not delivered");
 
 /** One line of a share: rejected | closed | not_sent | on_the_way | problem | received. Older shares carry these times on the
- *  share itself; a line the central store rejected is never sent or received, whatever the share says. */
+ *  share itself; a line the office rejected is never sent or received, whatever the share says. */
 export const lineState = (line, share) => {
   if (line?.rejectedAt) return isClosedLine(line) ? "closed" : "rejected";
   if (line?.deliveredAt || share?.deliveredAt) return "received";
@@ -103,11 +103,11 @@ export const draftCounts = (draft) => {
   return { items: entries.filter((entry) => entry?.needsQty || Number(entry?.qty) > 0).length, missing: entries.filter(needsQuantity).length };
 };
 
-/** "Sent by central store" on an order the central store raised for the kitchen; null for the kitchen's own requests. */
-export const orderSourceLabel = (order) => (order?.source === "admin" ? "Sent by central store" : null);
+/** "Sent by the office" on an order the office raised for the kitchen; null for the kitchen's own requests. */
+export const orderSourceLabel = (order) => (order?.source === "admin" ? "Sent by the office" : null);
 
 /** The products a kitchen can pick from while editing its items: the stock it holds, plus the order's own products it
- *  holds none of yet (an order the central store raised may name those), built from the order's lines. Rejected
+ *  holds none of yet (an order the office raised may name those), built from the order's lines. Rejected
  *  products are left out; they cannot be asked for again on this order. */
 export const withOrderProducts = (products, share) => {
   if (!share) return products;
@@ -131,7 +131,8 @@ export const withOrderProducts = (products, share) => {
 const itemNames = (items) => [...new Set((items || []).map((item) => item?.stockItemId?.name || "an item"))].join(", ");
 const amountWithUnit = (value, item) => `${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 })} ${item?.stockItemId?.unitId?.symbol || ""}`.trim();
 const noted = (text, note) => (note ? `${text}: ${note}` : text);
-const STORE = "Central store";
+// The admin side, in the kitchen's words (Anand, 2026-11-21: "the office", as in "Tell the office"; it was "Central store").
+const STORE = "The office";
 /** "Rice 10 → 8 kg, Sugar 3 kg added, Oats removed" for an items_changed event. */
 const changeList = (items) => (items || []).map((item) => {
   const name = item?.stockItemId?.name || "an item";
@@ -140,7 +141,7 @@ const changeList = (items) => (items || []).map((item) => {
   return `${name} ${amountWithUnit(item.fromQtyBaseUnit)} → ${amountWithUnit(item.qtyBaseUnit, item)}`;
 }).join(", ");
 
-/** One history entry in the kitchen's words, e.g. "Central store did not approve Rice: In stock". */
+/** One history entry in the kitchen's words, e.g. "The office did not approve Rice: In stock". */
 export const kitchenEventText = (event) => {
   const who = event?.actorRole === "kitchen" ? event?.actorId?.name || "Your kitchen" : STORE;
   const items = itemNames(event?.items);
@@ -153,7 +154,8 @@ export const kitchenEventText = (event) => {
     case "rejected": return noted(`${STORE} did not approve ${items || "your items"}`, event.note);
     case "quantity_changed": {
       const item = event.items?.[0];
-      return `${STORE} changed ${itemNames([item])} from ${amountWithUnit(item?.fromQtyBaseUnit, item)} to ${amountWithUnit(item?.qtyBaseUnit, item)}`;
+      // With a reason when there is one, e.g. "The supplier sent less" (Distribution, 2026-11-21).
+      return noted(`${STORE} changed ${itemNames([item])} from ${amountWithUnit(item?.fromQtyBaseUnit, item)} to ${amountWithUnit(item?.qtyBaseUnit, item)}`, event.note);
     }
     case "items_changed": {
       const list = changeList(event.items);

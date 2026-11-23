@@ -169,7 +169,7 @@ export default function KitchenUsageScreen({
     const availableInUnit = Number((available / size).toFixed(3));
     if (Number(nextValue) * size > available + 1e-9) {
       // The server refuses usage above the balance, so cap it, but say so: a real overrun means the stock is wrong.
-      toast.error(`Only ${formatStockQuantity(available, unitOf(item), item)} in stock. Used more? Tell the central store so your stock can be corrected.`,
+      toast.error(`Only ${formatStockQuantity(available, unitOf(item), item)} in stock. Used more? Tell the office so your stock can be corrected.`,
         { id: `usage-cap-${item?.stockRecordId || item?._id}` });
     }
     const next = Math.min(Number(nextValue) || 0, availableInUnit);

@@ -237,7 +237,7 @@ export default function SupplyRequestsDeliveries({
       {activeTab === "requests" && !loading && onCreateRequest && (
         <button type="button" className="kg-glass kg-lift srd-create" onClick={onCreateRequest}>
           <span className="kg-orb" aria-hidden="true"><Plus size={20} /></span>
-          <span><strong>New supply request</strong><small>Ask the central store for kitchen supplies</small></span>
+          <span><strong>New supply request</strong><small>Ask the office for kitchen supplies</small></span>
           <ChevronRight size={20} aria-hidden="true" />
         </button>
       )}

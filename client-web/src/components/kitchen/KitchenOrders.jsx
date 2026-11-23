@@ -20,8 +20,8 @@ const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFract
 const errorText = (error, fallback) => error?.response?.data?.message || fallback;
 const productName = (line) => line.stockItemId?.name || "Item";
 const unitOf = (line) => line.stockItemId?.unitId?.symbol || "";
-const LINE_STATE = { rejected: { label: "Not approved", pill: "kg-pill--routine" }, closed: { label: "Not delivered", pill: "kg-pill--expired" }, not_sent: { label: "Not sent yet", pill: "kg-pill--routine" }, on_the_way: { label: "On the way", pill: "kg-pill--low" }, problem: { label: "Problem raised · waiting for central store", pill: "kg-pill--soon" }, received: { label: "Received", pill: "ko-pill--received" } };
-/** "Received · MKM-2610-0001", or what the central store decided after a problem. */
+const LINE_STATE = { rejected: { label: "Not approved", pill: "kg-pill--routine" }, closed: { label: "Not delivered", pill: "kg-pill--expired" }, not_sent: { label: "Not sent yet", pill: "kg-pill--routine" }, on_the_way: { label: "On the way", pill: "kg-pill--low" }, problem: { label: "Problem raised · waiting for the office", pill: "kg-pill--soon" }, received: { label: "Received", pill: "ko-pill--received" } };
+/** "Received · MKM-2610-0001", or what the office decided after a problem. */
 const lineStateText = (line, share) => {
   const state = lineState(line, share);
   if (state === "rejected") return line.rejectionReason ? `Not approved · ${line.rejectionReason}` : "Not approved";
@@ -87,10 +87,10 @@ function MyOrderCard({ order, godownId, now, onEdit, onReceive, onShowChange }) 
       {order.status === "open" && <span><Clock size={15} aria-hidden="true" /> {closesInText(order.closesAt, now)}</span>}
       {others > 0 && <span><Users size={15} aria-hidden="true" /> {others} other {others === 1 ? "kitchen" : "kitchens"}</span>}
     </div>
-    {order.source === "admin" && order.note && <p className="ko-note">Note from the central store: {order.note}</p>}
-    {stage === "cancelled" ? <p className="ko-note">This order was cancelled by the central store{order.cancellationReason ? `: ${order.cancellationReason}` : "."}</p>
+    {order.source === "admin" && order.note && <p className="ko-note">Note from the office: {order.note}</p>}
+    {stage === "cancelled" ? <p className="ko-note">This order was cancelled by the office{order.cancellationReason ? `: ${order.cancellationReason}` : "."}</p>
       : stage === "rejected" && closedReason(share) ? <p className="ko-note">These items will not be delivered: {closedReason(share)}</p>
-      : stage === "rejected" ? <p className="ko-note">The central store did not approve your items{share.rejectionReason ? `: ${share.rejectionReason}` : "."} Ask again on a new order if you still need them.</p>
+      : stage === "rejected" ? <p className="ko-note">The office did not approve your items{share.rejectionReason ? `: ${share.rejectionReason}` : "."} Ask again on a new order if you still need them.</p>
       : <Timeline order={order} godownId={godownId} />}
     {adminChanges(share).length > 0 && <button type="button" className="kac-notice" onClick={() => onShowChange(order)}><span className="kac-notice__dot" aria-hidden="true" />Your admin changed items · Tap to see</button>}
     <ul className="ko-lines" aria-label="Your items">
@@ -154,7 +154,7 @@ function ItemPicker({ mode, products, cart, setCart, settings, neededIn, setNeed
   const [confirm, confirmDialog] = useConfirm();
   const share = mode.order ? myShare(mode.order, mode.godownId) : null;
   const locked = new Set((share?.items || []).filter((line) => line.approvedAt).map((line) => String(line.stockItemId?._id || line.stockItemId)));
-  // Items the central store rejected on this order cannot be asked for again here; they stay on the order's card.
+  // Items the office rejected on this order cannot be asked for again here; they stay on the order's card.
   const rejected = new Set((share?.items || []).filter((line) => line.rejectedAt).map((line) => String(line.stockItemId?._id || line.stockItemId)));
   const shown = products.filter((product) => !rejected.has(String(product._id)) && product.name.toLowerCase().includes(search.trim().toLowerCase()));
   const rows = ticketRows(cart, products, locked);
@@ -204,7 +204,7 @@ function ItemPicker({ mode, products, cart, setCart, settings, neededIn, setNeed
   const when = mode.type === "new" ? (preview ? `≈ ${deliveryDateText(preview, { withTime: emergency })}` : null) : deliveryDateText(mode.order.neededBy, { withTime: mode.order.emergency });
 
   const clearTicket = async () => {
-    const ok = await confirm({ title: "Remove all items from the ticket?", message: locked.size ? "Items the central store has already approved stay." : "You can add them again afterwards.", confirmLabel: "Remove all", danger: true });
+    const ok = await confirm({ title: "Remove all items from the ticket?", message: locked.size ? "Items the office has already approved stay." : "You can add them again afterwards.", confirmLabel: "Remove all", danger: true });
     if (ok) setCart((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => locked.has(id))));
   };
   // Phone: the sheet closes itself once the ticket is empty; Escape closes it and the page behind does not scroll meanwhile.
@@ -462,7 +462,7 @@ export default function KitchenOrders({ products = [], godownId, onOrdersLoaded,
       if (mode.type === "new") await api.post(BASE, emergency ? { emergency: true, items } : { neededIn, items });
       else if (mode.type === "join") await api.post(`${BASE}/${mode.order._id}/contributions`, { items });
       else await api.put(`${BASE}/${mode.order._id}/contributions/me`, { items });
-      toast.success(mode.type === "edit" ? "Your items were updated" : "Request placed with the central store");
+      toast.success(mode.type === "edit" ? "Your items were updated" : "Request placed with the office");
       if (mode.type === "new") { onDraftChange?.({}); onLeaveNewOrder?.(); }
       setMode(null);
       await load();
