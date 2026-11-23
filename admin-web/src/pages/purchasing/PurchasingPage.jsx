@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Loader2, Plus, Search, X } from "lucide-react";
+import { Check, Loader2, Plus, Search, X } from "lucide-react";
 import { api } from "../../api.js";
 import { useKitchenRefetch } from "../../kitchenScope.js";
 import { useToast } from "../../useToast.js";
@@ -14,7 +14,9 @@ import { allItems, dayText, timeLeft } from "../planning/planning.js";
 import { NewOrderDialog } from "../planning/NewOrderDialog.jsx";
 import { RaiseOrderDialog } from "../sharedOrders/RaiseOrderDialog.jsx";
 import { OrderDialog } from "./OrderDialog.jsx";
-import { DEFAULT_WORD, PURCHASING_WORDS, isLate, kitchenLines, lastSupplierByProduct, orderedTile, orderName, ordersUnder, planningAction, planningOrder, purchasingWord, tabOrders, wordCounts } from "./purchasing.js";
+import { WhatsAppComposer } from "./WhatsAppComposer.jsx";
+import { WhatsAppIcon } from "../kitchens/WhatsAppIcon.jsx";
+import { ACTIONS_CHANGED, DEFAULT_WORD, PURCHASING_WORDS, isLate, kitchenLines, lastSupplierByProduct, orderedTile, orderName, ordersUnder, planningAction, planningOrder, purchasingWord, tabOrders, wordCounts } from "./purchasing.js";
 import "../InventorySetup.css";
 import "../products/products.css";
 // The item rows of Change items and New order (planning/ItemRows.jsx) are styled in planning.css, their round − / + / bin in
@@ -27,7 +29,7 @@ const BASE = "/procurement/collaborative-purchase-orders";
 const errorMessage = (error, fallback) => error?.response?.data?.message || fallback;
 const HEADINGS = {
   planning: { title: "Planning", subtitle: "Kitchen orders still being gathered, and the ones waiting for your approval. Tap an order to open it." },
-  orders: { title: "Purchasing", subtitle: "Approved orders to buy. Tap an order, choose a supplier for each item, send each supplier its sheet, and mark it as bought." },
+  orders: { title: "Purchasing", subtitle: "Approved orders to buy. Tap an order, choose a supplier for each item, send each supplier its sheet, and mark it as purchased." },
   distribution: { title: "Distribution", subtitle: "Bought orders: send each kitchen its items, settle problems, and see what was delivered or cancelled." },
 };
 const time = (value) => (value ? new Date(value).getTime() : Number.NaN);
@@ -43,6 +45,7 @@ const kitchenIdsOf = (order) => (order.contributions || []).map((share) => Strin
 const cardFact = (order, word, now) => {
   if (word === "open") return `Open to join · ${timeLeft(order.closesAt, now)}`;
   if (word === "closed") return "Ordering closed · waiting for your approval";
+  if (word === "toReceive") return "Check what arrived from the suppliers";
   if (word === "problem") return "A kitchen raised a problem with its delivery";
   if (word === "cancelled") return order.cancellationReason ? `Cancelled: ${order.cancellationReason}` : "Cancelled";
   return order.supplier ? `From ${order.supplier.name}${order.invoiceNo ? ` · invoice ${order.invoiceNo}` : ""}` : "";
@@ -64,6 +67,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
   const [search, setSearch] = useState("");
   const [openId, setOpenId] = useState(null);
   const [starting, setStarting] = useState(false); // Planning's New order popup
+  const [composing, setComposing] = useState(false); // WhatsApp update popup (Anand, 2026-11-21): any order, past ones too, from any tab
   const [raising, setRaising] = useState(false); // Orders' Raise order popup
   const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]); // for New order, a super-admin changing a kitchen's items, and Add items
@@ -75,6 +79,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
       const { data } = await api.get(BASE, { params: { limit: 100, view: "summary" } });
       if (requestId !== requestRef.current) return;
       setOrders(data.items || []);
+      window.dispatchEvent(new Event(ACTIONS_CHANGED)); // the tab dots follow every change made here
       setLoadError("");
     } catch (error) {
       if (requestId === requestRef.current) setLoadError(errorMessage(error, "Could not load the orders."));
@@ -133,7 +138,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
     const ok = await confirm({
       title: "Start this order?",
       message: `${kitchenName} will see it in its Orders straight away, and other kitchens can add their items until it closes.`,
-      confirmLabel: "Start order", confirmIcon: Plus,
+      confirmLabel: "Start order", confirmIcon: Check, // a tick, like the popup's own Start order (Anand, 2026-11-21)
     });
     if (!ok) return false;
     setBusy(true);
@@ -171,7 +176,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
     const searching = search.trim() || kitchensParam !== null;
     body = (
       <EmptyState className="kg-glass products-empty" title={searching ? "No orders match" : `Nothing under ${wordOf[word]?.label || "this"}`}>
-        {searching ? "Try a different search or tick more kitchens." : tab === "planning" ? "When a kitchen starts an order, it shows up here until it is approved." : tab === "orders" ? "Orders appear here once they are approved." : "Orders appear here once they are marked as ordered."}
+        {searching ? "Try a different search or tick more kitchens." : tab === "planning" ? "When a kitchen starts an order, it shows up here until it is approved." : tab === "orders" ? "Orders appear here once they are approved." : "Orders appear here once they are marked as purchased."}
       </EmptyState>
     );
   } else {
@@ -248,6 +253,9 @@ export function PurchasingPage({ tab, superAdmin = false }) {
           <>
             <TableExport iconOnly name={`Purchasing ${heading.title}`} columns={exportColumns} rows={exportRows} disabled={exportRows.length === 0}
               filters={[{ label: "Show", value: wordOf[word]?.label || "" }, { label: "Kitchens", value: kitchensParam === null ? "" : kitchenBoxes.filter((box) => tickedKitchens.includes(box.value)).map((box) => box.label).join(", ") || "none" }, { label: "Search", value: search.trim() }]} />
+            <Button variant="ghost" className="icon-tip wa-open" aria-label="WhatsApp update" data-tip="WhatsApp update" disabled={orders.length === 0} onClick={() => setComposing(true)}>
+              <WhatsAppIcon size={20} />
+            </Button>
             {tab === "planning" && <Button className="icon-tip" aria-label="New order" data-tip="New order" onClick={() => setStarting(true)}><Plus size={20} aria-hidden="true" /></Button>}
             {tab === "orders" && <Button className="icon-tip" aria-label="Raise an order for a kitchen" data-tip="Raise an order for a kitchen" onClick={() => setRaising(true)}><Plus size={20} aria-hidden="true" /></Button>}
           </>
@@ -271,6 +279,7 @@ export function PurchasingPage({ tab, superAdmin = false }) {
       </div>
 
       {openOrder && <OrderDialog key={openOrder._id} order={openOrder} now={now} superAdmin={superAdmin} products={products} lastUsed={lastSupplierByProduct(orders, openOrder._id)} onChanged={load} onClose={() => setOpenId(null)} />}
+      {composing && <WhatsAppComposer orders={orders} onClose={() => setComposing(false)} />}
       {starting && <NewOrderDialog products={products} busy={busy} onStart={startOrder} onClose={() => setStarting(false)} />}
       {raising && <RaiseOrderDialog onClose={() => setRaising(false)} onCreated={async (created) => { setRaising(false); await load(); setOpenId(created._id); }} />}
       {dialog}

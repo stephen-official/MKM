@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check, Upload, X } from "lucide-react";
 import { Button, DataTable, DateField, Field, Select } from "../../components/ui/index.jsx";
 import TableExport from "../../components/TableExport.jsx";
 import { StatusWords } from "../../components/StatusWords.jsx";
+import { PriceImportDialog } from "./PriceImportDialog.jsx";
 import { ORDER_EXPORT_WORDS, businessDay, dayLabel, orderExportRows, rupees } from "./purchasing.js";
 
 const idOf = (ref) => String(ref?._id || ref || "");
@@ -33,7 +34,8 @@ function NewSupplier({ itemName, busy, onSave, onCancel }) {
 }
 
 export function SupplierSheets({ order, name, items, chosen, onChoose, onNewSupplier, suppliers, address, busy, deliverBy: deliverDay, onDeliverBy,
-  pricing = false, prices = {}, priceTotal = 0, canPrice = false, onPriceChange, onPriceCommit }) {
+  pricing = false, prices = {}, priceTotal = 0, canPrice = false, onPriceChange, onPriceCommit, onImportPrices }) {
+  const [importing, setImporting] = useState(false); // Import prices popup (Bought, super admin)
   const [typingFor, setTypingFor] = useState(""); // the item whose supplier is being typed in
   const missing = Object.values(chosen).filter((supplierId) => !supplierId).length;
   const noLicence = suppliers.filter((supplier) => !supplier.fssaiLicence && Object.values(chosen).includes(supplier._id)).map((supplier) => supplier.name);
@@ -85,6 +87,11 @@ export function SupplierSheets({ order, name, items, chosen, onChoose, onNewSupp
       <div className="po-suppliers__head">
         <h3>Suppliers</h3>
         <span className="po-suppliers__icons">
+          {pricing && canPrice && (
+            <Button variant="ghost" className="icon-tip plan-icon plan-icon--edit" aria-label="Import prices" data-tip="Import prices" disabled={busy} onClick={() => setImporting(true)}>
+              <Upload size={18} aria-hidden="true" />
+            </Button>
+          )}
           <TableExport iconOnly hideFilters className="plan-icon plan-icon--edit" name="Purchase order" fileName={fileName} columns={columns} rows={rows} filters={filters} disabled={items.length === 0}>
             <section className="po-export" aria-label="What to export">
               <StatusWords label="What to export" tabs={ORDER_EXPORT_WORDS.map((word) => ({ ...word, count: counts[word.value] }))} value={view} onChange={setView} />
@@ -116,6 +123,7 @@ export function SupplierSheets({ order, name, items, chosen, onChoose, onNewSupp
           {afterNeeded ? `This is not before the needed-by day (${neededDay}).` : neededDay ? `Needed by ${neededDay}. The day before is filled in; change it if you need to.` : "Choose the day the suppliers must deliver."}
         </p>
       </div>
+      {importing && <PriceImportDialog order={order} current={prices} onApply={onImportPrices} onClose={() => setImporting(false)} />}
       <DataTable cards className="table--compact levels-table po-suppliers__grid">
         <thead><tr><th scope="col">Item</th><th scope="col">Qty</th>{pricing && <th scope="col">Price</th>}<th scope="col">Supplier</th></tr></thead>
         <tbody>
@@ -165,7 +173,7 @@ export function SupplierSheets({ order, name, items, chosen, onChoose, onNewSupp
       )}
       <p className="po-hint">
         {missing > 0 ? `${missing} ${missing === 1 ? "item has" : "items have"} no supplier yet. ` : ""}
-        Export a supplier&apos;s sheet with the round download button. It asks for delivery to {address || "the central store (no address saved: add it under Master data › Kitchens)"}
+        Export a supplier&apos;s sheet with the round download button. It asks for delivery to {address || "no address yet (add it under Settings › Office contact)"}
         {deliverBy ? ` by ${deliverBy}.` : "."}
       </p>
     </section>

@@ -244,8 +244,8 @@ describe("order history", () => {
   it("describes status changes in plain words", () => {
     expect(eventText(event("status_changed", { actorRole: "system", actorId: null, fromStatus: "open", toStatus: "closed" }))).toBe("Ordering closed");
     expect(eventText(event("status_changed", { fromStatus: "open", toStatus: "closed" }))).toBe("Closed the order to new items");
-    expect(eventText(event("status_changed", { fromStatus: "approved", toStatus: "ordered", note: "Supplier Sri Lakshmi Traders" }))).toBe("Marked as ordered: Supplier Sri Lakshmi Traders");
-    expect(eventText(event("status_changed", { fromStatus: "approved", toStatus: "ordered" }))).toBe("Marked as ordered");
+    expect(eventText(event("status_changed", { fromStatus: "approved", toStatus: "ordered", note: "Supplier Sri Lakshmi Traders" }))).toBe("Marked as purchased: Supplier Sri Lakshmi Traders");
+    expect(eventText(event("status_changed", { fromStatus: "approved", toStatus: "ordered" }))).toBe("Marked as purchased");
     expect(eventText(event("status_changed", { fromStatus: "open", toStatus: "cancelled", note: "Supplier closed" }))).toBe("Cancelled the order: Supplier closed");
   });
 
@@ -287,4 +287,12 @@ describe("completing or cancelling a placed order", () => {
     expect(orderStage(placed({ completedAt: "2026-11-16" }))).toBe("Completed");
     expect(shareStage(placed(), { items: [closed, closed] })).toBe("Not delivered");
   });
+});
+
+it("the arrival check and price approval read as themselves in the history", () => {
+  const rice = { stockItemId: { name: "Rice" } };
+  expect(eventText({ action: "purchase_updated", note: "Checked what arrived: all came", items: [rice] })).toBe("Checked what arrived for Rice: all came");
+  expect(eventText({ action: "purchase_updated", note: "Checked what arrived (1 item): all came" })).toBe("Checked what arrived: all came");
+  expect(eventText({ action: "purchase_updated", note: "Prices approved" })).toBe("Prices approved");
+  expect(eventText({ action: "purchase_updated", note: "Invoice INV-7" })).toBe("Purchase details: Invoice INV-7");
 });

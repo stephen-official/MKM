@@ -41,6 +41,8 @@ describe("draftProblems", () => {
 describe("WhatsApp message", () => {
   it("carries the app, Login ID and password, and a wa.me link with the number's digits", () => {
     const text = loginMessage({ name: "Ravi", kitchen: "Main Kitchen", email: "ravi@x.in", password: "Dal-12345" });
+    expect(text).toBe("Hello Ravi, your kitchen app login (Main Kitchen):\n• App: https://mkm-user.vercel.app\n• Login ID: ravi@x.in\n• Password: Dal-12345\n🔒 Don't share this with anyone.");
+    expect(loginMessage({ name: "Ravi", kitchen: "Main Kitchen", email: "ravi@x.in", password: "Dal-12345" }, "te").split("\n")[0]).toBe("హలో Ravi గారు, మీ కిచెన్ యాప్ లాగిన్ (Main Kitchen):");
     expect(text).toContain("Login ID: ravi@x.in");
     expect(text).toContain("Password: Dal-12345");
     expect(text).toContain("https://mkm-user.vercel.app");

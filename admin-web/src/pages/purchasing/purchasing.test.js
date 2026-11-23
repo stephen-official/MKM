@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KITCHEN_WORDS, priceTotal, rupees, startingPrices, businessDay, dayLabel, defaultDeliverBy, orderedTile, isLate, lastSupplierByProduct, orderExportRows, startingSuppliers, kitchenLines, kitchenRows, kitchenWord, orderName, ordersUnder, planningAction, planningOrder, purchasingTab, purchasingWord, wordCounts } from "./purchasing.js";
+import { KITCHEN_WORDS, updatePurpose, updateHint, addPendingUpdates, dropPendingUpdates, eventKey, pendingUpdates, notifyWorthy, whatsappShareUrl, needsAction, dispatchSummary, arrivalItems, arrivalPlan, splitSuggestion, priceTotal, readPriceSheet, rupees, startingPrices, businessDay, dayLabel, defaultDeliverBy, orderedTile, isLate, lastSupplierByProduct, orderExportRows, startingSuppliers, kitchenLines, kitchenRows, kitchenWord, orderName, ordersUnder, planningAction, planningOrder, purchasingTab, purchasingWord, wordCounts } from "./purchasing.js";
 
 const now = new Date("2026-11-18T06:00:00Z");
 const line = (extra = {}) => ({ approvedAt: "2026-11-10T00:00:00Z", ...extra });
@@ -22,8 +22,8 @@ describe("purchasing tabs", () => {
   it("names the word a placed order falls under", () => {
     expect(purchasingWord(order("approved"), now)).toBe("toBuy");
     expect(purchasingWord(order("ordered"), now)).toBe("bought");
-    // Prices approved: it moves to Distribution to be sent (Anand, 2026-11-20).
-    expect(purchasingWord(order("ordered", undefined, { pricesApprovedAt: "2026-11-18T00:00:00Z" }), now)).toBe("toSend");
+    // Prices approved: it moves to Distribution, first to check what arrived (Anand, 2026-11-20/21).
+    expect(purchasingWord(order("ordered", undefined, { pricesApprovedAt: "2026-11-18T00:00:00Z" }), now)).toBe("toReceive");
     expect(purchasingTab(order("ordered", undefined, { pricesApprovedAt: "2026-11-18T00:00:00Z" }))).toBe("distribution");
     // A rejected line that was never sent does not hold an order on Purchasing.
     expect(purchasingWord(order("ordered", [share([line(sent), line({ rejectedAt: "2026-11-11T00:00:00Z" })])]), now)).toBe("onTheWay");
@@ -187,5 +187,174 @@ describe("prices on a bought order", () => {
     expect(rupees(1250)).toBe("₹1,250");
     expect(rupees(52.5)).toBe("₹52.50");
     expect(rupees("")).toBe("");
+  });
+});
+
+describe("price import", () => {
+  const rice = { _id: "rice", name: "Rice", unitId: { symbol: "kg" } };
+  const dal = { _id: "dal", name: "Toor Dal", unitId: { symbol: "kg" } };
+  const order = { contributions: [share([{ stockItemId: rice, qtyBaseUnit: 10 }, { stockItemId: dal, qtyBaseUnit: 4 }])] };
+  const intro = [["Purchase order"], ["Exported 21/11/2026, 10:00 IST"], ["Filters: …"], ["2 rows"], []];
+  const header = ["Item", "Qty", "Unit", "Price (₹ per unit)", "Supplier", "Delivery address", "Deliver by"];
+  it("takes the Price column by item name and ignores the other columns", () => {
+    const result = readPriceSheet([...intro, header, ["Rice", 999, "kg", 52.5, "Someone else"], [" toor dal ", 4, "kg", "₹1,080"]], order, { rice: 50, dal: "" });
+    expect(result.problems).toEqual([]);
+    expect(result.changes).toEqual([
+      { productId: "rice", item: "Rice", unit: "kg", before: 50, price: 52.5 },
+      { productId: "dal", item: "Toor Dal", unit: "kg", before: null, price: 1080 },
+    ]);
+  });
+  it("skips blank prices, counts unchanged ones, and lists what it cannot use by line", () => {
+    const result = readPriceSheet([...intro, header, ["Rice", 10, "kg", 50], ["Toor Dal", 4, "kg", ""], ["Ghee", 1, "kg", 600], ["Rice", 10, "kg", 55], ["Toor Dal", 4, "kg", "free"]], order, { rice: 50, dal: 80 });
+    expect(result.unchanged).toBe(1);
+    expect(result.changes).toEqual([]);
+    expect(result.problems).toEqual([
+      "Line 9: Ghee is not on this order, so it was skipped.",
+      "Line 10: Rice appears more than once with different prices; the first is used.",
+      "Line 11: Toor Dal: “free” is not a price above 0.",
+    ]);
+  });
+  it("says so when the file has no Price column", () => {
+    expect(readPriceSheet([["Name", "Phone"]], order).problems[0]).toMatch(/not a purchase order export/);
+  });
+});
+
+describe("distribution: yet to receive", () => {
+  const approved = { pricesApprovedAt: "2026-11-19T00:00:00Z" };
+  it("puts a bought order with approved prices under Yet to receive until what arrived is checked", () => {
+    expect(purchasingTab(order("ordered", undefined, approved))).toBe("distribution");
+    expect(purchasingWord(order("ordered", undefined, approved), now)).toBe("toReceive");
+    expect(purchasingWord(order("ordered", undefined, { ...approved, arrivalCheckedAt: "2026-11-20T00:00:00Z" }), now)).toBe("toSend");
+  });
+  it("splits a short item in proportion, to 0.1 kg, leftovers to whoever asked most", () => {
+    const lines = [{ key: "a", asked: 30 }, { key: "b", asked: 20 }];
+    expect(splitSuggestion(lines, 40, "kg")).toEqual({ a: 24, b: 16 });
+    expect(splitSuggestion([{ key: "a", asked: 10 }, { key: "b", asked: 10 }, { key: "c", asked: 10 }], 10, "kg")).toEqual({ a: 3.4, b: 3.3, c: 3.3 });
+    expect(splitSuggestion([{ key: "a", asked: 3 }, { key: "b", asked: 2 }], 4, "pcs")).toEqual({ a: 3, b: 1 });
+    expect(splitSuggestion(lines, 0, "kg")).toEqual({ a: 0, b: 0 });
+  });
+  it("splits bags in whole bags and leaves what cannot be split", () => {
+    const bags = [{ key: "a", asked: 50, packSize: 25 }, { key: "b", asked: 50, packSize: 25 }];
+    expect(splitSuggestion(bags, 75, "kg")).toEqual({ a: 50, b: 25 });
+    expect(splitSuggestion(bags, 60, "kg")).toEqual({ a: 25, b: 25 });
+  });
+  it("lists each item with the kitchen lines that asked for it, rejected lines left out", () => {
+    const rice = { _id: "rice", name: "Rice", unitId: { symbol: "kg" } };
+    const o = { contributions: [
+      share([{ stockItemId: rice, qtyBaseUnit: 30 }], { godownId: { _id: "kA", name: "Junior" } }),
+      share([{ stockItemId: rice, qtyBaseUnit: 20 }, { stockItemId: rice, packId: "bag", packName: "25 kg bag", packSize: 25, packQuantity: 1, qtyBaseUnit: 25, rejectedAt: "x" }], { godownId: { _id: "kB", name: "Main" } }),
+    ] };
+    expect(arrivalItems(o)).toEqual([{ productId: "rice", item: "Rice", unit: "kg", ordered: 50, lines: [
+      { key: "kA:base", godownId: "kA", packId: null, kitchen: "Junior", asked: 30, packSize: null, packName: "" },
+      { key: "kB:base", godownId: "kB", packId: null, kitchen: "Main", asked: 20, packSize: null, packName: "" },
+    ] }]);
+  });
+  it("plans the check: everything as ordered by default; a short item gets the suggested split, which can be changed", () => {
+    const rice = { _id: "rice", name: "Rice", unitId: { symbol: "kg" } };
+    const o = { contributions: [
+      share([{ stockItemId: rice, qtyBaseUnit: 30 }], { godownId: { _id: "kA", name: "Junior" } }),
+      share([{ stockItemId: rice, qtyBaseUnit: 20 }], { godownId: { _id: "kB", name: "Main" } }),
+    ] };
+    expect(arrivalPlan(o)).toMatchObject({ valid: true, short: [], items: [{ stockItemId: "rice", receivedQtyBaseUnit: 50 }] });
+    const short = arrivalPlan(o, { received: { rice: "40" } });
+    expect(short.items).toEqual([{ stockItemId: "rice", receivedQtyBaseUnit: 40, split: [{ godownId: "kA", packId: null, qtyBaseUnit: 24 }, { godownId: "kB", packId: null, qtyBaseUnit: 16 }] }]);
+    const changed = arrivalPlan(o, { received: { rice: "40" }, split: { rice: { "kA:base": "30" } } });
+    expect(changed.rows[0]).toMatchObject({ allocated: 46, problem: "The kitchens get 46 kg, more than the 40 kg that arrived." });
+    expect(changed.valid).toBe(false);
+    const lessGiven = arrivalPlan(o, { received: { rice: "40" }, split: { rice: { "kA:base": "20" } } });
+    expect(lessGiven.rows[0]).toMatchObject({ allocated: 36, leftover: 4, problem: "" });
+    expect(arrivalPlan(o, { received: { rice: "60" } }).rows[0].extra).toBe(10);
+    expect(arrivalPlan(o, { received: { rice: "" } }).valid).toBe(false);
+  });
+  it("shows items already checked as recorded and leaves them out of what is sent next", () => {
+    const rice = { _id: "rice", name: "Rice", unitId: { symbol: "kg" } };
+    const dal = { _id: "dal", name: "Dal", unitId: { symbol: "kg" } };
+    const o = {
+      arrivals: [{ stockItemId: "dal", orderedQtyBaseUnit: 4, receivedQtyBaseUnit: 0 }],
+      contributions: [share([{ stockItemId: rice, qtyBaseUnit: 30 }, { stockItemId: dal, qtyBaseUnit: 4, rejectedAt: "x" }], { godownId: { _id: "kA", name: "Junior" } })],
+    };
+    const plan = arrivalPlan(o);
+    expect(plan.rows.map((row) => [row.item, Boolean(row.checked), row.received])).toEqual([["Dal", true, 0], ["Rice", false, 30]]);
+    expect(plan.items).toEqual([{ stockItemId: "rice", receivedQtyBaseUnit: 30 }]);
+    expect(plan.itemFor("rice")).toEqual({ stockItemId: "rice", receivedQtyBaseUnit: 30 });
+  });
+});
+
+describe("distribution: sent so far", () => {
+  it("totals each item over the kitchens: to send, sent (on the way or received) and not sent yet", () => {
+    const rice = { _id: "rice", name: "Rice", unitId: { symbol: "kg" } };
+    const dal = { _id: "dal", name: "Dal", unitId: { symbol: "kg" } };
+    const o = { contributions: [
+      share([{ stockItemId: rice, qtyBaseUnit: 24, dispatchedAt: "x" }, { stockItemId: dal, qtyBaseUnit: 4, rejectedAt: "x" }]),
+      share([{ stockItemId: rice, qtyBaseUnit: 16 }, { stockItemId: dal, qtyBaseUnit: 2, deliveredAt: "x" }]),
+    ] };
+    expect(dispatchSummary(o)).toEqual([
+      { productId: "dal", item: "Dal", unit: "kg", total: 2, sent: 2, left: 0 },
+      { productId: "rice", item: "Rice", unit: "kg", total: 40, sent: 24, left: 16 },
+    ]);
+  });
+});
+
+describe("tab dots", () => {
+  it("light up when an order waits on the admin: needs approval, to buy or bought, yet to receive, to send or a problem", () => {
+    expect(needsAction([order("open")], "planning", now)).toBe(false);
+    expect(needsAction([order("open"), order("closed")], "planning", now)).toBe(true);
+    expect(needsAction([order("approved")], "orders", now)).toBe(true);
+    expect(needsAction([order("ordered")], "orders", now)).toBe(true);
+    expect(needsAction([order("ordered", [share([line(sent)])])], "distribution", now)).toBe(false);
+    expect(needsAction([order("ordered", undefined, { pricesApprovedAt: "x" })], "distribution", now)).toBe(true);
+    expect(needsAction([order("cancelled")], "distribution", now)).toBe(false);
+    expect(needsAction([], "orders", now)).toBe(false);
+  });
+});
+
+describe("WhatsApp notify", () => {
+  const admin = (action, extra = {}) => ({ action, actorRole: "admin", actorId: { name: "Dev Super Admin" }, ...extra });
+  it("offers status changes, not small saves or kitchen entries", () => {
+    expect(notifyWorthy(admin("approved"))).toBe(true);
+    expect(notifyWorthy(admin("dispatched"))).toBe(true);
+    expect(notifyWorthy(admin("purchase_updated", { note: "Prices approved" }))).toBe(true);
+    expect(notifyWorthy(admin("purchase_updated", { note: "Prices updated" }))).toBe(false);
+    expect(notifyWorthy(admin("purchase_updated", { note: "Per-item suppliers updated" }))).toBe(false);
+    expect(notifyWorthy({ action: "joined", actorRole: "kitchen" })).toBe(false);
+  });
+  it("opens WhatsApp with the message filled in", () => {
+    expect(whatsappShareUrl("a b")).toBe("https://wa.me/?text=a%20b");
+  });
+});
+
+describe("WhatsApp updates", () => {
+  const rice = { _id: "rice", name: "Rice", unitId: { symbol: "kg" } };
+  const approved = { at: "2026-11-21T05:00:00Z", action: "approved", actorRole: "admin", actorId: { name: "Dev Super Admin" }, godownId: { _id: "kA", name: "Junior" }, items: [{ stockItemId: rice }] };
+  it("keeps pending updates per order until they are sent, each once", () => {
+    // The tests run without a browser: a small stand-in for localStorage.
+    const store = new Map();
+    globalThis.localStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), clear: () => store.clear() };
+    localStorage.clear();
+    addPendingUpdates("o1", [approved]);
+    addPendingUpdates("o1", [approved, { ...approved, at: "2026-11-21T06:00:00Z" }]);
+    expect(pendingUpdates("o1")).toHaveLength(2);
+    expect(dropPendingUpdates("o1", [eventKey(approved)])).toHaveLength(1);
+    dropPendingUpdates("o1", pendingUpdates("o1").map(eventKey));
+    expect(pendingUpdates("o1")).toEqual([]);
+    expect(localStorage.getItem("mkm.whatsapp.pending")).toBe("{}");
+  });
+});
+
+describe("WhatsApp update choices", () => {
+  it("say what each update tells the group", () => {
+    expect(updateHint({ action: "approved", godownId: null })).toBe("Tells the group the whole order is approved and ordering is closed.");
+    expect(updateHint({ action: "approved", godownId: "k" })).toBe("Tells the group whose items were approved.");
+    expect(updateHint({ action: "dispatched" })).toBe("Tells the group these items are on their way to the kitchen.");
+    expect(updateHint({ action: "quantity_changed", note: "The supplier sent less" })).toBe("Tells the group a kitchen gets less, and why.");
+    expect(updateHint({ action: "purchase_updated", note: "Checked what arrived: all came" })).toBe("Tells the group what arrived from the suppliers.");
+  });
+});
+
+describe("Notify card purpose", () => {
+  it("says in a few words what the message is for", () => {
+    expect(updatePurpose({ action: "approved", godownId: null })).toBe("Whole order approved");
+    expect(updatePurpose({ action: "dispatched", godownId: "k" })).toBe("Items sent to a kitchen");
+    expect(updatePurpose({ action: "purchase_updated", note: "Checked what arrived: 1 item came short" })).toBe("Items came short");
   });
 });

@@ -13,6 +13,7 @@ import { formatDateTime } from "../../businessTime.js";
 import { whatsappLink } from "../kitchens/kitchenUsers.js";
 import { KINDS, STATUS_TONE, actionWords, canAcknowledge, canAnswer, exportColumns, filterIssues, itemsText, kitchenMessage, lookedAtText, metaOf, sentStep, sentText, statusLabel, titleOf, waitingCount, whatsappLabel, whatsappStage } from "./issuesList.js";
 import "./issues.css";
+import { savedLanguage } from "../../whatsappLanguage.js";
 
 const errorOf = (error, fallback) => error?.response?.data?.message || fallback;
 // What each ticked filter reads from an issue.
@@ -52,7 +53,7 @@ function IssueCard({ issue, onChanged }) {
     const win = window.open("", "_blank");
     try {
       await api.post(`/issues/${issue._id}/whatsapp`, { stage: whatsappStage(issue) });
-      const url = whatsappLink(issue.raisedByPhone, kitchenMessage(issue));
+      const url = whatsappLink(issue.raisedByPhone, kitchenMessage(issue, savedLanguage())); // the admin's WhatsApp language
       if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
     } catch (error) {
       if (win) win.close();

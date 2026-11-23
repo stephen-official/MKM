@@ -49,9 +49,12 @@ describe("issues list", () => {
     expect(whatsappLabel(issue("resolved"))).toBe("WhatsApp the answer");
   });
   it("writes the message: seen first, then the exact answer", () => {
-    expect(kitchenMessage(issue("open"))).toBe("Hello Cook Asha, this is the MKM office. We have seen your message (Issue #7: Question). We will look into it.");
-    expect(kitchenMessage(issue("acknowledged"))).toContain("We are looking into it.");
-    expect(kitchenMessage(issue("resolved", { answer: { text: "It arrives Monday.", by: "Anand" } }))).toBe("Hello Cook Asha, about your message (Issue #7: Question): It arrives Monday. — Anand, MKM office");
-    expect(kitchenMessage(issue("open", { kind: "equipment", category: "Fridge or freezer", equipmentName: "Walk-in fridge" }))).toContain("your repair request (Issue #7: Fridge or freezer · Walk-in fridge)");
+    // Anand's wording (A21, A22; 2026-11-21), English and Telugu.
+    expect(kitchenMessage(issue("open"))).toBe("Hello Cook Asha, office here:\n👀 We've seen your message\n• #7: Question\nWe'll look into it.");
+    expect(kitchenMessage(issue("acknowledged"))).toContain("We're on it.");
+    expect(kitchenMessage(issue("resolved", { answer: { text: "It arrives Monday.", by: "Anand" } }))).toBe("Hello Cook Asha, about your message:\n• #7: Question\n💬 It arrives Monday.");
+    expect(kitchenMessage(issue("open", { kind: "equipment", category: "Fridge or freezer", equipmentName: "Walk-in fridge" }))).toContain("your repair request\n• #7: Fridge or freezer · Walk-in fridge");
+    expect(kitchenMessage(issue("open", { kind: "equipment" }), "te")).toContain("👀 మీ రిపేర్ రిక్వెస్ట్ చూశాం");
+    expect(kitchenMessage(issue("acknowledged"), "te").split("\n").pop()).toBe("దీని మీద పని చేస్తున్నాం.");
   });
 });

@@ -70,10 +70,22 @@ export const sentStep = (issue) => (issue.sent ? issue.sent[whatsappStage(issue)
 export const sentText = (step) => (step ? `Sent ✓ by ${step.by || "the office"} · ${formatDateTime(step.at)}` : "");
 
 /** The message prefilled for the kitchen: what it is about, and either "seen" or the exact answer. */
-export const kitchenMessage = (issue) => {
-  const about = `your ${KIND_WORD[issue.kind] || "issue"} (Issue #${issue.number}: ${titleOf(issue)})`;
-  if (issue.status === "resolved" && issue.answer) return `Hello ${issue.raisedBy}, about ${about}: ${issue.answer.text} — ${issue.answer.by || "the office"}, MKM office`;
-  return `Hello ${issue.raisedBy}, this is the MKM office. We have seen ${about}. ${issue.status === "acknowledged" ? "We are looking into it." : "We will look into it."}`;
+// Telugu words for the kinds (Anand's sheet, A21): damage, repair, message.
+const KIND_WORD_TE = { damaged_stock: "డ్యామేజ్ రిపోర్ట్", message: "మెసేజ్", equipment: "రిపేర్ రిక్వెస్ట్" };
+
+/** The office's WhatsApp to the person who raised an issue (Anand's wording, A21 seen / A22 answer), in English or Telugu. */
+export const kitchenMessage = (issue, language = "en") => {
+  const te = language === "te";
+  const kind = te ? KIND_WORD_TE[issue.kind] || "సమస్య" : KIND_WORD[issue.kind] || "issue";
+  const line = `• #${issue.number}: ${titleOf(issue)}`;
+  if (issue.status === "resolved" && issue.answer) {
+    // No signature line (Anand, 2026-11-23).
+    return te ? `హలో ${issue.raisedBy} గారు, మీ ${kind} గురించి:\n${line}\n💬 ${issue.answer.text}`
+      : `Hello ${issue.raisedBy}, about your ${kind}:\n${line}\n💬 ${issue.answer.text}`;
+  }
+  const last = issue.status === "acknowledged" ? (te ? "దీని మీద పని చేస్తున్నాం." : "We're on it.") : (te ? "దీన్ని చూసుకుంటాం." : "We'll look into it.");
+  return te ? `హలో ${issue.raisedBy} గారు, ఆఫీస్ నుండి:\n👀 మీ ${kind} చూశాం\n${line}\n${last}`
+    : `Hello ${issue.raisedBy}, office here:\n👀 We've seen your ${kind}\n${line}\n${last}`;
 };
 
 export const whatsappLabel = (issue) => (issue.status === "resolved" ? "WhatsApp the answer" : "WhatsApp the kitchen");

@@ -21,6 +21,7 @@ import { AddKitchenDialog } from "./kitchens/AddKitchenDialog.jsx";
 import { searchUsers, switchOffBlock } from "./users/usersList.js";
 import "./InventorySetup.css";
 import "./kitchens/kitchens.css";
+import { savedLanguage } from "../whatsappLanguage.js";
 
 const ROLE_LABEL = { super_admin: "Super-admin", admin: "Admin", user: "Kitchen staff" };
 const STATUS_LABEL = { active: "Active", off: "Switched off" };
@@ -135,7 +136,7 @@ export function UsersPage() {
     if (user.passwordViewable) {
       try { password = (await api.get(`/users/${user._id}/password`)).data.password; } catch { password = null; }
     }
-    const url = whatsappLink(user.phone, loginMessage({ name: user.name, kitchen: user.kitchenName || "your kitchen", email: user.email, password }));
+    const url = whatsappLink(user.phone, loginMessage({ name: user.name, kitchen: user.kitchenName || "your kitchen", email: user.email, password }, savedLanguage()));
     if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
   };
 

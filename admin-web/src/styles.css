@@ -270,6 +270,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 .tabs__tab--active, .tabs__tab--active:hover:not(:disabled) { color: var(--blue-deep); background: rgba(228, 237, 249, 0.9); border-color: var(--glass-border); box-shadow: 0 0 0 1px rgba(170, 186, 210, 0.32), inset 0 1px 0 #fff; }
 .tabs__count { display: inline-grid; min-width: 20px; height: 20px; padding: 0 6px; place-items: center; color: var(--muted-2); background: rgba(255,255,255,.8); border-radius: var(--radius-pill); font-size: 11px; font-weight: 500; letter-spacing: 0; }
 .tabs__tab--active .tabs__count { color: var(--blue-deep); background: #fff; }
+/* Something on this tab waits on the admin (Anand, 2026-11-21): a small red dot after the name. */
+.tabs__dot { width: 8px; height: 8px; margin-left: -2px; border-radius: 50%; background: var(--st-expired-fg, #c0392b); box-shadow: 0 0 0 2px rgba(255,255,255,.9); align-self: flex-start; margin-top: 2px; }
 
 .workflow-workspace { min-width: 0; }
 .workflow-workspace__nav {

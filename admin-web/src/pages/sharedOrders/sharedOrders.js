@@ -157,7 +157,7 @@ const changeList = (items) => (items || []).map((item) => {
   if (item.qtyBaseUnit == null) return `${name} removed`;
   return `${name} ${qty(item.fromQtyBaseUnit)} → ${amountOf(item.qtyBaseUnit, item)}`;
 }).join(", ");
-const STATUS_TEXT = { closed: "Closed the order to new items", approved: "Approved the whole order", ordered: "Marked as ordered", cancelled: "Cancelled the order" };
+const STATUS_TEXT = { closed: "Closed the order to new items", approved: "Approved the whole order", ordered: "Marked as purchased", cancelled: "Cancelled the order" };
 
 /** One history entry in plain words, e.g. "Rejected Dal for Gandhi Nagar School: Dal in stock". */
 export const eventText = (event) => {
@@ -172,7 +172,7 @@ export const eventText = (event) => {
     case "rejected": return withNote(`Rejected ${items || "the items"} for ${kitchen}`, event.note);
     case "quantity_changed": {
       const item = event.items?.[0];
-      return `Changed ${names([item])} for ${kitchen} from ${amountOf(item?.fromQtyBaseUnit, item)} to ${amountOf(item?.qtyBaseUnit, item)}`;
+      return withNote(`Changed ${names([item])} for ${kitchen} from ${amountOf(item?.fromQtyBaseUnit, item)} to ${amountOf(item?.qtyBaseUnit, item)}`, event.note);
     }
     case "items_changed": {
       const list = changeList(event.items);
@@ -180,7 +180,13 @@ export const eventText = (event) => {
     }
     case "closing_time_changed":
       return `Moved the closing time${event.fromClosesAt ? ` from ${formatDateTime(event.fromClosesAt)}` : ""} to ${formatDateTime(event.toClosesAt)}`;
-    case "purchase_updated": return withNote("Purchase details", event.note);
+    case "purchase_updated": {
+      // Steps of their own read as themselves (2026-11-21): "Prices approved", "Checked what arrived for Rice, Dal: all came".
+      const note = String(event.note || "");
+      if (/^Checked what arrived/.test(note)) return note.replace(/^Checked what arrived( \([^)]*\))?/, `Checked what arrived${items ? ` for ${items}` : ""}`);
+      if (/^Prices approved$/.test(note)) return note;
+      return withNote("Purchase details", event.note);
+    }
     case "status_changed":
       if (event.actorRole === "system" && event.toStatus === "closed") return "Ordering closed";
       return withNote(STATUS_TEXT[event.toStatus] || `Moved from ${event.fromStatus} to ${event.toStatus}`, event.note);

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, Ban, Check, CheckCheck, CheckCircle2, ChevronDown, Clock, Edit3, Lock, Pencil, Plus, ShoppingCart, Truck, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Ban, Check, CheckCheck, CheckCircle2, ChevronDown, ClipboardCheck, Clock, Edit3, Lock, Pencil, Plus, ShoppingCart, Truck, X } from "lucide-react";
 import { api } from "../../api.js";
 import { useToast } from "../../useToast.js";
 import { Badge, Banner, Button, Field, Modal, Select } from "../../components/ui/index.jsx";
@@ -12,9 +12,13 @@ import {
 import { allItems, closingRange, dayText, kitchenCount, timeLeft } from "../planning/planning.js";
 import { KitchenItemsEditor } from "../planning/KitchenItemsEditor.jsx";
 import { ClosingTimeDialog } from "../planning/ClosingTimeDialog.jsx";
-import { defaultDeliverBy, isBought, orderName, priceTotal as totalAt, purchasingTab, rupees, startingPrices, startingSuppliers } from "./purchasing.js";
+import { NotifyStack } from "./NotifyStack.jsx";
+import { WhatsAppComposer } from "./WhatsAppComposer.jsx";
+import { addPendingUpdates, arrivalPlan, awaitsArrival, defaultDeliverBy, dropPendingUpdates, isBought, notifyWorthy, pendingUpdates, orderName, priceTotal as totalAt, purchasingTab, rupees, startingPrices, startingSuppliers } from "./purchasing.js";
 import { PlanningKitchens } from "./PlanningKitchens.jsx";
 import { SupplierSheets } from "./SupplierSheets.jsx";
+import { ArrivalCheck } from "./ArrivalCheck.jsx";
+import { DistributionKitchens } from "./DistributionKitchens.jsx";
 
 const BASE = "/procurement/collaborative-purchase-orders";
 const errorMessage = (error, fallback) => error?.response?.data?.message || error?.response?.data?.error || fallback;
@@ -47,6 +51,12 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
   const [history, setHistory] = useState(null); // { events } | { error }
   const [historyRetry, setHistoryRetry] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false); // History is a drop-down, closed at first (Anand, 2026-11-20)
+  // WhatsApp Notify (Anand, 2026-11-21): each status change worth telling is added to this order's Notify box, which keeps them
+  // (on this computer) until they are sent or cleared. `notifyFrom` is how many history entries there were before an action; the new
+  // worthy ones are added when the history comes back. The WhatsApp button opens the composer for this order.
+  const notifyFrom = useRef(null);
+  const [pending, setPending] = useState(() => pendingUpdates(order._id));
+  const [composing, setComposing] = useState(false);
   const [suppliers, setSuppliers] = useState([]);
   const [rejecting, setRejecting] = useState(null); // { path, body, title, confirmLabel, success, detail, note }
   const [adjusting, setAdjusting] = useState(null); // a line whose quantity is being changed
@@ -79,21 +89,37 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
   const prices = pricing ? { ...startingPrices(order, products), ...priceEdits } : {};
   const savedPrices = Object.fromEntries((order.prices || []).map((entry) => [idOf(entry.stockItemId), entry.price]));
   const priceRow = (productId) => ({ stockItemId: productId });
+  // Distribution › Yet to receive (Anand, 2026-11-21): what arrived, typed per item; short items split between the kitchens.
+  const receiving = awaitsArrival(order);
+  const [arrivalEdits, setArrivalEdits] = useState({ received: {}, split: {} });
+  const plan = receiving ? arrivalPlan(order, arrivalEdits) : null;
+  // Distribution once what arrived is checked (Anand, 2026-11-21): each kitchen with send icons, then "Sent so far"; no supplier details.
+  const distributing = purchasingTab(order) === "distribution" && !receiving;
   const allPriced = pricing && Object.keys(prices).length > 0 && Object.values(prices).every((value) => Number(value) > 0);
 
   useEffect(() => { api.get("/suppliers").then((res) => setSuppliers(res.data || [])).catch(() => setSuppliers([])); }, []);
-  // The sheets ask for delivery to the central store's address (Master data › Kitchens); Add items lists the kitchens.
+  // The sheets ask for delivery to the office's delivery address (Settings › Office contact; 2026-11-21, it replaced the Central
+  // Store's). Add items lists every active kitchen.
   useEffect(() => {
-    api.get("/inventory/godowns").then(({ data }) => {
-      setAddress((data || []).find((g) => g.isCentralStore)?.address || "");
-      setKitchens((data || []).filter((g) => g.active !== false && !g.isCentralStore).sort((a, b) => String(a.name).localeCompare(String(b.name))));
-    }).catch(() => { setAddress(""); setKitchens([]); });
+    api.get("/issues/office-contact").then(({ data }) => setAddress(data?.deliveryAddress || "")).catch(() => setAddress(""));
+    api.get("/inventory/godowns")
+      .then(({ data }) => setKitchens((data || []).filter((g) => g.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name)))))
+      .catch(() => setKitchens([]));
   }, []);
   // The history is re-read whenever the order changes (each action reloads the list, which hands a fresh order here).
   useEffect(() => {
     let active = true;
     api.get(`${BASE}/${order._id}`)
-      .then(({ data }) => { if (active) setHistory({ events: data.events || [] }); })
+      .then(({ data }) => {
+        if (!active) return;
+        const events = data.events || [];
+        setHistory({ events });
+        if (notifyFrom.current !== null) {
+          const fresh = events.slice(notifyFrom.current).filter(notifyWorthy);
+          notifyFrom.current = null;
+          if (fresh.length) setPending(addPendingUpdates(order._id, fresh));
+        }
+      })
       .catch((error) => { if (active) setHistory({ error: errorMessage(error, "Could not load order history") }); });
     return () => { active = false; };
   }, [order, historyRetry]);
@@ -104,10 +130,12 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
     if (question && !(await confirm(question))) return false;
     setBusy(true);
     let done = false;
+    const before = history?.events?.length ?? null;
     try {
       await request();
       showToast(success, "success");
       done = true;
+      if (before !== null) notifyFrom.current = before;
     } catch (error) {
       showToast(errorMessage(error, "That did not work. Reload and try again."), "error");
     } finally {
@@ -141,6 +169,13 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
     if (value !== "" && !(Number(value) > 0)) { showToast("Enter the price as an amount above 0.", "error"); return; }
     const ok = await act("prices", { prices: [{ ...priceRow(key), price: value === "" ? null : Number(value) }] }, "Price saved");
     if (ok) setPriceEdits((current) => { const next = { ...current }; delete next[key]; return next; });
+  };
+  /** Prices read from the Excel file (Import prices): filled in on the order at once, not approved. True when saved. */
+  const importPrices = async (changes) => {
+    const ok = await act("prices", { prices: changes.map((change) => ({ stockItemId: change.productId, price: change.price })) },
+      `${changes.length} ${changes.length === 1 ? "price" : "prices"} filled in. Check them, then approve the prices.`);
+    if (ok) setPriceEdits((current) => { const next = { ...current }; changes.forEach((change) => delete next[change.productId]); return next; });
+    return ok;
   };
   const supplierOverrides = (from = chosen) => (order.combinedItems || []).map((line) => ({ stockItemId: productIdOf(line), supplierId: from[productIdOf(line)] || null }));
   // No Save button (Anand, 2026-11-20): choosing a supplier or a deliver-by day saves at once, with the other boxes as they show
@@ -210,7 +245,7 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
     </>
   );
 
-  // Purchasing › To buy (Anand, 2026-11-20): Cancel (red) and Mark as bought (green), centred, like Planning. Mark as bought
+  // Purchasing › To buy (Anand, 2026-11-20): Cancel (red) and Mark as purchased (green), centred, like Planning. Mark as bought
   // saves each item's supplier in the same step; it waits until every item has one.
   const supplierNames = [...new Set(Object.values(chosen).filter(Boolean))].map((id) => suppliers.find((s) => s._id === id)?.name).filter(Boolean);
   const buyingFooter = (
@@ -219,9 +254,9 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
         <Icon up variant="ghost" className="plan-icon plan-icon--reject" icon={Ban} tip="Cancel order" disabled={busy}
           onClick={() => askReason("status", { status: "cancelled" }, "Cancel this order?", "Cancel order", "Order cancelled", "No kitchen gets these items. The order moves to Distribution › Cancelled, with your reason.")} />
       )}
-      <Icon up variant="ghost" className="plan-icon plan-icon--approve" icon={ShoppingCart} tip={allChosen ? "Mark as bought" : "Choose a supplier for every item first"} disabled={busy || !allChosen}
-        onClick={() => act("status", { status: "ordered", supplierId: null, supplierOverrides: supplierOverrides(), deliverByDate: deliverBy || null }, "Marked as bought", {
-          title: "Mark as bought?", message: `Bought from ${supplierNames.join(", ")}. Kitchens will see it as Ordered. Send each supplier its sheet if you have not yet.`, confirmLabel: "Mark as bought", confirmIcon: ShoppingCart,
+      <Icon up variant="ghost" className="plan-icon plan-icon--approve" icon={ShoppingCart} tip={allChosen ? "Mark as purchased" : "Choose a supplier for every item first"} disabled={busy || !allChosen}
+        onClick={() => act("status", { status: "ordered", supplierId: null, supplierOverrides: supplierOverrides(), deliverByDate: deliverBy || null }, "Marked as purchased", {
+          title: "Mark as purchased?", message: `Bought from ${supplierNames.join(", ")}. Kitchens will see it as Ordered. Send each supplier its sheet if you have not yet.`, confirmLabel: "Mark as purchased", confirmIcon: ShoppingCart,
         })} />
     </>
   );
@@ -246,7 +281,59 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
     </>
   );
 
-  const footer = canApprove(order) ? planningFooter : canMarkOrdered(order) ? buyingFooter : pricing ? pricingFooter : (
+  // Yet to receive: Cancel the rest (red, left), All received (everything as ordered) and Approve what arrived (as typed).
+  const qtyText = (value) => Number(value).toLocaleString("en-IN", { maximumFractionDigits: 3 });
+  const shortText = plan ? plan.short.map((row) => `• ${row.item}: ${qtyText(row.received)} of ${qtyText(row.ordered)} ${row.unit} came${row.received > 0
+    ? ` (${row.lines.map((line) => `${line.kitchen} ${qtyText(row.split[line.key])}`).join(", ")})` : ""}`).join("\n") : "";
+  const sendArrival = (items, success, question) => run(() => api.post(`${BASE}/${order._id}/arrival`, { items }), success, question);
+  /** One item on its own (Anand, 2026-11-21): ✓ in full saves at once; ✕ did not come and a typed amount ask first. */
+  const approveArrival = async (row, how) => {
+    const forget = () => setArrivalEdits((current) => ({ received: { ...current.received, [row.productId]: undefined }, split: { ...current.split, [row.productId]: undefined } }));
+    if (how === "full") {
+      if (await sendArrival([{ stockItemId: row.productId, receivedQtyBaseUnit: row.ordered }], `${row.item}: approved, arrived in full`)) forget();
+      return;
+    }
+    if (how === "none") {
+      const item = { stockItemId: row.productId, receivedQtyBaseUnit: 0, split: row.lines.map((line) => ({ godownId: line.godownId, packId: line.packId, qtyBaseUnit: 0 })) };
+      if (await sendArrival([item], `${row.item}: marked as not come`, {
+        title: `${row.item} did not come?`, message: `None of the ${qtyText(row.ordered)} ${row.unit} arrived. It is closed as not delivered for ${row.lines.map((line) => line.kitchen).join(", ")}, and each kitchen sees why.`,
+        confirmLabel: "Did not come", confirmIcon: X, variant: "danger",
+      })) forget();
+      return;
+    }
+    const split = row.short ? `\n${row.lines.map((line) => `• ${line.kitchen}: ${qtyText(row.split[line.key])} of ${qtyText(line.asked)} ${row.unit}`).join("\n")}` : "";
+    if (await sendArrival([plan.itemFor(row.productId)], `${row.item}: what came is saved`, {
+      title: `Approve what came for ${row.item}?`,
+      message: row.short ? `${qtyText(row.received)} of ${qtyText(row.ordered)} ${row.unit} came. Each kitchen gets:${split}\nWhat a kitchen does not get is closed as not delivered.` : `${qtyText(row.extra)} ${row.unit} extra came. Kitchens get what they asked for; the extra is not sent.`,
+      confirmLabel: "Approve what came", confirmIcon: ClipboardCheck,
+    })) forget();
+  };
+  const receivingFooter = plan && (
+    <>
+      {canCancel(order) && (
+        <Icon up variant="danger" className="po-footer__danger" icon={Ban} disabled={busy} tip="Cancel the rest"
+          onClick={() => askReason("status", { status: "cancelled" }, "Cancel the rest of this order?", "Cancel the rest", "Order cancelled", `These items will not be delivered and the kitchens are told:\n${owedText(order)}`)} />
+      )}
+      <Icon up variant="ghost" icon={X} tip="Close" onClick={onClose} />
+      <Icon up variant="ghost" className="plan-icon plan-icon--approve" icon={CheckCheck} disabled={busy} tip="All received"
+        onClick={() => sendArrival(plan.rows.filter((row) => !row.checked).map((row) => ({ stockItemId: row.productId, receivedQtyBaseUnit: row.ordered })), "Everything approved. The order is ready to send.", {
+          title: "Everything else arrived?", message: "Every item not checked yet came as ordered. The order moves to To send, and each kitchen gets what it asked for.", confirmLabel: "All received", confirmIcon: CheckCheck,
+        })} />
+      {(plan.short.length > 0 || plan.rows.some((row) => !row.checked && row.extra > 0)) && (
+        <Icon up variant="ghost" className="plan-icon plan-icon--approve" icon={ClipboardCheck} disabled={busy || !plan.valid}
+          tip={plan.valid ? "Approve what arrived" : "Fix the amounts first"}
+          onClick={() => sendArrival(plan.items, "What arrived is saved. The order is ready to send.", {
+            title: "Approve what arrived?",
+            message: plan.short.length
+              ? `These came short and are split between the kitchens. Anything a kitchen does not get is closed as not delivered, and each kitchen sees why.\n${shortText}`
+              : "Some items came with extra. Kitchens get what they asked for; the extra is not sent.",
+            confirmLabel: "Approve what arrived", confirmIcon: ClipboardCheck,
+          })} />
+      )}
+    </>
+  );
+
+  const footer = canApprove(order) ? planningFooter : canMarkOrdered(order) ? buyingFooter : pricing ? pricingFooter : receiving ? receivingFooter : (
     <>
       {canCancel(order) && (
         <Icon up variant="danger" className="po-footer__danger" icon={Ban} disabled={busy}
@@ -323,7 +410,8 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
             }} />
         </Modal>
       ) : (
-      <Modal wide closeButton="right" onClose={() => !busy && onClose()} actions={footer} title={(
+      <Modal wide /* no cross at the top on Distribution (Anand, 2026-11-21): its footers have ✕ Close */
+        closeButton={purchasingTab(order) === "distribution" ? false : "right"} onClose={() => !busy && onClose()} actions={footer} title={(
         <span className="po-dialog__dates">
           <span className="po-dialog__ordered">Ordered {when(order.createdAt)}</span>
           <ArrowRight size={16} aria-label="to" />
@@ -331,7 +419,17 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
         </span>
       )}>
         <div className="po-dialog">
-          <p className="po-dialog__meta">{order.source === "admin" ? `${sourceLabel(order)}${order.createdBy?.name ? ` · ${order.createdBy.name}` : ""}` : `Started by ${order.createdByGodown?.name || "a kitchen"}`}</p>
+          {pending.length > 0 && (
+            <NotifyStack order={order} pending={pending}
+              onNotify={(key) => setComposing({ ticked: [key] })}
+              onCancel={(keys) => setPending(dropPendingUpdates(order._id, keys))} />
+          )}
+          <div className="po-dialog__meta-row">
+            <p className="po-dialog__meta">{order.source === "admin" ? `${sourceLabel(order)}${order.createdBy?.name ? ` · ${order.createdBy.name}` : ""}` : `Started by ${order.createdByGodown?.name || "a kitchen"}`}</p>
+          </div>
+          {/* From a Notify card: the popup prefilled with that update; sending it removes the card (Anand, 2026-11-23). */}
+          {composing && <WhatsAppComposer orders={[order]} initialOrderId={order._id} initialTicked={composing.ticked}
+            onSent={(keys) => setPending(dropPendingUpdates(order._id, keys))} onClose={() => setComposing(false)} />}
           {order.status === "cancelled" && order.cancellationReason && <Banner variant="warn">Cancelled: {order.cancellationReason}</Banner>}
           {order.note && <p className="po-dialog__note">Order note: {order.note}</p>}
 
@@ -349,10 +447,15 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
             </section>
           )}
 
-          {canSetPurchaseDetails(order) && (
+          {receiving && (
+            <ArrivalCheck plan={plan} busy={busy} onApprove={approveArrival}
+              onReceived={(productId, text) => setArrivalEdits((current) => ({ received: { ...current.received, [productId]: text }, split: { ...current.split, [productId]: undefined } }))}
+              onSplit={(productId, key, text) => setArrivalEdits((current) => ({ ...current, split: { ...current.split, [productId]: { ...(current.split[productId] || {}), [key]: text } } }))} />
+          )}
+          {canSetPurchaseDetails(order) && !receiving && !distributing && (
             <SupplierSheets order={order} name={orderName(order)} items={items} chosen={chosen} suppliers={suppliers} address={address} busy={busy}
               deliverBy={deliverBy} onDeliverBy={(day) => autoSave({ day })}
-              pricing={pricing} prices={prices} priceTotal={priceTotal} canPrice={superAdmin} onPriceChange={(key, value) => setPriceEdits((current) => ({ ...current, [key]: value }))} onPriceCommit={savePrice} onChoose={(productId, supplierId) => autoSave({ productId, supplierId })} onNewSupplier={newSupplier} />
+              pricing={pricing} prices={prices} priceTotal={priceTotal} canPrice={superAdmin} onPriceChange={(key, value) => setPriceEdits((current) => ({ ...current, [key]: value }))} onPriceCommit={savePrice} onImportPrices={importPrices} onChoose={(productId, supplierId) => autoSave({ productId, supplierId })} onNewSupplier={newSupplier} />
           )}
 
           {/* Planning orders (open or waiting for approval): one table row per kitchen (Anand, 2026-11-20). Placed orders keep the
@@ -363,6 +466,18 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
               onReject={(_share, kitchenId, kitchen) => askReason("reject", { godownId: kitchenId }, `Reject ${kitchen}'s remaining items?`, "Reject", `${kitchen} rejected`)}
               onApprove={(kitchenId, kitchen) => act("approve", { godownId: kitchenId }, `${kitchen} approved`)}
               onAdd={canAddItems ? () => setAdding({ godownId: "" }) : undefined} />
+          ) : distributing ? (
+            <DistributionKitchens order={order} busy={busy}
+              onSendLine={(share, line) => {
+                const name = line.stockItemId?.name || "Item";
+                act("dispatch", { godownId: idOf(share.godownId), items: [{ stockItemId: idOf(line.stockItemId), packId: line.packId || "base" }] }, `${name} sent to ${share.godownId?.name || "the kitchen"}`);
+              }}
+              onSendKitchen={(share) => {
+                const kitchen = share.godownId?.name || "the kitchen";
+                act("dispatch", { godownId: idOf(share.godownId) }, `Sent to ${kitchen}`, {
+                  title: `Send everything left to ${kitchen}?`, message: "Its items that have not been sent yet are marked as on the way; the kitchen confirms when they arrive.", confirmLabel: "Send", confirmIcon: Truck,
+                });
+              }} />
           ) : (
             <section className="po-section" aria-label="Each kitchen">
               <div className="po-suppliers__head">
@@ -394,7 +509,7 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
                         {approvable && !share.approvedAt && !share.rejectedAt && share.items.some((line) => !line.rejectedAt) && (
                           <Icon variant="ghost" icon={Check} tip="Approve kitchen" disabled={busy} onClick={() => act("approve", { godownId: kitchenId }, `${kitchen} approved`)} />
                         )}
-                        {canDispatch(order, share) && !pricing && (
+                        {canDispatch(order, share) && !pricing && !receiving && (
                           <Icon icon={Truck} tip={dispatchActionLabel(shareStep)} disabled={busy} onClick={() => act("dispatch", { godownId: kitchenId }, `Dispatched to ${kitchen}`, {
                             title: `Dispatch to ${kitchen}?`, message: "Its items that have not been sent yet are marked as on the way; the kitchen confirms when they arrive.", confirmLabel: "Dispatch", confirmIcon: Truck,
                           })} />
@@ -418,7 +533,7 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
                               {placed ? (
                                 <>
                                   <Badge variant={DELIVERY_VARIANT[lineDelivery(line, share)]}>{lineDelivery(line, share)}</Badge>
-                                  {canDispatchLine(order, line, share) && !pricing && <Icon variant="ghost" size={16} icon={Truck} tip="Dispatch" disabled={busy} onClick={() => act("dispatch", pick, `${name} dispatched`)} />}
+                                  {canDispatchLine(order, line, share) && !pricing && !receiving && <Icon variant="ghost" size={16} icon={Truck} tip="Dispatch" disabled={busy} onClick={() => act("dispatch", pick, `${name} dispatched`)} />}
                                 </>
                               ) : line.rejectedAt ? <Badge variant="neutral">Not approved</Badge> : approvable ? (
                                 <>
@@ -444,7 +559,7 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
             </section>
           )}
 
-          {!canSetPurchaseDetails(order) && <section className="po-section" aria-label="To buy">
+          {!canSetPurchaseDetails(order) && !distributing && <section className="po-section" aria-label="To buy">
             <h3>To buy (all kitchens)</h3>
             <ul className="kg-row po-lines po-total">
               {items.map((item) => (

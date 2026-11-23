@@ -44,14 +44,23 @@ export const draftProblems = (u) => [
 // The kitchen app's address, put in the message. Change it here if the kitchen app moves.
 export const KITCHEN_APP_URL = "https://mkm-user.vercel.app";
 
-/** The sign-in message for one kitchen user. Without a viewable password it says to ask the admin. */
-export const loginMessage = ({ name, kitchen, email, password }) => [
-  `Hello ${name}, here are your sign-in details for the MKM kitchen app (${kitchen}).`,
-  `App: ${KITCHEN_APP_URL}`,
-  `Login ID: ${email}`,
-  password ? `Password: ${password}` : "Password: please ask your admin.",
-  "Please keep them to yourself."
-].join("\n");
+/**
+ * The sign-in message for one kitchen user (Anand's wording, A20, 2026-11-21), in English or Telugu. Without a viewable password
+ * it says to ask the admin.
+ */
+export const loginMessage = ({ name, kitchen, email, password }, language = "en") => (language === "te" ? [
+  `హలో ${name} గారు, మీ కిచెన్ యాప్ లాగిన్ (${kitchen}):`,
+  `• యాప్: ${KITCHEN_APP_URL}`,
+  `• లాగిన్ ID: ${email}`,
+  `• పాస్‌వర్డ్: ${password || "మీ అడ్మిన్‌ని అడగండి"}`,
+  "🔒 ఎవరికీ చెప్పకండి.",
+] : [
+  `Hello ${name}, your kitchen app login (${kitchen}):`,
+  `• App: ${KITCHEN_APP_URL}`,
+  `• Login ID: ${email}`,
+  `• Password: ${password || "please ask your admin"}`,
+  "🔒 Don't share this with anyone.",
+]).join("\n");
 
 /** wa.me link for a stored number (+919876543210) with the message filled in. */
 export const whatsappLink = (phone, text) => `https://wa.me/${String(phone || "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`;

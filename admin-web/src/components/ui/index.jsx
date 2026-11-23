@@ -397,6 +397,7 @@ export function Tabs({ items, value, onChange, label = "Sections", className }) 
           {item.icon}
           {item.label}
           {item.count !== undefined && <span className="tabs__count">{item.count}</span>}
+          {item.dot && <span className="tabs__dot" role="img" aria-label="Needs your action" title="Needs your action" />}
         </button>
       ))}
     </div>

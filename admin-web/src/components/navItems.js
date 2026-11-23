@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight, BookOpen, Download, ReceiptText, Boxes, Package, CalendarClock, ChartColumn, ClipboardCheck, ClipboardList, Gauge, ShoppingCart, SlidersHorizontal, ToggleRight, Users, Utensils, Warehouse, Settings, Store, TriangleAlert, ScrollText, House
 } from "lucide-react";
+import { ACTION_SOURCE, needsAction } from "../pages/purchasing/purchasing.js";
 
 export const NAV = [
   { label: "Products", path: "/products", icon: Package, feature: "products", section: "Setup" },
@@ -50,10 +51,11 @@ export const WORKSPACE_NAV = [
     // tabsRight like Master data: tab strip top right, title level with it, status words under the title (Anand, 2026-11-18).
     label: "Purchasing", path: "/purchasing", icon: ShoppingCart, section: "Workspace", tabsRight: true,
     tabs: [
-      { label: "Planning", slug: "planning", route: "/indent", feature: "indent" },
-      { label: "Purchasing", slug: "orders", route: "/purchase-orders", feature: "purchase-orders" },
+      // A red dot when something there waits on the admin (Anand, 2026-11-21; purchasing.js ACTION_WORDS).
+      { label: "Planning", slug: "planning", route: "/indent", feature: "indent", actionDot: { path: ACTION_SOURCE, show: (data) => needsAction(data?.items, "planning") } },
+      { label: "Purchasing", slug: "orders", route: "/purchase-orders", feature: "purchase-orders", actionDot: { path: ACTION_SOURCE, show: (data) => needsAction(data?.items, "orders") } },
       // Sending placed orders to the kitchens; its actions are part of the purchase-orders feature (Anand, 2026-11-18).
-      { label: "Distribution", slug: "distribution", route: "/distribution", feature: "purchase-orders" }
+      { label: "Distribution", slug: "distribution", route: "/distribution", feature: "purchase-orders", actionDot: { path: ACTION_SOURCE, show: (data) => needsAction(data?.items, "distribution") } }
     ]
   },
   {

@@ -153,3 +153,124 @@
 .po-price-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; }
 .po-price-total strong { color: var(--blue-deep); font-size: 16px; }
 .po-price-total small { flex-basis: 100%; color: var(--muted-2); font-size: 12px; }
+/* Distribution › Yet to receive (Anand, 2026-11-21). */
+.po-arrival { gap: 10px; }
+.po-arrival__grid td:first-child { width: 34%; }
+.po-arrival__row--short td { background: color-mix(in srgb, var(--st-soon-bg, #fff6e5) 60%, transparent); }
+.po-arrival__note { color: var(--st-soon-fg) !important; font-weight: 500; }
+.po-arrival__split td { padding-top: 0 !important; }
+.po-arrival__shares { list-style: none; margin: 0; padding: 4px 0 6px 14px; display: grid; gap: 6px; border-left: 2px solid var(--st-soon-line, #f0d9a8); }
+.po-arrival__shares li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.po-arrival__shares li > span { min-width: 180px; font-weight: 500; }
+.po-arrival__shares li > small { color: var(--muted-2); font-size: 12px; min-width: 90px; }
+.po-arrival__shares .po-price input { width: 90px; }
+.po-arrival__shares .po-price > span { color: var(--muted-2); font-size: 12px; }
+.po-arrival__row--checked td { color: var(--muted-2); }
+.po-arrival__row--checked td strong { color: var(--ink-2); }
+/* Distribution after the check (Anand, 2026-11-21): each item with where it is and its own send icon. */
+.po-dist__items li { grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto 40px; align-items: center; }
+.po-dist__items .levels-word { white-space: nowrap; }
+.po-dist__send { display: flex; justify-content: flex-end; }
+.po-dist__send .icon-tip { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+.po-dist__send .icon-tip::after { left: auto; right: 0; transform: translate(0, 4px); }
+.po-dist__send .icon-tip:hover::after, .po-dist__send .icon-tip:focus-visible::after { transform: translate(0, 0); }
+@media (max-width: 640px) { .po-dist__items li { grid-template-columns: minmax(0, 1fr) auto; } }
+/* The kitchen's send icon under its name: its word opens to the right, so the popup's left edge does not cut it. */
+.po-dist__kitchen-send { margin-top: 8px; }
+.po-dist__kitchen-send .icon-tip { width: 34px; min-width: 34px; height: 34px; min-height: 34px; }
+.po-dist__kitchen-send .icon-tip::after { left: 0; transform: translate(0, 4px); }
+.po-dist__kitchen-send .icon-tip:hover::after, .po-dist__kitchen-send .icon-tip:focus-visible::after { transform: translate(0, 0); }
+/* Two columns only (the kitchen's send icon moved under its name): Items takes the room, not the 1% a last column gets. */
+.po-dist__grid td:first-child { width: 30%; }
+.po-dist__grid td:last-child { width: auto; }
+/* Item · Qty · Status over each kitchen's item list, on the same grid as the rows below. */
+.po-dist__head { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto 40px; gap: 2px 16px; }
+.po-dist__head > span:nth-child(3) { min-width: 84px; text-align: right; }
+.po-dist__items .levels-word { min-width: 84px; text-align: right; }
+/* WhatsApp (Anand, 2026-11-21): the Notify box at the top of the order popup (pending updates, "Clear all" on the right), the
+   round WhatsApp button (page header and popup) and the WhatsApp update popup. */
+.po-notify { display: grid; gap: 10px; padding: 10px 12px; margin-bottom: 4px; border: 1px solid #b7e4c7; border-radius: 10px; background: #effaf2; }
+.po-notify__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.po-notify__toggle { display: inline-flex; align-items: center; gap: 8px; padding: 4px 2px; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.po-notify__count { display: inline-grid; min-width: 20px; height: 20px; padding: 0 6px; place-items: center; border-radius: 999px; background: #25D366; color: #fff; font-size: 11px; }
+.po-notify__toggle svg:last-child { transition: transform .15s ease; }
+.po-notify__chevron--open { transform: rotate(180deg); }
+.po-notify__clear { padding: 2px 0; border: 0; background: none; color: var(--blue-deep); font: inherit; font-size: 13px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.po-notify__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.po-notify__actions { display: flex; justify-content: flex-end; }
+.po-notify__button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: #fff; border: 1px solid #25D366; color: #128C7E; font: inherit; font-weight: 600; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.po-notify__button:hover:not(:disabled), .po-notify__button:focus-visible { background: #25D366; color: #fff; }
+.po-notify__button:disabled { opacity: .5; cursor: not-allowed; }
+.po-dialog__meta-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.po-dialog__meta-row .po-dialog__meta { margin: 0; }
+.wa-open.icon-tip { border-color: #b7e4c7; background: #effaf2; }
+.wa-open.icon-tip:hover { border-color: #25D366; background: #fff; }
+.wa-composer { display: grid; gap: 14px; }
+.wa-composer__what { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.wa-composer__what legend { margin: 0 0 8px; padding: 0; color: var(--muted-2); font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
+.wa-composer__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.wa-composer__tick { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--glass-border); border-radius: 10px; background: #fff; cursor: pointer; font-size: 13.5px; }
+.wa-composer__tick input { margin-top: 3px; accent-color: #25D366; }
+.wa-composer__tick span { display: grid; gap: 2px; }
+.wa-composer__tick small { color: var(--muted-2); font-size: 12px; }
+.wa-composer textarea { width: 100%; font: inherit; font-size: 13.5px; line-height: 1.5; }
+.wa-composer__reset { justify-self: start; padding: 0; border: 0; background: none; color: var(--blue-deep); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+/* The WhatsApp mark (kitchens/WhatsAppIcon.jsx) takes the text colour: WhatsApp green on these buttons. */
+.wa-open svg, .wa-send svg, .po-notify__toggle svg:first-child { color: #25D366; }
+.po-notify__button svg { color: currentColor; }
+/* WhatsApp update popup (Anand, 2026-11-21): round ticks like Filters, the italic "edit as you prefer", the language picker. */
+.wa-composer__tick input[type="checkbox"] { flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin: 1px 0 0; border: 1.5px solid rgba(85,100,125,.55); border-radius: 50%; background: #fff; cursor: pointer; -webkit-appearance: none; appearance: none; transition: background .12s ease, border-color .12s ease; }
+.wa-composer__tick input[type="checkbox"]:checked { background: var(--blue-deep); border-color: var(--blue-deep); }
+.wa-composer__tick input[type="checkbox"]:checked::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.wa-composer__tick input[type="checkbox"]:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wa-composer__tick strong { font-weight: 500; color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { .wa-composer__tick input[type="checkbox"] { transition: none; } }
+.wa-composer__label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; }
+.wa-composer__label em { color: var(--muted-2); font-size: 12px; font-style: italic; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.wa-composer__note { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--tint-cool, #eef3fa); color: var(--ink-2); font-size: 12.5px; }
+.wa-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.modal-title:has(.wa-title) { flex: 1; min-width: 0; }
+.wa-lang { flex: none; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.wa-lang .custom-select__trigger { min-height: 34px; padding: 0 10px; font-size: 13px; }
+/* WhatsApp update popup: "Whole order" choices, then "Kitchen updates" as a drop-down grouped by kitchen (Anand, 2026-11-23). */
+.wa-composer__list { max-height: none; overflow: visible; }
+.wa-composer__toggle, .wa-composer__toggle:hover, .wa-composer__toggle:focus { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 0; margin-top: 4px; padding: 2px 0; border: 0; border-radius: 0; box-shadow: none; transform: none; background: none; color: var(--blue-deep); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.wa-composer__toggle > span { text-decoration: underline; text-underline-offset: 4px; }
+.wa-composer__toggle small { color: var(--muted-2); font-size: 12px; font-weight: 400; }
+.wa-composer__toggle:disabled { cursor: default; opacity: .55; }
+.wa-composer__toggle svg { transition: transform .15s ease; }
+.wa-composer__chevron--open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .wa-composer__toggle svg { transition: none; } }
+/* Opened: the choices sit along a line on the left. */
+.wa-composer__drop { padding-left: 12px; border-left: 2px solid rgba(170,186,210,.45); }
+.wa-composer__kitchen { display: grid; gap: 6px; }
+.wa-composer__kitchen-name { margin: 4px 0 0; color: var(--ink-2); font-size: 12.5px; font-weight: 600; }
+.modal:has(.wa-composer) { max-height: 90svh; overflow-y: auto; }
+/* Notify as stacked WhatsApp message cards (Anand, 2026-11-23): newest on top, the rest peeking out behind it like iPhone
+   notifications; the chevron fans them out into a list. */
+.po-stack { display: grid; gap: 8px; margin-bottom: 6px; }
+.po-stack__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.po-stack__toggle, .po-stack__toggle:hover { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 2px 0; border: 0; border-radius: 0; box-shadow: none; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.po-stack__toggle:disabled { cursor: default; opacity: 1; }
+.po-stack__toggle svg:first-child { color: #25D366; }
+.po-stack__cards { position: relative; display: grid; gap: 8px; }
+.po-stack__cards[data-behind="1"] { padding-bottom: 8px; }
+.po-stack__cards[data-behind="2"] { padding-bottom: 16px; }
+/* Tucked: the cards behind show as one or two edges under the top one, each a little narrower. */
+.po-stack__cards::before, .po-stack__cards::after { content: ""; position: absolute; height: 24px; border: 1px solid #b7e4c7; border-radius: 0 0 14px 14px; background: #e3f5e9; box-shadow: 0 3px 8px rgba(18,140,126,.10); }
+.po-stack__cards::before { left: 10px; right: 10px; bottom: 8px; z-index: 0; }
+.po-stack__cards::after { left: 22px; right: 22px; bottom: 0; z-index: -1; background: #d8f0e0; }
+.po-stack--open .po-stack__cards::before, .po-stack--open .po-stack__cards::after,
+.po-stack__cards[data-behind="0"]::before, .po-stack__cards[data-behind="0"]::after, .po-stack__cards[data-behind="1"]::after { display: none; }
+.po-stack__cards { isolation: isolate; }
+.po-stack__card { position: relative; z-index: 1; display: grid; gap: 8px; padding: 10px 12px 12px; border: 1px solid #b7e4c7; border-radius: 14px; background: #effaf2; box-shadow: 0 4px 14px rgba(18,140,126,.12); }
+.po-stack__card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted-2); font-size: 12px; }
+.po-stack__card header span { display: inline-flex; align-items: center; gap: 6px; }
+.po-stack__card header svg { color: #25D366; }
+.po-stack__cancel, .po-stack__cancel:hover { display: grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 50%; box-shadow: none; background: transparent; color: var(--muted-2); cursor: pointer; }
+.po-stack__cancel:hover { background: rgba(0,0,0,.06); }
+.po-stack__text { margin: 0; max-height: 7.6em; overflow: hidden; white-space: pre-line; color: var(--ink); font-size: 13px; line-height: 1.45; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.po-stack--open .po-stack__text { max-height: none; -webkit-mask-image: none; mask-image: none; }
+.po-stack__card .po-notify__button { justify-self: end; }
+.po-notify__clear, .po-notify__clear:hover { min-height: 0; border: 0; border-radius: 0; box-shadow: none; transform: none; background: none; }
+.po-stack__purpose { color: var(--ink-2); font-weight: 600; text-underline-offset: 3px; }
