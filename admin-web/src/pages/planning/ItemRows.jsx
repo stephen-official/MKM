@@ -12,11 +12,12 @@ const TAG = {
 
 /**
  * The item list of the Planning popups (change a kitchen's items, new order): each item with − / + around its amount
- * and a bin (a removed item that was already on the order stays struck through with Undo), then a search box whose
+ * and a bin (a removed item that was already on the order stays struck through with Undo), then (or, with searchFirst, before
+ * them) a search box whose
  * results sit in the popup itself — a floating list would be cut off by the popup. showChanges adds the was / More /
  * Less / New / Removed tags the kitchen will see.
  */
-export function ItemRows({ rows, setRows, products, busy, showChanges = true }) {
+export function ItemRows({ rows, setRows, products, busy, showChanges = true, searchFirst = false }) {
   const [query, setQuery] = useState("");
   const onList = new Set(rows.map((row) => row.stockItemId));
   const matches = useMemo(() => {
@@ -31,12 +32,20 @@ export function ItemRows({ rows, setRows, products, busy, showChanges = true }) 
   const patch = (key, change) => setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...change } : row)));
   const type = (key, amount) => { if (amount === "" || /^\d*\.?\d{0,3}$/.test(amount)) patch(key, { amount }); };
   const remove = (row) => (row.original === null ? setRows((prev) => prev.filter((r) => r.key !== row.key)) : patch(row.key, { removed: true }));
+  // New order (searchFirst, Anand 2026-11-21): the item just added goes to the top, right under the search, with its amount box
+  // focused and selected so the quantity can be typed straight away. Elsewhere it goes to the end.
+  const [focusKey, setFocusKey] = useState(null);
   const add = (product) => {
-    setRows((prev) => [...prev, newLine(product)]);
+    const line = newLine(product);
+    setRows((prev) => (searchFirst ? [line, ...prev] : [...prev, line]));
     setQuery("");
+    if (searchFirst) setFocusKey(line.key);
+  };
+  const focusRef = (node) => {
+    if (node && focusKey) { node.focus(); node.select(); setFocusKey(null); }
   };
 
-  return (
+  const list = (
     <>
       {rows.length > 0 && <ul className="pl-editor__rows">
         {rows.map((row) => {
@@ -57,7 +66,8 @@ export function ItemRows({ rows, setRows, products, busy, showChanges = true }) 
                   <span className="pl-editor__controls">
                     <button type="button" className="kg-chip kp-icon" disabled={busy || Number(row.amount) <= 1} onClick={() => patch(row.key, { amount: stepAmount(row.amount, -1) })} aria-label={`Less ${row.name}`}><Minus size={16} aria-hidden="true" /></button>
                     <label className="pl-editor__amount">
-                      <input type="text" inputMode="decimal" value={row.amount} aria-label={`Amount of ${row.name}`} onChange={(e) => type(row.key, e.target.value)} />
+                      <input type="text" inputMode="decimal" value={row.amount} aria-label={`Amount of ${row.name}`} onChange={(e) => type(row.key, e.target.value)}
+                        ref={row.key === focusKey ? focusRef : undefined} />
                       <span>{row.unit}</span>
                     </label>
                     <button type="button" className="kg-chip kp-icon" disabled={busy} onClick={() => patch(row.key, { amount: stepAmount(row.amount, 1) })} aria-label={`More ${row.name}`}><Plus size={16} aria-hidden="true" /></button>
@@ -75,7 +85,10 @@ export function ItemRows({ rows, setRows, products, busy, showChanges = true }) 
           );
         })}
       </ul>}
+    </>
+  );
 
+  const search = (
       <div className="pl-editor__add">
         <label className="pl-editor__search">
           <Search size={16} aria-hidden="true" />
@@ -97,7 +110,9 @@ export function ItemRows({ rows, setRows, products, busy, showChanges = true }) 
           </ul>
         )}
       </div>
-
-    </>
   );
+
+  // searchFirst (New order, Anand 2026-11-21): the search box stays put above the items, its results open right under it, and
+  // only the item list grows below; elsewhere the search box follows the items.
+  return searchFirst ? <>{search}{list}</> : <>{list}{search}</>;
 }

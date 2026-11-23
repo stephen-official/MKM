@@ -60,8 +60,9 @@
 .modal:has(> .pl-editor) { display: flex; flex-direction: column; max-width: 880px; height: min(85svh, 820px); overflow: hidden; }
 .pl-editor { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; }
 .pl-editor__order { margin: -6px 0 0; color: var(--muted-2); font-size: 13px; }
-.pl-editor__rows { display: grid; flex: 1 1 auto; align-content: start; gap: 8px; min-height: 120px; margin: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
-.pl-editor__row { display: grid; gap: 6px; padding: 10px 12px; }
+.pl-editor__rows { display: grid; flex: 1 1 auto; align-content: start; gap: 12px; min-height: 120px; margin: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; list-style: none; }
+/* Roomier item rows (Anand, 2026-11-21: they looked squeezed). */
+.pl-editor__row { display: grid; gap: 8px; padding: 14px 16px; }
 .pl-editor__main { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .pl-editor__name { flex: 1 1 140px; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .pl-editor__controls { display: inline-flex; align-items: center; gap: 6px; }
@@ -122,3 +123,21 @@
 .pl-closing-preview { padding: 12px 14px; color: var(--muted-2); font-size: 14px; }
 .pl-closing-preview.is-ready { color: var(--ink-2); background: var(--tint-cool); }
 .pl-closing-preview strong { font-weight: 600; color: var(--blue-deep); }
+
+/* New order (Anand, 2026-11-21): the popup grows with the items and scrolls as a whole, instead of a fixed height with a small
+   scrolling list inside it; several kitchens each get their own item list. */
+.modal:has(> .pl-editor--new) { height: auto; max-height: 90svh; overflow-y: auto; }
+.pl-editor--new .pl-step--items { flex: none; }
+.pl-editor--new .pl-editor__rows { flex: none; min-height: 0; overflow: visible; }
+.pl-kitchen-items { display: grid; gap: 10px; padding-top: 4px; }
+.pl-kitchen-items + .pl-kitchen-items { margin-top: 10px; padding-top: 16px; border-top: 1px solid rgba(170,186,210,.35); }
+.pl-kitchen-items h4 { margin: 0; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+/* New order's ✕ / ✓ at the bottom, with room below them. */
+.pl-new__icons { flex: none; padding-bottom: 14px; }
+/* New order grows downwards from a fixed top (Anand, 2026-11-21): centred, it crept up as items were added and the search box
+   moved with it; pinned near the top, the search boxes stay where they are and only the item lists grow. */
+.modal-backdrop:has(> .modal > .pl-editor--new) { align-items: flex-start; padding-top: max(16px, 5svh); }
+/* New order: the kitchen (and needed-in) chips spaced out (Anand, 2026-11-21: they sat too close together). */
+.pl-editor--new .pl-choices { gap: 12px 14px; }
+.pl-editor--new .kg-chip.pl-choice { min-height: 44px; padding: 0 20px; }
+.pl-editor--new .pl-step + .pl-step { margin-top: 6px; }

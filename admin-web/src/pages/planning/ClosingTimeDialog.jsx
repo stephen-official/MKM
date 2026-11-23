@@ -7,13 +7,21 @@ const dayLabel = (day) => dayText(`${day}T12:00:00+05:30`);
 /**
  * Super-admin popup: move when kitchens stop joining an order. All taps: a day (today up to 2 days before needed-by),
  * then a time, or "Latest allowed". Shows the new time before saving. onSave(iso) resolves true when saved.
+ * Opens on the closing time now set (Anand, 2026-11-21): its day and its time are picked; a time that is not one of the usual
+ * ones gets its own "As set" button. Save waits until something is changed.
  */
 export function ClosingTimeDialog({ order, now, busy, onSave, onClose }) {
   const range = closingRange(order, now);
   const days = closingDays(range);
   const current = order.closesAt ? toIstInput(order.closesAt) : "";
   const [day, setDay] = useState(() => current.slice(0, 10) && days.includes(current.slice(0, 10)) ? current.slice(0, 10) : days[0] || "");
-  const [slot, setSlot] = useState(""); // a CLOSING_SLOTS key, or "latest"
+  const currentTime = current.slice(11, 16); // "15:45"
+  const isLatest = Boolean(range && order.closesAt && Math.abs(new Date(order.closesAt) - range.max) < 60_000);
+  const asSet = currentTime && !isLatest && !CLOSING_SLOTS.some((s) => s.key === currentTime)
+    ? { key: currentTime, label: `As set · ${new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(new Date(order.closesAt))}` }
+    : null;
+  const slots = asSet ? [...CLOSING_SLOTS, asSet] : CLOSING_SLOTS;
+  const [slot, setSlot] = useState(() => (isLatest ? "latest" : currentTime || "")); // a time "HH:MM", or "latest"
   const picked = slot === "latest" ? range?.max.toISOString() : closingChoice(day, slot, range);
   const unchanged = picked && order.closesAt && Math.abs(new Date(picked) - new Date(order.closesAt)) < 60_000;
 
@@ -43,7 +51,7 @@ export function ClosingTimeDialog({ order, now, busy, onSave, onClose }) {
         <fieldset className="pl-step">
           <legend>2 · Time (India time)</legend>
           <div className="pl-choices">
-            {CLOSING_SLOTS.map((s) => {
+            {slots.map((s) => {
               const possible = Boolean(closingChoice(day, s.key, range));
               return (
                 <button key={s.key} type="button" className={`kg-chip pl-choice${slot === s.key ? " is-picked" : ""}`} aria-pressed={slot === s.key}
