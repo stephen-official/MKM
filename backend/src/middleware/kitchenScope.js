@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import { Godown } from "../models/InventoryModels.js";
 import { isSuperAdmin } from "../utils/roles.js";
 
-/* "View as kitchen": which kitchen (or the central store) a super admin is looking at in the admin console.
+/* "View as kitchen": which kitchen a super admin is looking at in the admin console.
    Same idea as HungerHunt's schoolScope. Decided here and nowhere else:
    - a super admin chooses with the X-Kitchen-Id header: a kitchen id, or "all". An absent header is "all".
    - everyone else (admins, kitchen users) is NOT affected: the header is not even read. A kitchen user is already

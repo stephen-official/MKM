@@ -1,5 +1,6 @@
 import express from "express";
 import { authorize } from "../middleware/auth.js";
+import { isKitchenRole } from "../utils/roles.js";
 import { Notification } from "../models/FlowModels.js";
 import { io, notifyKitchen } from "../realtime.js";
 import { asyncRoute, fail, forwardError } from "../shared/httpErrors.js";
@@ -43,11 +44,13 @@ issueRoutes.post("/", kitchenOnly, route(async (req, res) => {
 // Kitchen: this kitchen's issues with the office's answers.
 issueRoutes.get("/me", kitchenOnly, route(async (req, res) => res.json(await kitchenIssues({ godownId: req.user.godownId }))));
 
-// The office's WhatsApp number: a kitchen reads it to message the office; the super admin sets it. Before /:id.
-issueRoutes.get("/office-contact", authorize(["user", "super_admin"]), route(async (_req, res) => res.json(await readOfficeContact())));
+// The office's WhatsApp number: a kitchen reads it to message the office; the super admin sets it. Admins also read the
+// delivery address for the supplier sheets (2026-11-21). Before /:id.
+issueRoutes.get("/office-contact", authorize(["user", "admin"]), route(async (req, res) => res.json(await readOfficeContact({ admin: !isKitchenRole(req.user.role) }))));
 issueRoutes.put("/office-contact", superAdminOnly, route(async (req, res) => {
   const saved = await writeOfficeContact({ body: req.body, actor: req.user });
-  await logActivity({ actor: req.user, area: "settings", action: "settings.office_contact", summary: saved.whatsapp ? "Changed the office WhatsApp number" : "Removed the office WhatsApp number" });
+  const summary = req.body?.whatsapp === undefined ? "Changed the delivery address" : saved.whatsapp ? "Changed the office WhatsApp number" : "Removed the office WhatsApp number";
+  await logActivity({ actor: req.user, area: "settings", action: "settings.office_contact", summary });
   return res.json(saved);
 }));
 

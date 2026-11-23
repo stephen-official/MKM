@@ -25,7 +25,7 @@ export const receiptDetails = (input, product, today, { labelRequired = true, ex
   const expiryDate = receiptDate(input?.expiryDate, `${name}: expiry date`);
   if (!expiryDate && expiryRequired) throw fail(400, `${name}: enter the expiry date`, "EXPIRY_REQUIRED");
   if (expiryDate && String(input.expiryDate) < today) {
-    throw fail(400, `${name}: the expiry date has already passed. Do not accept it; call the central store.`, "EXPIRED_GOODS");
+    throw fail(400, `${name}: the expiry date has already passed. Do not accept it; call the office.`, "EXPIRED_GOODS");
   }
   const mfgDate = receiptDate(input?.mfgDate, `${name}: manufacture date`);
   if (mfgDate && String(input.mfgDate) > today) throw fail(400, `${name}: the manufacture date cannot be in the future`);

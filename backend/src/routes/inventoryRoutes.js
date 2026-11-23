@@ -66,14 +66,9 @@ const godownFields = (body = {}) => {
     if (digits && (digits.length < 6 || digits.length > 10)) return null; // 10 digits at most (Anand, 2026-11-02)
     out.phone = digits;
   }
-  if (body.isCentralStore !== undefined) out.isCentralStore = body.isCentralStore === true;
   return out;
 };
 const BAD_GODOWN = { code: "INVALID_INPUT", message: "Enter the kitchen phone as up to 10 digits, e.g. 9876543210 (a landline without its first 0: 8518234567)." };
-// Only one place is the central store: marking one clears the mark on the others.
-const keepOneCentralStore = async (row) => {
-  if (row?.isCentralStore) await Godown.updateMany({ _id: { $ne: row._id }, isCentralStore: true }, { $set: { isCentralStore: false } });
-};
 
 // Master data › Kitchens: a kitchen's logo, stored like product photos (Cloudinary, or the uploads folder locally).
 const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
@@ -201,7 +196,6 @@ inventoryRoutes.post("/:type", adminOnly, refuseCatalogWrites, asyncRoute(async 
     }
 
     const row = await Model.create(finalData);
-    if (type === "godowns") await keepOneCentralStore(row);
     if (type === "godowns") await logActivity({ actor: req.user, area: "kitchens", action: "kitchen.created", kitchenId: row._id, entityType: "Godown", entityId: row._id, summary: `Added the kitchen ${row.name}` });
     if (type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_added", entityType: "StockGroup", entityId: row._id, summary: `Added the product category ${row.name}` });
     return res.status(201).json(row);
@@ -235,7 +229,6 @@ inventoryRoutes.put(
         updateData,
         { new: true }
       );
-      if (type === "godowns") await keepOneCentralStore(row);
       if (row && type === "godowns") await logActivity({ actor: req.user, area: "kitchens", action: "kitchen.updated", kitchenId: row._id, entityType: "Godown", entityId: row._id, summary: `Changed the details of the kitchen ${row.name}${before?.name && before.name !== row.name ? ` (was ${before.name})` : ""}` });
       if (row && type === "stock-groups") await logActivity({ actor: req.user, area: "settings", action: "settings.group_renamed", entityType: "StockGroup", entityId: row._id, summary: `Renamed the product category ${before?.name || ""} to ${row.name}` });
 

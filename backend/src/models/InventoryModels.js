@@ -25,8 +25,8 @@ const godownSchema = new mongoose.Schema({
   address: { type: String, default: "" },
   inChargeName: { type: String, default: "" },
   phone: { type: String, default: "" },
-  // The central store (where purchases arrive) rather than a school kitchen. At most one godown has it.
-  isCentralStore: { type: Boolean, default: false }
+  // No kitchen is "the central store" any more (Anand, 2026-11-21): the isCentralStore mark was removed. Old documents may still
+  // carry it; nothing reads it. The supplier delivery address lives in Settings › Office contact.
 }, { timestamps: true });
 
 const stockItemSchema = new mongoose.Schema(

@@ -130,7 +130,7 @@ test("expired goods, impossible dates and bad storage are refused with plain mes
   const expired = await receive(order, { items: [riceDetails({ expiryDate: "2020-01-01" })] });
   assert.equal(expired.status, 400);
   assert.equal(expired.body.code, "EXPIRED_GOODS");
-  assert.match(expired.body.message, /call the central store/);
+  assert.match(expired.body.message, /call the office/);
   assert.equal((await receive(order, { items: [riceDetails({ expiryDate: "31/01/2030" })] })).body.message, "Rice: expiry date must be a date like 2026-12-31");
   assert.match((await receive(order, { items: [riceDetails({ mfgDate: "2031-01-01" })] })).body.message, /manufacture date cannot be in the future/);
   assert.match((await receive(order, { items: [riceDetails({ storage: "hot" })] })).body.message, /room, fridge or freezer/);

@@ -52,10 +52,10 @@ const extraKitchens = async (alsoFor, firstGodownId, actor) => {
 
 export const createCollaborativeOrder = async ({ input, actor }) => {
   const kitchen = isKitchenRole(actor.role);
-  // "Approve and send": the central store approves the kitchen's items as it raises the order. Other kitchens
+  // "Approve and send": the office approves the kitchen's items as it raises the order. Other kitchens
   // can still join until the order closes, and their items wait for review as usual.
   const approveNow = input.approve === true;
-  if (approveNow && kitchen) throw fail(403, "Only the central store can approve an order");
+  if (approveNow && kitchen) throw fail(403, "Only the office can approve an order");
   const { settings } = await readOrderingSettings();
   const openedAt = new Date();
   const emergency = input.emergency === true;
@@ -109,7 +109,7 @@ export const editOwnContribution = async ({ orderId, input, actor }) => {
   const mine = order.contributions.find((entry) => String(entry.godownId) === String(actor.godownId));
   if (!mine) throw fail(404, "Your kitchen has not joined this order");
   if (mine.approvedAt) throw fail(409, "Your kitchen's items have been approved and can no longer be changed", "SHARE_APPROVED");
-  if (mine.rejectedAt) throw fail(409, "The central store has closed your kitchen's items on this order", "SHARE_REJECTED");
+  if (mine.rejectedAt) throw fail(409, "The office has closed your kitchen's items on this order", "SHARE_REJECTED");
   mine.items = keepApprovedLines(mine.items, contribution.items);
   Object.assign(mine, { note: contribution.note, userId: actor.sub, updatedAt: contribution.updatedAt, adminChange: null });
   order.events.push(orderEvent(actor, "edited", { godownId: actor.godownId, items: eventItems(liveLines(mine)) }));

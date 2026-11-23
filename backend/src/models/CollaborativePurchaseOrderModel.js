@@ -115,7 +115,7 @@ const collaborativePurchaseOrderSchema = new mongoose.Schema({
   // Other kitchens can join until this time; after it the order counts as closed (see closeExpiredOrders).
   closesAt: { type: Date, default: null },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
-  // Who raised it: a kitchen, or the central store on a kitchen's behalf (createdByGodown is then that kitchen).
+  // Who raised it: a kitchen, or the office on a kitchen's behalf (createdByGodown is then that kitchen).
   // Orders from before this field read as "kitchen".
   source: { type: String, enum: ["kitchen", "admin"], default: "kitchen" },
   createdByGodown: { type: mongoose.Schema.Types.ObjectId, ref: "Godown", required: true },
@@ -144,9 +144,9 @@ const collaborativePurchaseOrderSchema = new mongoose.Schema({
   status: { type: String, enum: ORDER_STATUSES, default: "open" },
   statusChangedAt: { type: Date, default: null },
   statusChangedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-  // Why the central store cancelled the order; kitchens see it on the cancelled order.
+  // Why the office cancelled the order; kitchens see it on the cancelled order.
   cancellationReason: { type: String, trim: true, maxlength: 500, default: "" },
-  // Set when the central store completed an ordered order that never fully arrived: what had not arrived is closed (see
+  // Set when the office completed an ordered order that never fully arrived: what had not arrived is closed (see
   // completeOrder). The order stays "ordered"; every line is then received or closed, so it reads as delivered.
   completedAt: { type: Date, default: null },
   completedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },

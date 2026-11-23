@@ -127,15 +127,30 @@ export const answerIssue = async ({ id, body, actor }) => {
   return { issue: presentIssue(await populated(Issue.findById(id)).lean()), godownId: saved.godownId };
 };
 
-/** The office's WhatsApp number, as "+91…" or "" when none is set (kitchens read it to message the office). */
-export const readOfficeContact = async () => ({ whatsapp: (await OfficeSetting.findById(OFFICE_SETTING_ID).lean())?.whatsapp || "" });
+/**
+ * The office's WhatsApp number, as "+91…" or "" when none is set (kitchens read it to message the office). Admins also get the
+ * delivery address the supplier sheets use; kitchens get the number only.
+ */
+export const readOfficeContact = async ({ admin = false } = {}) => {
+  const doc = await OfficeSetting.findById(OFFICE_SETTING_ID).lean();
+  return admin ? { whatsapp: doc?.whatsapp || "", deliveryAddress: doc?.deliveryAddress || "" } : { whatsapp: doc?.whatsapp || "" };
+};
 
-/** A super admin sets (or clears) the office number. */
+/** A super admin sets (or clears) the office number and/or the delivery address; a field left out stays as it is. */
 export const writeOfficeContact = async ({ body, actor }) => {
-  const whatsapp = normalizePhone(body?.whatsapp);
-  if (whatsapp === null) throw fail(400, "Enter a WhatsApp number, e.g. 98765 43210 (or +country code and number).", "INVALID_PHONE");
-  await OfficeSetting.findOneAndUpdate({ _id: OFFICE_SETTING_ID }, { $set: { whatsapp, updatedBy: actor.sub } }, { upsert: true });
-  return { whatsapp };
+  const set = { updatedBy: actor.sub };
+  if (body?.whatsapp !== undefined) {
+    const whatsapp = normalizePhone(body.whatsapp);
+    if (whatsapp === null) throw fail(400, "Enter a WhatsApp number, e.g. 98765 43210 (or +country code and number).", "INVALID_PHONE");
+    set.whatsapp = whatsapp;
+  }
+  if (body?.deliveryAddress !== undefined) {
+    const address = String(body.deliveryAddress ?? "").trim();
+    if (address.length > 300) throw fail(400, "Keep the delivery address under 300 characters.", "INVALID_INPUT");
+    set.deliveryAddress = address;
+  }
+  const doc = await OfficeSetting.findOneAndUpdate({ _id: OFFICE_SETTING_ID }, { $set: set }, { upsert: true, new: true }).lean();
+  return { whatsapp: doc.whatsapp || "", deliveryAddress: doc.deliveryAddress || "" };
 };
 
 /**

@@ -35,8 +35,20 @@ test("the office number: a kitchen reads it, only the super admin sets it, numbe
   assert.equal(bad.body.code, "INVALID_PHONE");
   assert.equal((await call("put", "admin", "/office-contact", { whatsapp: "9876543210" })).status, 403);
   assert.equal((await call("put", "cook", "/office-contact", { whatsapp: "9876543210" })).status, 403);
-  assert.equal((await call("get", "admin", "/office-contact")).status, 403);
+  // Admins read it too since 2026-11-21 (with the delivery address, for the supplier sheets); they still cannot change it.
+  assert.equal((await call("get", "admin", "/office-contact")).status, 200);
   assert.equal((await call("put", "root", "/office-contact", { whatsapp: "" })).body.whatsapp, "");
+});
+
+test("the delivery address: the super admin sets it, admins read it, kitchens never get it", async () => {
+  await call("put", "root", "/office-contact", { whatsapp: "98765 43210" });
+  const saved = await call("put", "root", "/office-contact", { deliveryAddress: "  Montessori Campus, Kurnool  " });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.deepEqual(saved.body, { whatsapp: "+919876543210", deliveryAddress: "Montessori Campus, Kurnool" }, "the number is kept");
+  assert.deepEqual((await call("get", "admin", "/office-contact")).body, { whatsapp: "+919876543210", deliveryAddress: "Montessori Campus, Kurnool" });
+  assert.deepEqual((await call("get", "cook", "/office-contact")).body, { whatsapp: "+919876543210" });
+  assert.equal((await call("put", "admin", "/office-contact", { deliveryAddress: "X" })).status, 403);
+  assert.equal((await call("put", "root", "/office-contact", { deliveryAddress: "x".repeat(301) })).status, 400);
 });
 
 test("a kitchen records telling the office once, for its own issue only", async () => {

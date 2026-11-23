@@ -48,7 +48,7 @@ export const keepApprovedLines = (currentItems, nextItems) => {
     return !(was && sameAmount(was, line));
   });
   if (wanted.some((line) => rejectedProducts.has(productOf(line)))) {
-    throw fail(409, "Items the central store did not approve cannot be asked for again on this order", "LINE_REJECTED");
+    throw fail(409, "Items the office did not approve cannot be asked for again on this order", "LINE_REJECTED");
   }
 
   const approved = currentItems.filter((line) => line.approvedAt);

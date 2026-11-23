@@ -22,7 +22,7 @@ const openFollowUpOrder = async ({ ticket, order: original, shortfall, actor, no
   const [order] = await CollaborativePurchaseOrder.create([{
     orderNo: `CPO-${Date.now()}-${new mongoose.Types.ObjectId().toString().slice(-5).toUpperCase()}`,
     title: original.title ? `Missing items from "${original.title}"` : `Missing ${product?.name || "items"}`,
-    note: `Opened by the central store for the ${shortfall} still missing from ${ticket.orderNo}.`,
+    note: `Opened by the office for the ${shortfall} still missing from ${ticket.orderNo}.`,
     neededBy, emergency: false, closesAt: closesAtFor(now, neededBy, settings),
     createdBy: actor.sub, createdByGodown: ticket.godownId, source: "admin",
     contributions: [{ godownId: ticket.godownId, userId: actor.sub, items: [{ stockItemId: ticket.stockItemId, qtyBaseUnit: shortfall }], addedAt: now, updatedAt: now }],
