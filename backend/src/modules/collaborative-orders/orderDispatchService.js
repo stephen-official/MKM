@@ -17,6 +17,8 @@ export const dispatchCollaborativeOrder = async ({ orderId, input, actor }) => {
   // Sending opens once the prices are approved (Anand, 2026-11-20). Orders that were already being sent before then carry on.
   const started = order.contributions.some((share) => share.items.some((line) => isSent(line, share)));
   if (!order.pricesApprovedAt && !started) throw fail(409, "Approve the prices on Purchasing › Bought before sending", "PRICES_NOT_APPROVED");
+  // Then check what arrived from the suppliers (Distribution › Yet to receive, 2026-11-21).
+  if (!order.arrivalCheckedAt && !started) throw fail(409, "Check what arrived on Distribution › Yet to receive before sending", "ARRIVAL_NOT_CHECKED");
 
   const shares = godownId
     ? order.contributions.filter((entry) => String(entry.godownId) === String(godownId))

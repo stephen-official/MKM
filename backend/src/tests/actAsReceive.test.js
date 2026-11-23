@@ -8,7 +8,7 @@ import { GodownStock } from "../models/FlowModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 import { DeliveryTicket } from "../models/DeliveryTicketModel.js";
 import { Supplier } from "../models/SupplierModel.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // A super admin receives a delivery for a kitchen through the kitchen's own receiving code (Store › Orders).
 let app;
@@ -31,7 +31,7 @@ beforeEach(async () => {
   const order = (await call(ctx.cookA, "post", "/").send({ neededIn: "1w", items: [{ stockItemId: rice._id, qtyBaseUnit: 10 }] })).body;
   await call(ctx.admin, "post", `/${order._id}/approve`).send({});
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: supplier._id });
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: kitchenA._id });
   ctx.order = order;
 });

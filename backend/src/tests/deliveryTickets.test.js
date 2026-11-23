@@ -10,7 +10,7 @@ import { StockBatch } from "../models/StockBatchModel.js";
 import { Supplier } from "../models/SupplierModel.js";
 import { DeliveryTicket } from "../models/DeliveryTicketModel.js";
 import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // Phase 3: a kitchen raises a problem with one item while receiving; the item waits for the admin.
 let app;
@@ -35,7 +35,7 @@ beforeEach(async () => {
   const order = (await call(ctx.cookA, "post", "/").send({ neededIn: "1w", items: [{ stockItemId: rice._id, qtyBaseUnit: 100 }, { stockItemId: dal._id, qtyBaseUnit: 20 }] })).body;
   await call(ctx.admin, "post", `/${order._id}/approve`).send({});
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: supplier._id });
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: kitchenA._id });
   ctx.order = order;
 });
@@ -118,7 +118,7 @@ test("problem quantities stay attached to their own pack line", async () => {
   ] })).body;
   await call(ctx.admin, "post", `/${order._id}/approve`).send({});
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.kitchenA._id });
 
   const ambiguous = await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [
@@ -249,7 +249,7 @@ test("follow-up order is named after the kitchen's own order title", async () =>
   const order = (await call(ctx.cookA, "post", "/").send({ title: "B — Short delivery", neededIn: "1w", items: [{ stockItemId: ctx.rice._id, qtyBaseUnit: 50 }] })).body;
   await call(ctx.admin, "post", `/${order._id}/approve`).send({});
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.kitchenA._id });
   const res = await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [
     { stockItemId: ctx.rice._id, photos: { goods: photos.goods }, expiryDate: "2030-01-31", problem: { reason: "short", receivedQtyBaseUnit: 30, note: "20 kg missing" } },

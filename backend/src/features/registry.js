@@ -127,6 +127,7 @@ export const ROUTE_RULES = Object.freeze([
   feature("PATCH", "/api/procurement/collaborative-purchase-orders/:id/purchase", ["purchase-orders"], "mutation"),
   feature("PATCH", "/api/procurement/collaborative-purchase-orders/:id/prices", ["purchase-orders"], "mutation"),
   feature("POST", "/api/procurement/collaborative-purchase-orders/:id/prices/approve", ["purchase-orders"], "mutation"),
+  feature("POST", "/api/procurement/collaborative-purchase-orders/:id/arrival", ["purchase-orders"], "mutation"),
 
   // --- delivery problems kitchens raise while receiving shared orders ---
   feature("GET", "/api/delivery-tickets", ["purchase-orders"], "read"),

@@ -15,6 +15,7 @@ import {
 } from "../modules/collaborative-orders/orderReviewService.js";
 import { dispatchCollaborativeOrder } from "../modules/collaborative-orders/orderDispatchService.js";
 import { approveOrderPrices, saveOrderPrices } from "../modules/collaborative-orders/orderPriceService.js";
+import { checkOrderArrival } from "../modules/collaborative-orders/orderArrivalService.js";
 import { receiveCollaborativeOrder } from "../modules/collaborative-orders/orderReceivingService.js";
 import { updateOrderPurchaseDetails } from "../modules/collaborative-orders/orderPurchaseService.js";
 import { changeOrderClosingTime, closeExpiredOrders, completeOrder, transitionOrderStatus } from "../modules/collaborative-orders/orderLifecycleService.js";
@@ -211,6 +212,13 @@ collaborativePurchaseOrderRoutes.patch("/:id/prices", authorize(["super_admin"])
 /** Approving copies each price to the product in Master data and opens sending to the kitchens. */
 collaborativePurchaseOrderRoutes.post("/:id/prices/approve", authorize(["super_admin"]), route(async (req, res) => {
     const order = await approveOrderPrices({ orderId: req.params.id, actor: req.user });
+    notifyKitchens("orders");
+    return res.json(presentOrder(await getOrderDetails(order._id), req.user));
+}));
+
+/** Admin: what arrived from the suppliers (Distribution › Yet to receive); short items are split between the kitchens. */
+collaborativePurchaseOrderRoutes.post("/:id/arrival", adminOnly, route(async (req, res) => {
+    const order = await checkOrderArrival({ orderId: req.params.id, input: req.body, actor: req.user });
     notifyKitchens("orders");
     return res.json(presentOrder(await getOrderDetails(order._id), req.user));
 }));

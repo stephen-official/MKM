@@ -8,7 +8,7 @@ import { Supplier } from "../models/SupplierModel.js";
 import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
 import { GodownStock } from "../models/FlowModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 let app;
 let ctx;
@@ -158,7 +158,7 @@ test("an edit based on an older copy of the order cannot wipe out an approval", 
   assert.ok(fresh.contributions[0].items[0].approvedAt);
 });
 
-const dispatch = async (godownId, actor = ctx.admin) => { await pricesApproved(ctx.order._id); return call(actor, "post", `/${ctx.order._id}/dispatch`).send({ godownId }); };
+const dispatch = async (godownId, actor = ctx.admin) => { await readyToSend(ctx.order._id); return call(actor, "post", `/${ctx.order._id}/dispatch`).send({ godownId }); };
 const placeOrder = async () => {
   await approve();
   await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
@@ -257,7 +257,7 @@ test("the product ledger Excel download includes the received share", async () =
   assert.ok(cells.some((row) => row.includes(ctx.order.orderNo) && row.includes("10")), "a row for the received order with 10 in");
 });
 
-const dispatchBody = async (body) => { await pricesApproved(ctx.order._id); return call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send(body); };
+const dispatchBody = async (body) => { await readyToSend(ctx.order._id); return call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send(body); };
 const lineOf = (body, kitchen, product) => share(body, kitchen).items.find((line) => line.stockItemId.name === product.name);
 const riceAndDalOrdered = async () => {
   await editA([line(ctx.rice, 10), line(ctx.dal, 4)]);
@@ -376,7 +376,7 @@ test("dispatching the loose line leaves the pack line to follow", async () => {
   const atta = await attaWithBag();
   assert.equal((await approve()).status, 200);
   await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
-  await pricesApproved(ctx.order._id);
+  await readyToSend(ctx.order._id);
   const sent = await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({ godownId: ctx.kitchenA._id, items: [{ stockItemId: atta._id, packId: "base" }] });
   assert.equal(sent.status, 200, JSON.stringify(sent.body));
   assert.ok(attaLines(sent.body).find((item) => !item.packId).dispatchedAt);

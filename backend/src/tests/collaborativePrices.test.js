@@ -43,6 +43,8 @@ beforeEach(async () => {
 const call = (actor, method, path) => request(app)[method](`/api/procurement/collaborative-purchase-orders${path}`).set("Authorization", `Bearer ${actor.token}`);
 const prices = (actor, list) => call(actor, "patch", `/${ctx.order._id}/prices`).send({ prices: list });
 const approve = (actor) => call(actor, "post", `/${ctx.order._id}/prices/approve`).send({});
+// Everything arrived (Distribution › Yet to receive), so sending opens.
+const allArrived = () => call(ctx.admin, "post", `/${ctx.order._id}/arrival`).send({ items: [{ stockItemId: ctx.rice._id, receivedQtyBaseUnit: 60 }, { stockItemId: ctx.dal._id, receivedQtyBaseUnit: 4 }] });
 
 test("sending waits for approved prices; approving needs every row priced and updates Master data", async () => {
   const early = await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({});
@@ -70,6 +72,8 @@ test("sending waits for approved prices; approving needs every row priced and up
 
   // Approved prices are final, and sending opens.
   assert.equal((await prices(ctx.owner, [{ stockItemId: ctx.dal._id, price: 90 }])).body.code, "PRICES_APPROVED");
+  assert.equal((await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({})).body.code, "ARRIVAL_NOT_CHECKED");
+  assert.equal((await allArrived()).status, 200);
   assert.equal((await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({})).status, 200);
 });
 
@@ -78,7 +82,11 @@ test("kitchens never see the prices, and received batches carry the order's pric
   assert.equal((await approve(ctx.owner)).status, 200);
   const seen = (await call(ctx.cookA, "get", `/${ctx.order._id}`)).body;
   assert.equal(seen.prices, undefined);
+  assert.ok(!seen.events.some((event) => /^Prices /.test(event.note || "")), "no price entries in the kitchen's history");
+  const office = (await call(ctx.admin, "get", `/${ctx.order._id}`)).body;
+  assert.ok(office.events.some((event) => event.note === "Prices approved"));
 
+  await allArrived();
   await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({});
   const photos = { goods: "https://x/g.jpg", label: "https://x/l.jpg" };
   const received = await call(ctx.cookA, "post", `/${ctx.order._id}/receive`).send({ items: [

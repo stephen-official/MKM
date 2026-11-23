@@ -5,7 +5,7 @@ import { clearDb, startDb, stopDb, syncAllIndexes } from "./helpers/db.js";
 import { createGodown, createUser } from "./helpers/auth.js";
 import { StockGroup, StockItem, Unit } from "../models/InventoryModels.js";
 import { Supplier } from "../models/SupplierModel.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // Supplier and invoice number on a shared order: set by the admin, shown read-only to kitchens.
 let app;
@@ -165,7 +165,7 @@ test("a product can come from a different supplier than the order; kitchens see 
   assert.equal(seen.supplier.name, "Sri Lakshmi Traders");
   assert.deepEqual(seen.supplierByProduct.map((e) => [String(e.stockItemId), e.supplierId.name, e.supplierId.fssaiLicence]), [[String(dal._id), "Venkat Oils", "22222222222222"]]);
 
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.cookA.user.godownId });
   const photos = { goods: "https://x/g.jpg", label: "https://x/l.jpg" };
   const received = await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [

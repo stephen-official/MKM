@@ -131,6 +131,11 @@ const collaborativePurchaseOrderSchema = new mongoose.Schema({
   prices: { type: [{ _id: false, stockItemId: { type: mongoose.Schema.Types.ObjectId, ref: "StockItem", required: true }, price: { type: Number, required: true, min: 0.01 } }], default: [] },
   pricesApprovedAt: { type: Date, default: null },
   pricesApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+  // What arrived from the suppliers (Anand, 2026-11-21), checked on Distribution › Yet to receive before anything is sent: one
+  // row per item in its base unit. Short items were split between the kitchens (their lines say so); extra is only noted here.
+  arrivals: { type: [{ _id: false, stockItemId: { type: mongoose.Schema.Types.ObjectId, ref: "StockItem", required: true }, orderedQtyBaseUnit: { type: Number, required: true }, receivedQtyBaseUnit: { type: Number, required: true, min: 0 } }], default: [] },
+  arrivalCheckedAt: { type: Date, default: null },
+  arrivalCheckedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   // A combined order may be split across vendors: a product bought elsewhere than the order's supplier.
   supplierByProduct: { type: [{ _id: false, stockItemId: { type: mongoose.Schema.Types.ObjectId, ref: "StockItem", required: true }, supplierId: { type: mongoose.Schema.Types.ObjectId, ref: "Supplier", required: true } }], default: [] },
   // Expiry the admin read off a bulk buy, one per product (YYYY-MM-DD). Kitchens see it pre-filled when

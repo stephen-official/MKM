@@ -6,7 +6,7 @@ import { createGodown, createUser } from "./helpers/auth.js";
 import { StockGroup, StockItem, Unit } from "../models/InventoryModels.js";
 import { Supplier } from "../models/SupplierModel.js";
 import { GodownStock } from "../models/FlowModels.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // Admin-raised orders, and rejecting lines, kitchens' shares or the whole order with a reason.
 
@@ -203,7 +203,7 @@ test("approve all leaves rejected lines rejected, and they are never dispatched 
   assert.ok(lineOf(approved.body, ctx.kitchenA, ctx.rice).approvedAt);
 
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   const sent = await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.kitchenA._id });
   assert.equal(sent.status, 200, JSON.stringify(sent.body));
   assert.equal(lineOf(sent.body, ctx.kitchenA, ctx.dal).dispatchedAt, null, "a rejected line is not sent");

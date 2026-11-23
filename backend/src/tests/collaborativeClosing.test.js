@@ -9,7 +9,7 @@ import { GodownStock } from "../models/FlowModels.js";
 import { DeliveryTicket } from "../models/DeliveryTicketModel.js";
 import { CollaborativePurchaseOrder } from "../models/CollaborativePurchaseOrderModel.js";
 import { Supplier } from "../models/SupplierModel.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // "Mark complete" and "cancel after ordering": what has not arrived is closed with a reason, what arrived stays in stock.
 let app;
@@ -45,7 +45,7 @@ const placed = async () => {
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
   return order;
 };
-const sendRice = async (order) => { await pricesApproved(order._id); return call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.kitchenA._id, items: [{ stockItemId: ctx.rice._id }] }); };
+const sendRice = async (order) => { await readyToSend(order._id); return call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.kitchenA._id, items: [{ stockItemId: ctx.rice._id }] }); };
 const receiveRice = (order) => call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [{ stockItemId: ctx.rice._id, photos, expiryDate: "2030-01-31", lotNumber: "B-1", storage: "room" }] });
 /** Rice sent and received; the dal was never sent, so it is what is owed. */
 const riceArrived = async () => { const order = await placed(); await sendRice(order); assert.equal((await receiveRice(order)).status, 200); return order; };
@@ -65,7 +65,7 @@ test("mark complete closes what never arrived, keeps what did, and reads as deli
   const actions = done.body.events.map((e) => e.action);
   assert.ok(actions.includes("lines_closed") && actions.includes("completed"));
   // Nothing is left to send or receive, and it cannot be completed or cancelled again.
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   assert.equal((await call(ctx.admin, "post", `/${order._id}/dispatch`).send({})).status, 409);
   assert.equal((await call(ctx.admin, "post", `/${order._id}/complete`).send({})).body.code, "NOT_ORDERED");
   assert.equal((await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "cancelled", reason: "Changed mind" })).body.code, "ALREADY_COMPLETED");
@@ -85,7 +85,7 @@ test("mark complete is refused while a line is on the way, while a problem is op
   assert.equal((await call(ctx.admin, "post", `/${order._id}/complete`).send({})).body.code, "PROBLEMS_OPEN");
   await DeliveryTicket.deleteMany({});
   // Everything sent and received: nothing is owed.
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({});
   await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [{ stockItemId: ctx.dal._id, photos, expiryDate: "2030-01-31", storage: "room" }] });
   assert.equal((await call(ctx.admin, "post", `/${order._id}/complete`).send({})).body.code, "NOTHING_OWED");
@@ -118,7 +118,7 @@ test("cancel after ordering is refused for a line on the way or when everything 
   await sendRice(order);
   assert.equal((await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "cancelled", reason: "x" })).body.code, "LINES_ON_THE_WAY");
   await receiveRice(order);
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({});
   await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [{ stockItemId: ctx.dal._id, photos, expiryDate: "2030-01-31", storage: "room" }] });
   assert.equal((await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "cancelled", reason: "x" })).body.code, "NOTHING_OWED");

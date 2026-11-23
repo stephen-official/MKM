@@ -7,7 +7,7 @@ import { StockGroup, StockItem, Unit } from "../models/InventoryModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 import { Supplier } from "../models/SupplierModel.js";
 import { cloudinaryConfigured } from "../stock/photoStorage.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // Kitchen receiving photos. Tests run without Cloudinary keys, so files land under backend/uploads/receipts.
 let app;
@@ -72,7 +72,7 @@ test("non-images, oversized files and an empty form are refused with plain messa
 test("the uploaded URLs are accepted by receive end to end", async () => {
   await call(ctx.admin, "post", `/${ctx.order._id}/approve`).send({});
   await call(ctx.admin, "patch", `/${ctx.order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
-  await pricesApproved(ctx.order._id);
+  await readyToSend(ctx.order._id);
   await call(ctx.admin, "post", `/${ctx.order._id}/dispatch`).send({ godownId: ctx.cookA.user.godownId });
   const goods = (await upload(ctx.cookA)).body.url;
   const label = (await upload(ctx.cookA, jpeg(), "label.png", "image/png")).body.url;

@@ -8,7 +8,7 @@ import { GodownStock } from "../models/FlowModels.js";
 import { StockBatch } from "../models/StockBatchModel.js";
 import { Supplier } from "../models/SupplierModel.js";
 import { businessDateOf } from "../executive/params.js";
-import { pricesApproved } from "./helpers/prices.js";
+import { readyToSend } from "./helpers/prices.js";
 
 // Phase 2: a kitchen receives a delivery with photos, expiry, batch and storage details per product.
 let app;
@@ -41,7 +41,7 @@ const dispatched = async (items) => {
   const order = (await call(ctx.cookA, "post", "/").send({ neededIn: "1w", items })).body;
   await call(ctx.admin, "post", `/${order._id}/approve`).send({});
   await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "ordered", supplierId: ctx.supplier._id });
-  await pricesApproved(order._id);
+  await readyToSend(order._id);
   await call(ctx.admin, "post", `/${order._id}/dispatch`).send({ godownId: ctx.kitchenA._id });
   return order;
 };
