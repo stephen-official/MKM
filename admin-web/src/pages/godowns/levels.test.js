@@ -68,9 +68,9 @@ describe("pivotLevels", () => {
     expect(out[0].cells.size).toBe(2);
     expect(pivotLevels(rows, { filter: "archived" }).map((p) => p.name)).toEqual(["Old"]);
   });
-  it("puts the central store first, then kitchens A to Z", () => {
+  it("lists kitchens A to Z, an old central store mark included", () => {
     const names = pivotKitchens([{ name: "B" }, { name: "Store", isCentralStore: true }, { name: "A" }]).map((g) => g.name);
-    expect(names).toEqual(["Store", "A", "B"]);
+    expect(names).toEqual(["A", "B", "Store"]);
   });
 });
 

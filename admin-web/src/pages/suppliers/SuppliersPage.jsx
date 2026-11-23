@@ -135,7 +135,7 @@ export function SuppliersPage() {
 
   return (
     <div className="products-shell">
-      <PageHeader title="Suppliers" subtitle="Who the central store buys from. Kitchens see the supplier's name and FSSAI licence on every delivery."
+      <PageHeader title="Suppliers" subtitle="Who the office buys from. Kitchens see the supplier's name and FSSAI licence on every delivery."
         actions={(
           <>
             <TableExport iconOnly name="Suppliers" columns={EXPORT_COLUMNS} rows={list} disabled={list.length === 0}

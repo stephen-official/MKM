@@ -55,11 +55,11 @@ export const expiryFromChip = (key, todayKey) => {
   return date.toISOString().slice(0, 10);
 };
 
-/** The expiry the central store set for this product on the order (bulk buys), as YYYY-MM-DD, or "". */
+/** The expiry the office set for this product on the order (bulk buys), as YYYY-MM-DD, or "". */
 export const adminExpiryFor = (order, line) =>
   (order?.expiryByProduct || []).find((entry) => idOf(entry.stockItemId) === productIdOf(line))?.expiryDate || "";
 
-/** A blank form; pass the central store's expiry to start from it. */
+/** A blank form; pass the office's expiry to start from it. */
 export const emptyReceipt = (expiryDate = "") => ({ photos: { goods: "", label: "" }, expiryDate, mfgDate: "", lotNumber: "", storage: "room", problem: null });
 /** A blank problem report, shown when "Problem with this item?" is tapped. */
 export const emptyProblem = () => ({ reason: "", receivedQty: "", note: "", voiceNoteUrl: "" });

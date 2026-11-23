@@ -180,8 +180,8 @@ function ItemCard({ order, kitchenId, line, form, today, onChange }) {
         <Chips label={`Expiry for ${product.name}`} options={EXPIRY_CHIPS} value={chip} onPick={(key) => onChange({ expiryDate: expiryFromChip(key, today) })} />
         <DateField value={form.expiryDate} min={today} aria-label={`Expiry date for ${product.name}`} placeholder="Or pick the date from the label" onChange={(event) => onChange({ expiryDate: event.target.value })} />
         {adminExpiry && (form.expiryDate === adminExpiry
-          ? <small className="rv-note">Set by the central store. Change it if the label says otherwise.</small>
-          : <button type="button" className="rv-revert" onClick={() => onChange({ expiryDate: adminExpiry })}><RotateCcw size={13} aria-hidden="true" /> Central store said {adminExpiry} — use that</button>)}
+          ? <small className="rv-note">Set by the office. Change it if the label says otherwise.</small>
+          : <button type="button" className="rv-revert" onClick={() => onChange({ expiryDate: adminExpiry })}><RotateCcw size={13} aria-hidden="true" /> The office said {adminExpiry} — use that</button>)}
       </div>
       <div className="rv-field">
         <span className="rv-label">Storage</span>

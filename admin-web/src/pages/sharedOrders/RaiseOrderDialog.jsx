@@ -11,7 +11,7 @@ const EMERGENCY = "emergency";
 const blankRow = () => ({ key: Math.random().toString(36).slice(2), productId: "", qty: "", packId: "base" });
 
 /**
- * The central store raises a shared order for one kitchen. "Save for review" leaves the kitchen's items waiting for
+ * The office raises a shared order for one kitchen. "Save for review" leaves the kitchen's items waiting for
  * approval like any kitchen request; "Approve and send" approves them at once. Either way other kitchens can still
  * join until the order closes, and stock only moves when the kitchen receives the delivery.
  */

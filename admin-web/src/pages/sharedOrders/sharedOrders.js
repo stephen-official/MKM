@@ -98,7 +98,7 @@ export const lineLabel = (line) => {
   return line?.packId ? `${qty(line.packQuantity)} × ${line.packName} (${base})` : base;
 };
 
-/** Who raised the order: the central store on a kitchen's behalf, or the kitchen itself (orders from before this was recorded). */
+/** Who raised the order: the office on a kitchen's behalf, or the kitchen itself (orders from before this was recorded). */
 export const sourceLabel = (order) => (order?.source === "admin" ? "Raised by admin" : "Requested by kitchen");
 
 const packsOf = (product) => (product?.soldInPacks ? (product.packs || []).filter((pack) => Number(pack.size) > 0) : []);

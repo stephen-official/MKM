@@ -5,7 +5,7 @@ import { Button, Modal } from "./ui/index.jsx";
 
 /* "Which kitchen is this for?", asked when a job for one kitchen is started while every kitchen is shown
    (HungerHunt's SchoolRequiredPrompt). Mounted once, in the layout. A second ask while one is open replaces it, and
-   backing out resolves null so the job does nothing. One button per kitchen; the central store is listed too. */
+   backing out resolves null so the job does nothing. One button per kitchen. */
 export function KitchenRequiredPrompt() {
   const [open, setOpen] = useState(false);
   const [kitchens, setKitchens] = useState(null);
@@ -46,7 +46,7 @@ export function KitchenRequiredPrompt() {
       <div style={{ display: "grid", gap: 8 }}>
         {!kitchens ? <p style={{ margin: 0, color: "var(--muted)" }}>Loading kitchens…</p>
           : kitchens.length === 0 ? <p style={{ margin: 0, color: "var(--muted)" }}>No kitchens could be loaded.</p>
-          : kitchens.map((row) => <Button key={row._id} onClick={() => settle(String(row._id))}>{row.isCentralStore ? `${row.name} (central store)` : row.name}</Button>)}
+          : kitchens.map((row) => <Button key={row._id} onClick={() => settle(String(row._id))}>{row.name}</Button>)}
       </div>
     </Modal>
   );

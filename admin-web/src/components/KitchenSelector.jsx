@@ -24,7 +24,7 @@ export function KitchenSelector() {
   }, [isSuperAdmin]);
 
   const options = useMemo(
-    () => (kitchens || []).map((row) => ({ id: String(row._id), label: row.isCentralStore ? `${row.name} (central store)` : row.name }))
+    () => (kitchens || []).map((row) => ({ id: String(row._id), label: row.name }))
       .sort((a, b) => a.label.localeCompare(b.label)),
     [kitchens]
   );

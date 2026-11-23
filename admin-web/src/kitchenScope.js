@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { isSuperAdmin } from "./roles.js";
 
-/* "View as kitchen": which kitchen (or the central store) a super admin is looking at.
+/* "View as kitchen": which kitchen a super admin is looking at.
    Copied from HungerHunt's schoolContext.js. The pick is remembered per browser and travels on every request as
    X-Kitchen-Id (api.js adds it). Absent or "all" means every kitchen. The server reads the header for a super admin
    only, so sending it is never a permission: this file just keeps other accounts from sending a choice they cannot make.

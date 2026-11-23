@@ -14,7 +14,6 @@ export function KitchenDetails({ kitchen, userCount, onChanged, confirm }) {
   const { showToast } = useToast();
   const fileRef = useRef(null);
   const [editing, setEditing] = useState(false);
-  // The central store is marked once and stays (Anand, 2026-11-02), so it is shown but not edited here.
   const detailsOf = (k) => ({ name: k.name, address: k.address || "", inChargeName: k.inChargeName || "", phone: k.phone || "" });
   const [details, setDetails] = useState(() => detailsOf(kitchen));
   const name = details.name;
@@ -109,12 +108,10 @@ export function KitchenDetails({ kitchen, userCount, onChanged, confirm }) {
               </span>
             </div>
           </div>
-          {!kitchen.isCentralStore && (
-            <DangerZone title="Delete this kitchen" action="Delete kitchen" onAction={remove} disabled={saving}
-              blockedBecause={userCount > 0 ? `${userCount} ${userCount === 1 ? "person is" : "people are"} assigned here. Move them to another kitchen first (the pencil next to each person below); a kitchen with users cannot be deleted.` : ""}>
-              Only a kitchen with no users, stock, usage, orders or requests can be deleted. This cannot be undone.
-            </DangerZone>
-          )}
+          <DangerZone title="Delete this kitchen" action="Delete kitchen" onAction={remove} disabled={saving}
+            blockedBecause={userCount > 0 ? `${userCount} ${userCount === 1 ? "person is" : "people are"} assigned here. Move them to another kitchen first (the pencil next to each person below); a kitchen with users cannot be deleted.` : ""}>
+            Only a kitchen with no users, stock, usage, orders or requests can be deleted. This cannot be undone.
+          </DangerZone>
           <div className="kp-form-actions">
             <button type="button" className="kg-chip kp-icon kp-chip--cancel" disabled={saving} onClick={cancel} aria-label="Cancel" title="Cancel"><X size={18} aria-hidden="true" /></button>
             <button type="submit" className="kg-chip kp-icon kp-chip--save" disabled={saving || !name.trim()} aria-label="Save" title="Save"><Check size={18} aria-hidden="true" /></button>
@@ -122,7 +119,6 @@ export function KitchenDetails({ kitchen, userCount, onChanged, confirm }) {
         </form>
       ) : (
         <dl className="kp-facts">
-          <div><dt>Type</dt><dd>{kitchen.isCentralStore ? "Central store" : "School kitchen"}</dd></div>
           <div><dt>In charge</dt><dd>{kitchen.inChargeName || <span className="kp-muted">Not given</span>}</dd></div>
           <div><dt>Phone</dt><dd>{kitchen.phone ? <a className="kp-link" href={`tel:${kitchen.phone}`}>{kitchen.phone}</a> : <span className="kp-muted">Not given</span>}</dd></div>
           <div><dt>Address</dt><dd className="kp-wrap">{kitchen.address || <span className="kp-muted">Not given</span>}</dd></div>

@@ -19,7 +19,7 @@ const money = (value) => `₹${Number(value || 0).toLocaleString("en-IN", { maxi
 const day = (value) => (value ? new Date(value).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: BUSINESS_TZ }) : "");
 const None = ({ children = "—" }) => <span className="levels-none">{children}</span>;
 
-/** All kitchens: one line per kitchen (central store first), the ones that do not hold the product say so. */
+/** All kitchens: one line per kitchen (A to Z), the ones that do not hold the product say so. */
 export function KitchenBreakdown({ entry, kitchens, expiry, valueOf }) {
   const unit = entry.product?.unitId?.symbol || "";
   return (

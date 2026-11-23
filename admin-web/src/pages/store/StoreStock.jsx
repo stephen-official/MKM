@@ -17,7 +17,7 @@ const STOCK_FACETS = { group: (row) => row.stockItemId?.stockGroupId?.name || "G
 const HEALTH = { out: { label: "Out", variant: "alert" }, low: { label: "Low", variant: "warn" }, ok: { label: "In stock", variant: "success" } };
 const FILTER_LABELS = { all: "", low: "Low", out: "Out", expiring: "Use first" };
 
-/* Store › Stock. What the chosen kitchen (or the central store) holds, in the kitchen app's plain words.
+/* Store › Stock. What the chosen kitchen holds, in the kitchen app's plain words.
    Both reads come back narrowed by the server for the kitchen picked in the side menu; under "All kitchens" every
    kitchen is listed and a Kitchen column tells them apart. Read-only: nothing here changes stock. */
 export const StoreStock = () => {

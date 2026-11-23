@@ -93,9 +93,8 @@ export const batchesFor = (batches = [], row) => batches
   .sort((a, b) => (a.expiryDate ? new Date(a.expiryDate).getTime() : Infinity) - (b.expiryDate ? new Date(b.expiryDate).getTime() : Infinity)
     || new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime());
 
-/** Kitchens as columns: the central store first, then A to Z. */
-export const pivotKitchens = (godowns = []) => [...godowns].sort((a, b) =>
-  Number(Boolean(b.isCentralStore)) - Number(Boolean(a.isCentralStore)) || String(a.name || "").localeCompare(String(b.name || "")));
+/** Kitchens as columns, A to Z (no kitchen comes first since the central store mark went, 2026-11-21). */
+export const pivotKitchens = (godowns = []) => [...godowns].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
 
 /**
  * The "All kitchens" side-by-side shape: one row per product, a cell per kitchen that holds it, and the combined amount.

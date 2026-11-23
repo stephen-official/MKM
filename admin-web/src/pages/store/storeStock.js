@@ -1,4 +1,4 @@
-// Pure helpers behind Store › Stock: a kitchen-app-style list of what a kitchen (or the central store) holds.
+// Pure helpers behind Store › Stock: a kitchen-app-style list of what a kitchen holds.
 import { DEFAULT_EXPIRY_WINDOW, daysLeft } from "../godowns/expiring.js";
 import { todayInBusinessTz } from "../../businessTime.js";
 

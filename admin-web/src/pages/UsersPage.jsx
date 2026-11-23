@@ -176,7 +176,7 @@ export function UsersPage() {
         <button type="button" className="kp-card__head" aria-expanded={expanded} aria-controls={`users-${c.id}`} onClick={() => toggle(c.id)}>
           <span className="kp-mark" aria-hidden="true">{c.kitchen ? (c.kitchen.logoUrl ? <img src={c.kitchen.logoUrl} alt="" /> : initial(c.name)) : <Shield size={20} />}</span>
           <span className="kp-card__title">
-            <strong>{c.name}{c.kitchen?.isCentralStore && <span className="kg-pill kg-pill--low kp-store-pill">Central store</span>}</strong>
+            <strong>{c.name}</strong>
             <small><Users size={12} aria-hidden="true" /> {c.all.length === 0 ? "No users yet" : `${plural(c.all.length, "user", "users")}${off ? ` · ${off} switched off` : ""}`}</small>
           </span>
           <ChevronDown size={20} className="kp-card__chevron" aria-hidden="true" />

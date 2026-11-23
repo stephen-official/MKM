@@ -65,7 +65,7 @@ export const WORKSPACE_NAV = [
     ]
   },
   {
-    // Follows the kitchen picked in the side menu (or the central store); Home, Orders and History come later.
+    // Follows the kitchen picked in the side menu; Home, Orders and History come later.
     label: "Store", path: "/store", icon: Store, section: "Workspace",
     tabs: [
       { label: "Home", slug: "home", route: "/store-home", feature: "godowns" },

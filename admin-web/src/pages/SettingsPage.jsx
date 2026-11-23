@@ -21,7 +21,7 @@ const TABS = [
   { value: "ordering", label: "Ordering rules", icon: <Clock size={14} />,
     hint: "The timings behind shared kitchen orders: when kitchens can say they need something, and how long other kitchens can join an order." },
   { value: "office", label: "Office contact", icon: <MessageCircle size={14} />,
-    hint: "The WhatsApp number kitchens message when they tell the office about a problem. It is used by the “Tell the office on WhatsApp” button in the kitchen app." }
+    hint: "The WhatsApp number kitchens message when they tell the office about a problem (the “Tell the office on WhatsApp” button in the kitchen app), and the address suppliers deliver to, printed on every supplier sheet." }
 ];
 const plural = (n, word) => (n === 1 ? `1 ${word}` : `${n} ${word}s`);
 const usedBy = (n) => (n ? `used by ${plural(n, "product")}` : "not used yet");
