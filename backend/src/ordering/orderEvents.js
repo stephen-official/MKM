@@ -30,5 +30,7 @@ export const eventItems = (lines) => lines.map((line) => ({
 export const visibleEvents = (events, viewer) => {
   const all = events || [];
   if (!isKitchenRole(viewer?.role)) return all;
-  return all.filter((event) => !event.godownId || String(event.godownId?._id || event.godownId) === String(viewer.godownId));
+  // Kitchens never see prices (2026-11-20), so "Prices updated" / "Prices approved" stay on the admin side.
+  return all.filter((event) => (!event.godownId || String(event.godownId?._id || event.godownId) === String(viewer.godownId))
+    && !(event.action === "purchase_updated" && /^Prices /.test(event.note || "")));
 };
