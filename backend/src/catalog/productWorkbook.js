@@ -51,7 +51,9 @@ export const PRODUCT_COLUMNS = [
   { key: "soldInPacks", header: "Ordered in packs", note: "Yes if the store buys it in packs, e.g. bags.", width: 12, list: "yesNo" },
   { key: "pack1:name", header: "Pack name", note: "Pick a pack name, or type a new one.", width: 14, list: "packs", open: true },
   { key: "pack1:size", header: "Pack size", note: "How much one pack holds, in the product's unit.", width: 10, number: true },
-  { key: "archived", header: "Archived", note: "Super-admin only. Yes hides it from kitchens.", width: 10, list: "yesNo" }
+  { key: "archived", header: "Archived", note: "Super-admin only. Yes hides it from kitchens.", width: 10, list: "yesNo" },
+  // Last and optional (2026-11-23), so files downloaded before it still upload.
+  { key: "nameTe", header: "Telugu name", note: "Optional. The name in Telugu, used in Telugu WhatsApp messages.", width: 24, optional: true }
 ];
 const COLUMN_INDEX = Object.fromEntries(PRODUCT_COLUMNS.map((column, index) => [column.key, index + 1]));
 const HEADERS = PRODUCT_COLUMNS.map((column) => column.header);
@@ -104,14 +106,18 @@ export const rowToProduct = (row) => {
     // No prices in the file: they change often and are set in the app by a super-admin.
     soldInPacks: isYes(get("soldInPacks")),
     packs,
-    archived: isYes(get("archived"))
+    archived: isYes(get("archived")),
+    nameTe: cell(get("nameTe")) || undefined // blank keeps the Telugu name
   };
 };
 
 /** True when the row has nothing in it (the notes row and empty rows are skipped). */
 export const isBlankRow = (row) => PRODUCT_COLUMNS.every((_, index) => cell(row.getCell(index + 1).value) === "");
 /** The headings must match exactly: an older layout is refused instead of read into the wrong fields. */
-export const headersMatch = (sheet) => PRODUCT_COLUMNS.every((column, index) => [column.header, ...(column.aliases || [])].includes(cell(sheet.getRow(1).getCell(index + 1).value)));
+export const headersMatch = (sheet) => PRODUCT_COLUMNS.every((column, index) => {
+  const text = cell(sheet.getRow(1).getCell(index + 1).value);
+  return (column.optional && text === "") || [column.header, ...(column.aliases || [])].includes(text);
+});
 /** Row 2 is the notes row when it still carries the notes; someone may have deleted it. */
 export const isNotesRow = (row) => cell(row.getCell(COLUMN_INDEX.name).value) === PRODUCT_COLUMNS[COLUMN_INDEX.name - 1].note;
 export const DATA_FIRST_ROW = FIRST_ROW;
@@ -123,7 +129,7 @@ const productCells = (p) => {
     itemType: labelOf("itemType", p.itemType || "stock"), kind: labelOf("kind", p.kind), form: labelOf("form", p.form),
     vegMark: labelOf("vegMark", p.vegMark), storage: labelOf("storage", p.storage),
     defaultThreshold: p.defaultThreshold ?? "", brand: p.brand || "", imageUrl: p.imageUrl || "",
-    soldInPacks: p.soldInPacks ? "Yes" : "No", archived: p.archived ? "Yes" : "No"
+    soldInPacks: p.soldInPacks ? "Yes" : "No", archived: p.archived ? "Yes" : "No", nameTe: p.nameTe || ""
   };
   ALLERGEN_COLUMNS.forEach(([code]) => { values[`allergen:${code}`] = (p.allergens || []).includes(code) ? "Yes" : ""; });
   for (let i = 0; i < PACK_SLOTS; i += 1) {

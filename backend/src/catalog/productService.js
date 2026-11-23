@@ -72,6 +72,10 @@ export const buildProductUpdate = async (body, { canPrice, existing = null, user
   if (!Number.isFinite(threshold) || threshold < 0) errors.defaultThreshold = "Enter a low-stock level of zero or more.";
   else update.defaultThreshold = threshold;
 
+  // The Telugu name (2026-11-23): optional, for Telugu WhatsApp messages.
+  const nameTe = String(body.nameTe ?? existing?.nameTe ?? "").trim();
+  if (nameTe.length > 120) errors.nameTe = "Keep the Telugu name under 120 characters.";
+  update.nameTe = nameTe;
   const brand = String(body.brand ?? existing?.brand ?? "").trim();
   if (brand.length > 80) errors.brand = "Keep the brand under 80 characters.";
   update.brand = brand;
@@ -216,6 +220,7 @@ export const serializeProduct = (doc, holding = new Map()) => {
   return {
     _id: doc._id,
     name: doc.name,
+    nameTe: doc.nameTe || "",
     imageUrl: doc.imageUrl || "",
     brand: doc.brand || "",
     noBrand: Boolean(doc.noBrand),

@@ -12,10 +12,10 @@ const populateOrderSummary = (query) => query
   .populate("contributions.items.ticketId", "status reason receivedQtyBaseUnit resolution.acceptedQtyBaseUnit resolution.reorderShortfall raisedAt")
   .populate("contributions.userId", "name")
   .populate("contributions.godownId", "name")
-  .populate({ path: "contributions.adminChange.before.stockItemId", select: "name unitId", populate: { path: "unitId", select: "symbol" } })
+  .populate({ path: "contributions.adminChange.before.stockItemId", select: "name nameTe unitId", populate: { path: "unitId", select: "symbol" } })
   .populate({
     path: "contributions.items.stockItemId",
-    select: "name imageUrl unitId stockGroupId brand productCode soldInPacks packs expiryRequired",
+    select: "name nameTe imageUrl unitId stockGroupId brand productCode soldInPacks packs expiryRequired",
     populate: [{ path: "unitId", select: "name symbol" }, { path: "stockGroupId", select: "name" }],
   });
 
@@ -23,7 +23,7 @@ const populateOrderSummary = (query) => query
 export const populateOrderDetails = (query) => populateOrderSummary(query)
   .populate("events.actorId", "name")
   .populate("events.godownId", "name")
-  .populate({ path: "events.items.stockItemId", select: "name unitId", populate: { path: "unitId", select: "symbol" } });
+  .populate({ path: "events.items.stockItemId", select: "name nameTe unitId", populate: { path: "unitId", select: "symbol" } });
 
 export const requireOrderById = async (id) => {
   if (!mongoose.isValidObjectId(id)) throw fail(404, "Collaborative purchase order not found");

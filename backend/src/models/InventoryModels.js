@@ -91,6 +91,8 @@ const stockItemSchema = new mongoose.Schema(
     size: { type: Number, required: true },
     price: { type: Number, default: null }
   }],
+  // The name in Telugu (Anand, 2026-11-23): used in Telugu WhatsApp messages; blank = the English name is used.
+  nameTe: { type: String, trim: true, maxlength: 120, default: "" },
   archived: { type: Boolean, default: false },
   archivedAt: { type: Date, default: null },
   archivedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }
