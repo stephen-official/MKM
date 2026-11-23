@@ -47,7 +47,7 @@ export const newPack = () => ({ key: `new-${Math.random().toString(36).slice(2)}
 const asText = (value) => (value === null || value === undefined ? "" : String(value));
 
 export const emptyProductForm = () => ({
-  name: "", imageUrl: "", itemType: "stock", stockGroupId: "", unitId: "", brand: "", noBrand: false, productCode: "",
+  name: "", nameTe: "", imageUrl: "", itemType: "stock", stockGroupId: "", unitId: "", brand: "", noBrand: false, productCode: "",
   pricePerUnit: "", defaultThreshold: "0", expiryRequired: true,
   // Food safety (FSSAI): kind must be chosen; the rest applies to food only.
   kind: "", form: "", vegMark: "", allergens: [], storage: "",
@@ -57,6 +57,7 @@ export const emptyProductForm = () => ({
 /** Form state from a product the API returned (or a kitchen's product request when approving one). */
 export const formFromProduct = (product, { units = [] } = {}) => ({
   name: product.name || "",
+  nameTe: product.nameTe || "",
   imageUrl: product.imageUrl || "",
   itemType: product.itemType || "stock",
   stockGroupId: product.group?._id || "",
@@ -124,6 +125,7 @@ export const validateProductForm = (form, { canPrice }) => {
 /** The request body. Prices are only sent by a super-admin, so an admin's save never trips the price rule. */
 export const payloadFromForm = (form, { canPrice }) => ({
   name: form.name.trim(),
+  nameTe: (form.nameTe || "").trim(),
   imageUrl: form.imageUrl,
   itemType: form.itemType,
   stockGroupId: form.stockGroupId,

@@ -226,6 +226,12 @@ export function ProductForm({ title, initial, units, groups, onGroupsChanged, ca
                     Product code: <code>{form.productCode || codeFromName(form.name)}</code>{!form.productCode && " (made from the name when you save)"}
                   </small>
                 </Field>
+                {/* Optional (Anand, 2026-11-23): Telugu WhatsApp messages use it; blank = the English name. */}
+                <Field label="Telugu name (optional)" className="product-form__wide">
+                  <input value={form.nameTe || ""} onChange={(e) => set({ nameTe: e.target.value })} maxLength={120} lang="te" placeholder="e.g. బియ్యం" />
+                  {error("nameTe")}
+                  <small className="product-form__hint">Used in Telugu WhatsApp messages. Blank uses the English name.</small>
+                </Field>
                 {/* A div, not Field's <label>: the picker holds several buttons. */}
                 <div className="field">
                   <span className="field__label">Product Category</span>
