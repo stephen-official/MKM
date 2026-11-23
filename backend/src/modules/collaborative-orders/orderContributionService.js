@@ -28,6 +28,28 @@ const openingKitchen = async (input, actor) => {
   return godownId;
 };
 
+/**
+ * More kitchens on a new order the office starts (Anand, 2026-11-21): `alsoFor` = [{ godownId, items }], each an active kitchen,
+ * not the first one and not repeated, with products a kitchen may order. Kitchens cannot use it.
+ */
+const extraKitchens = async (alsoFor, firstGodownId, actor) => {
+  if (alsoFor === undefined || alsoFor === null) return [];
+  if (!Array.isArray(alsoFor)) throw fail(400, "alsoFor must be a list of { godownId, items }");
+  const seen = new Set([String(firstGodownId)]);
+  const out = [];
+  for (const entry of alsoFor) {
+    const godownId = String(entry?.godownId || "");
+    if (!mongoose.isValidObjectId(godownId) || !(await Godown.exists({ _id: godownId, active: { $ne: false } }))) throw fail(400, "Choose the kitchens this order is for");
+    if (seen.has(godownId)) throw fail(400, "Each kitchen can be on the order once");
+    seen.add(godownId);
+    await assertKitchenCanUse({ role: "user" }, Array.isArray(entry.items) ? entry.items.map((item) => item?.stockItemId) : []);
+    const contribution = contributionFrom({ items: entry.items }, actor, godownId);
+    contribution.addedAt = contribution.updatedAt;
+    out.push(contribution);
+  }
+  return out;
+};
+
 export const createCollaborativeOrder = async ({ input, actor }) => {
   const kitchen = isKitchenRole(actor.role);
   // "Approve and send": the central store approves the kitchen's items as it raises the order. Other kitchens
@@ -42,21 +64,22 @@ export const createCollaborativeOrder = async ({ input, actor }) => {
   const godownId = await openingKitchen(input, actor);
   const contribution = contributionFrom(input, actor, godownId);
   contribution.addedAt = contribution.updatedAt;
+  if (kitchen && input.alsoFor !== undefined) throw fail(403, "Only the office can start an order for several kitchens");
+  const others = await extraKitchens(input.alsoFor, godownId, actor);
   if (approveNow) {
     const stamp = { approvedAt: openedAt, approvedBy: actor.sub };
-    contribution.items.forEach((line) => Object.assign(line, stamp));
-    Object.assign(contribution, stamp);
+    [contribution, ...others].forEach((share) => { share.items.forEach((line) => Object.assign(line, stamp)); Object.assign(share, stamp); });
   }
   return CollaborativePurchaseOrder.create({
     source: kitchen ? "kitchen" : "admin",
     orderNo: `CPO-${Date.now()}-${new mongoose.Types.ObjectId().toString().slice(-5).toUpperCase()}`,
     title: text(input.title, 120, "Title"), note: text(input.orderNote, 1000, "Order note"), neededBy, emergency,
     closesAt: closesAtFor(openedAt, neededBy, settings), createdBy: actor.sub, createdByGodown: godownId,
-    contributions: [contribution],
-    events: [
-      orderEvent(actor, "raised", { godownId, items: eventItems(contribution.items), toStatus: "open" }),
-      ...(approveNow ? [orderEvent(actor, "approved", { godownId, items: eventItems(contribution.items) })] : []),
-    ],
+    contributions: [contribution, ...others],
+    events: [contribution, ...others].flatMap((share, index) => [
+      orderEvent(actor, "raised", { godownId: share.godownId, items: eventItems(share.items), ...(index === 0 ? { toStatus: "open" } : {}) }),
+      ...(approveNow ? [orderEvent(actor, "approved", { godownId: share.godownId, items: eventItems(share.items) })] : []),
+    ]),
   });
 };
 

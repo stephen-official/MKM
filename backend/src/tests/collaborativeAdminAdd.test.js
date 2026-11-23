@@ -103,3 +103,21 @@ test("only a super-admin can add, and only while the order waits for approval or
   assert.equal(late.status, 409);
   assert.equal(late.body.code, "ORDER_CLOSED");
 });
+
+test("the office starts one order for several kitchens, each with its own items; kitchens cannot", async () => {
+  const body = {
+    neededIn: "1w", godownId: ctx.kitchenA._id, items: [{ stockItemId: ctx.rice._id, qtyBaseUnit: 10 }],
+    alsoFor: [{ godownId: ctx.kitchenB._id, items: [{ stockItemId: ctx.dal._id, qtyBaseUnit: 3 }] }, { godownId: ctx.kitchenC._id, items: [{ stockItemId: ctx.oil._id, qtyBaseUnit: 1 }] }],
+  };
+  const made = await call(ctx.admin, "post", "/").send(body);
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual(made.body.contributions.map((share) => [share.godownId.name, share.items[0].stockItemId.name]), [["Kitchen A", "Rice"], ["Kitchen B", "Dal"], ["Kitchen C", "Oil"]]);
+  assert.equal(made.body.status, "open");
+  // Each kitchen sees the order as its own, with "raised for your kitchen" in its history.
+  const seenB = (await call(ctx.cookB, "get", `/${made.body._id}`)).body;
+  assert.ok(seenB.events.some((e) => e.action === "raised" && String(e.godownId?._id || e.godownId) === String(ctx.kitchenB._id)));
+
+  assert.equal((await call(ctx.admin, "post", "/").send({ ...body, alsoFor: [{ godownId: ctx.kitchenA._id, items: body.items }] })).status, 400, "a kitchen once");
+  assert.equal((await call(ctx.admin, "post", "/").send({ ...body, alsoFor: [{ godownId: ctx.kitchenB._id, items: [] }] })).status, 400, "items needed");
+  assert.equal((await call(ctx.cookA, "post", "/").send({ ...body, godownId: undefined })).status, 403, "kitchens cannot");
+});
