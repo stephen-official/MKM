@@ -9,9 +9,11 @@ test("waLink: digits only, message encoded", () => {
 
 test("officeMessage: kitchen, issue number and reason, then what was written", () => {
   const issue = { number: 12, kind: "message", category: "Question", note: "When does the rice arrive?" };
-  assert.equal(officeMessage({ kitchen: "Junior Kitchen", issue }), "Hello, this is Junior Kitchen. I sent a message in the MKM app (Issue #12: Question). When does the rice arrive?");
-  const repair = { number: 3, kind: "equipment", category: "Fridge or freezer", equipmentName: "Walk-in fridge", note: "It stopped cooling." };
-  assert.match(officeMessage({ kitchen: "Main Kitchen", issue: repair }), /repair request in the MKM app \(Issue #3: Fridge or freezer · Walk-in fridge\)/);
+  // Anand's wording (K01, 2026-11-21), English and Telugu.
+  assert.equal(officeMessage({ kitchen: "Junior Kitchen", issue }), "Hello, Junior Kitchen here:\n📝 Sent a message in the app\n• #12: Question\n💬 When does the rice arrive?");
+  assert.equal(officeMessage({ kitchen: "Junior Kitchen", issue }, "te"), "హలో, Junior Kitchen నుండి:\n📝 యాప్‌లో మెసేజ్ పంపాను\n• #12: Question\n💬 When does the rice arrive?");
+  const repair = { number: 3, kind: "equipment", category: "Fridge or freezer", equipmentName: "Walk-in fridge", note: "" };
+  assert.equal(officeMessage({ kitchen: "Main Kitchen", issue: repair }), "Hello, Main Kitchen here:\n📝 Sent a repair request in the app\n• #3: Fridge or freezer · Walk-in fridge");
   const long = officeMessage({ kitchen: "K", issue: { ...issue, note: "x".repeat(400) } });
   assert.ok(long.endsWith("…"));
   assert.ok(long.length < 400);

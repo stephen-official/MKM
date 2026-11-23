@@ -25,3 +25,7 @@
 .kis-wa { justify-self: start; margin-top: 6px; min-height: 36px; padding: 0 12px; font-size: 13px; }
 .kis-wa:disabled { opacity: .55; }
 .kis-sent { margin-top: 6px; color: var(--st-routine-fg); font-size: 12.5px; }
+/* The WhatsApp message language (2026-11-21): Telugu or English, remembered on this phone. */
+.kis-lang { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; color: var(--muted-2, #6b7385); font-size: 13px; }
+.kis-lang__option { min-height: 34px; padding: 0 14px; font-size: 13px; }
+.kis-lang__option.is-picked { color: #fff; background: var(--blue, #3f6cb0); }

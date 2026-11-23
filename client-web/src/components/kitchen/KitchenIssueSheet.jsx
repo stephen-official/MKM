@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { useKitchenChanges } from "../../liveUpdates";
 import Select from "../ui/Select";
 import { CATEGORIES, ISSUE_KINDS, NOTE_MAX, addLine, emptyIssue, issueErrors, issuePayload, issueStatus, removeLine, stockChoices } from "../../features/kitchen/issues";
-import { canTellOffice, officeMessage, sentLine, waLink } from "../../features/kitchen/whatsapp";
+import { canTellOffice, messageLanguage, officeMessage, saveMessageLanguage, sentLine, waLink } from "../../features/kitchen/whatsapp";
 import "./ProductRequestSheet.css";
 import "./KitchenIssueSheet.css";
 
@@ -50,6 +50,8 @@ export default function KitchenIssueSheet({ items = [], kitchenName = "", onClos
   const [history, setHistory] = useState(null);
   const [office, setOffice] = useState(null); // the office's WhatsApp number ("" when not set yet), null while loading
   const [texting, setTexting] = useState("");
+  const [language, setLanguage] = useState(messageLanguage); // the WhatsApp message's language, Telugu until changed
+  const pickLanguage = (value) => { setLanguage(value); saveMessageLanguage(value); };
   const choices = useMemo(() => stockChoices(items), [items]);
 
   const loadHistory = useCallback(() => api.get("/issues/me").then(({ data }) => setHistory(data)).catch(() => setHistory((previous) => previous || [])), []);
@@ -91,7 +93,7 @@ export default function KitchenIssueSheet({ items = [], kitchenName = "", onClos
     const win = window.open("", "_blank");
     try {
       await api.post(`/issues/${issue._id}/whatsapp`, { stage: "raised" });
-      const url = waLink(office, officeMessage({ kitchen: kitchenName, issue }));
+      const url = waLink(office, officeMessage({ kitchen: kitchenName, issue }, language));
       if (win) { win.opener = null; win.location.href = url; } else window.location.assign(url);
     } catch (error) {
       if (win) win.close();
@@ -186,6 +188,15 @@ export default function KitchenIssueSheet({ items = [], kitchenName = "", onClos
 
           <section className="kpr-history" aria-labelledby="issue-history">
             <div className="kpr-history__head"><h3 id="issue-history">Your messages</h3>{Array.isArray(history) && history.length > 0 && <span>{history.length}</span>}</div>
+            {/* The language "Tell the office on WhatsApp" writes in (Anand, 2026-11-21), remembered on this phone. */}
+            <div className="kis-lang" role="group" aria-label="WhatsApp message language">
+              <span>WhatsApp in</span>
+              {[{ value: "te", label: "తెలుగు" }, { value: "en", label: "English" }].map((option) => (
+                <button key={option.value} type="button" className={`kg-chip kis-lang__option${language === option.value ? " is-picked" : ""}`} aria-pressed={language === option.value} onClick={() => pickLanguage(option.value)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
             {history === null ? <p className="kg-glass kpr-empty">Loading…</p> : history.length === 0 ? (
               <p className="kg-glass kpr-empty">Nothing sent yet.</p>
             ) : (
