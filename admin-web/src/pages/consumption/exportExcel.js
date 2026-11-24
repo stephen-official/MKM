@@ -1,5 +1,7 @@
 import XLSX from "xlsx-js-style";
 import { getGroupName, recordDateKey } from "./helpers.js";
+import { deliverToText } from "../../tableExport.js";
+import { fetchDeliveryAddress } from "../../deliveryAddress.js";
 
 const FIXED_GODOWN_ORDER = ["MINDS", "INDUS BOYS", "INDUS GIRLS", "MONTE", "BAKERY", "A-Camp"];
 
@@ -77,7 +79,8 @@ const pushSection = (aoa, title, itemMap, godowns) => {
 const solid = (rgb) => ({ patternType: "solid", fgColor: { rgb } });
 
 /* Single record -> one sheet. */
-export const exportRecord = (record) => {
+export const exportRecord = async (record) => {
+  const deliverTo = deliverToText(await fetchDeliveryAddress()); // the saved delivery address, above the table
   const rows = (record.items || []).map((item) => ({
     "Stock Item": item.stockItemId?.name || "N/A",
     "Category": getGroupName(item),
@@ -90,12 +93,15 @@ export const exportRecord = (record) => {
     Godown: record.godownId?.name
   }));
   const workbook = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Usage Report");
+  const sheet = XLSX.utils.json_to_sheet(rows, { origin: deliverTo ? "A3" : "A1" });
+  if (deliverTo) XLSX.utils.sheet_add_aoa(sheet, [[deliverTo]], { origin: "A1" });
+  XLSX.utils.book_append_sheet(workbook, sheet, "Usage Report");
   XLSX.writeFile(workbook, `Usage_${record.userId?.name || "Report"}_${Date.now()}.xlsx`);
 };
 
 /* All filtered records -> consolidated section + one section per date. */
-export const exportAllRecords = (records, inventoryItems, fromDate, toDate) => {
+export const exportAllRecords = async (records, inventoryItems, fromDate, toDate) => {
+  const deliverTo = deliverToText(await fetchDeliveryAddress()); // the saved delivery address, under the title
   const godowns = getOrderedGodowns(records.map((r) => r.godownId?.name || "General"));
 
   const byDate = {};
@@ -104,7 +110,7 @@ export const exportAllRecords = (records, inventoryItems, fromDate, toDate) => {
     (byDate[key] = byDate[key] || []).push(r);
   });
 
-  const aoa = [["MONTESSORI USAGE REPORT"], []];
+  const aoa = [["MONTESSORI USAGE REPORT"], ...(deliverTo ? [[deliverTo]] : []), []];
 
   let consolidatedTitle = "CONSOLIDATED";
   if (fromDate || toDate) consolidatedTitle += ` (${fromDate || ""} to ${toDate || ""})`;

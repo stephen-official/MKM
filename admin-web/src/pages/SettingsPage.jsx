@@ -20,8 +20,8 @@ const TABS = [
     hint: "How products are sorted in the kitchen's stock list and in reports. “Other” is always there. A category can be removed only when no product is in it." },
   { value: "ordering", label: "Ordering rules", icon: <Clock size={14} />,
     hint: "The timings behind shared kitchen orders: when kitchens can say they need something, and how long other kitchens can join an order." },
-  { value: "office", label: "Office contact", icon: <MessageCircle size={14} />,
-    hint: "The WhatsApp number kitchens message when they tell the office about a problem (the “Tell the office on WhatsApp” button in the kitchen app), and the address suppliers deliver to, printed on every supplier sheet." }
+  { value: "office", label: "Office contact & address", icon: <MessageCircle size={14} />,
+    hint: "The WhatsApp number kitchens message when they tell the office about a problem (the “Tell the office on WhatsApp” button in the kitchen app), and the delivery address, printed at the top of every Excel and PDF export and on every supplier sheet." }
 ];
 const plural = (n, word) => (n === 1 ? `1 ${word}` : `${n} ${word}s`);
 const usedBy = (n) => (n ? `used by ${plural(n, "product")}` : "not used yet");

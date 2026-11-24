@@ -6,6 +6,7 @@ import { useKitchenRefetch } from "../../kitchenScope.js";
 import { Banner, Button, Card, DataTable, DateField, EmptyState, ErrorState, LoadingState, Modal, PageHeader, Tabs } from "../../components/ui/index.jsx";
 import { readBlobError, saveBlob } from "../executive/download.js";
 import { MAX_PDF_ROWS, buildExcelBytes, buildPdfRequest, exportFileName } from "../../tableExport.js";
+import { fetchDeliveryAddress } from "../../deliveryAddress.js";
 import { PERIODS, exportColumns, exportRows, periodRange, rangeLabel, rangeProblem } from "../transactions/transactions.js";
 import { errMsg } from "../shared/format.js";
 import { ALL_TYPE_KEYS, TYPES, kitchensIn, planSentence, planTotals, selectRows, typeCounts } from "./exportPlan.js";
@@ -82,7 +83,8 @@ export function ExportsPage() {
       const now = new Date();
       const spec = { name: "Transactions", columns, rows: lines, filters: fileFilters(), now };
       if (format === "xlsx") {
-        saveBlob(new Blob([buildExcelBytes(spec)], { type: XLSX_MIME }), exportFileName("Transactions", "xlsx", now));
+        const deliveryAddress = await fetchDeliveryAddress(); // the PDF's server reads it itself
+        saveBlob(new Blob([buildExcelBytes({ ...spec, deliveryAddress })], { type: XLSX_MIME }), exportFileName("Transactions", "xlsx", now));
       } else {
         if (pdfTooBig) { showToast(`A PDF holds up to ${MAX_PDF_ROWS.toLocaleString("en-IN")} lines. This has ${lines.length.toLocaleString("en-IN")}. Please use Excel.`, "error"); return; }
         const res = await api.post("/exports/table-pdf", buildPdfRequest(spec), { responseType: "blob", timeout: 60_000 });

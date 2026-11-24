@@ -9,6 +9,8 @@ import {
   Meta, StatusBadge, ErrorState, DateField, Select } from "../components/ui/index.jsx";
 import { useConfirm } from "../components/ui/useConfirm.jsx";
 import TableExport from "../components/TableExport.jsx";
+import { deliverToText } from "../tableExport.js";
+import { fetchDeliveryAddress } from "../deliveryAddress.js";
 import { ListToolbar } from "../components/ListToolbar.jsx";
 import { useListFilters } from "../components/useListFilters.js";
 import { applyMulti, buildChips, facetOptions } from "../components/listFilters.js";
@@ -212,7 +214,7 @@ export const TransferStockPage = () => {
     }
   };
 
-  const handleDownloadAllTransfersExcel = () => {
+  const handleDownloadAllTransfersExcel = async () => {
     if (!processedTransfers.length) return;
     const groupedByDate = {};
     const consolidated = {};
@@ -256,7 +258,8 @@ export const TransferStockPage = () => {
         i + 1, item.name, item.group, item.unit, ...columns.map((g) => item.godowns[g] || 0), item.total
       ]);
 
-    const aoa = [["TRANSFER REPORT"], []];
+    const deliverTo = deliverToText(await fetchDeliveryAddress()); // the saved delivery address, under the title
+    const aoa = [["TRANSFER REPORT"], ...(deliverTo ? [[deliverTo]] : []), []];
     Object.keys(groupedByDate).sort().reverse().forEach((day) => {
       aoa.push([`DATE : ${fmtDate(`${day}T00:00:00`)}`], [], header, ...rowsFor(groupedByDate[day]), [], []);
     });

@@ -41,6 +41,13 @@ export const stampText = (now = new Date()) =>
     timeZone: BUSINESS_TZ, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
   }).format(now)} IST`;
 
+/** "Deliver to: …" for the top of every export (Settings › Office contact), on one line; "" when no address is saved.
+    Keep in step with backend src/exports/deliverTo.js. */
+export const deliverToText = (address) => {
+  const line = String(address ?? "").split("\n").map((part) => part.trim().replace(/,+$/, "").trim()).filter(Boolean).join(", ");
+  return line ? `Deliver to: ${line}` : "";
+};
+
 /** The rows as plain arrays of cells, in column order. */
 export const tableMatrix = (columns, rows) =>
   rows.map((row) => columns.map((c) => cellValue(c.value(row), c.type)));
@@ -54,11 +61,14 @@ const HEADER_STYLE = {
   alignment: { vertical: "center", wrapText: true }
 };
 
-/** The workbook as bytes (an array buffer). Title, exported time, filters, row count, a blank line, then header + rows. */
-export const buildExcelBytes = ({ name, columns, rows, filters = [], now = new Date() }) => {
+/** The workbook as bytes (an array buffer). Title, delivery address (when saved), exported time, filters, row count, a blank
+    line, then header + rows. */
+export const buildExcelBytes = ({ name, columns, rows, filters = [], deliveryAddress = "", now = new Date() }) => {
   const matrix = tableMatrix(columns, rows);
+  const deliverTo = deliverToText(deliveryAddress);
   const intro = [
     [name],
+    ...(deliverTo ? [[deliverTo]] : []),
     [`Exported ${stampText(now)}`],
     [`Filters: ${filtersText(filters)}`],
     [`${rows.length} ${rows.length === 1 ? "row" : "rows"}`],

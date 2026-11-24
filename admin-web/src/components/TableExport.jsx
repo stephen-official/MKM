@@ -6,6 +6,7 @@ import { Button, Modal } from "./ui/index.jsx";
 import { readBlobError, saveBlob } from "../pages/executive/download.js";
 import { useToast } from "../useToast.js";
 import { MAX_PDF_ROWS, activeFilters, buildExcelBytes, buildPdfRequest, exportFileName } from "../tableExport.js";
+import { fetchDeliveryAddress } from "../deliveryAddress.js";
 
 /* The Export button for any list, and the popup it opens: two big choices (Excel, PDF) under the filters the file follows.
    Copied from HungerHunt's TableExport.jsx. A screen describes its table once:
@@ -42,7 +43,8 @@ function ExportDialog({ name, fileName, columns, rows, loadRows, count, filters,
       const now = new Date();
       const spec = { name, columns, rows: all, filters, now };
       if (format.id === "xlsx") {
-        saveBlob(new Blob([buildExcelBytes(spec)], { type: XLSX_MIME }), exportFileName(fileName || name, "xlsx", now));
+        const deliveryAddress = await fetchDeliveryAddress(); // the PDF's server reads it itself
+        saveBlob(new Blob([buildExcelBytes({ ...spec, deliveryAddress })], { type: XLSX_MIME }), exportFileName(fileName || name, "xlsx", now));
       } else {
         if (all.length > MAX_PDF_ROWS) {
           showToast(`A PDF holds up to ${MAX_PDF_ROWS.toLocaleString("en-IN")} rows. This has ${all.length.toLocaleString("en-IN")}. Please use Excel.`, "error");

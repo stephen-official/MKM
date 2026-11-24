@@ -5,7 +5,8 @@ import { Button, ErrorState, Field, LoadingState } from "../../components/ui/ind
 import { formatPhone, isMobile, phoneDigits, phoneInput } from "../kitchens/kitchenUsers.js";
 
 /* Settings › Office contact: the WhatsApp number kitchens message from "Tell the office". One number for the whole office.
-   Also the delivery address the supplier sheets ask suppliers to deliver to (Anand, 2026-11-21: it replaced the Central Store's). */
+   Also the delivery address the supplier sheets ask suppliers to deliver to (Anand, 2026-11-21: it replaced the Central Store's),
+   printed as "Deliver to: …" at the top of every Excel and PDF export (Anand, 2026-11-24). */
 export function OfficeContact() {
   const { showToast } = useToast();
   const [saved, setSaved] = useState(null); // "+91…" or "", null while loading
@@ -64,10 +65,10 @@ export function OfficeContact() {
       <div><Button type="submit" disabled={busy || digits === phoneDigits(saved)}>{busy ? "Saving…" : "Save number"}</Button></div>
     </form>
     <form onSubmit={saveAddress} className="form-grid form-grid--stack" style={{ maxWidth: 420, marginTop: 24 }} noValidate>
-      <Field label="Delivery address for suppliers">
+      <Field label="Delivery address">
         <textarea rows={3} maxLength={300} placeholder="e.g. Montessori Campus, Kurnool" value={address.text} onChange={(e) => setAddress({ ...address, text: e.target.value })} />
       </Field>
-      <p className="page-subtitle" style={{ margin: 0 }}>{address.saved ? "Every supplier sheet asks for delivery here." : "No address yet, so supplier sheets have no delivery address."}</p>
+      <p className="page-subtitle" style={{ margin: 0 }}>{address.saved ? "Printed at the top of every Excel and PDF export, and on every supplier sheet." : "No address yet, so exports and supplier sheets have no delivery address."}</p>
       <div><Button type="submit" disabled={addressBusy || address.text.trim() === address.saved}>{addressBusy ? "Saving…" : "Save address"}</Button></div>
     </form>
     </>

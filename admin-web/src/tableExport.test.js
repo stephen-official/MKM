@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import XLSX from "xlsx-js-style";
-import { activeFilters, buildExcelBytes, buildPdfRequest, cellValue, exportFileName, filtersText, stampText, tableMatrix } from "./tableExport.js";
+import { activeFilters, buildExcelBytes, deliverToText, buildPdfRequest, cellValue, exportFileName, filtersText, stampText, tableMatrix } from "./tableExport.js";
 
 const columns = [
   { label: "Item", value: (r) => r.name },
@@ -52,5 +52,17 @@ describe("tableExport", () => {
     expect(aoa[6]).toEqual(["Rice", 5, 12.5]);
     expect(ws.C7.z).toBe("₹#,##0.00");
     expect(ws["!autofilter"].ref).toBe("A6:C8");
+  });
+  it("prints the delivery address under the title when one is saved, on one line", () => {
+    expect(deliverToText("Montessori Campus,\n  Kurnool ")).toBe("Deliver to: Montessori Campus, Kurnool");
+    expect(deliverToText("Gate 2\nKurnool")).toBe("Deliver to: Gate 2, Kurnool");
+    expect(deliverToText("  ")).toBe("");
+    const bytes = buildExcelBytes({ name: "Stock", columns, rows, deliveryAddress: "Gate 2\nKurnool", now });
+    const ws = XLSX.read(bytes, { type: "array" }).Sheets.Stock;
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    expect(aoa[1][0]).toBe("Deliver to: Gate 2, Kurnool");
+    expect(aoa[2][0]).toBe("Exported 16/11/2026, 14:05 IST");
+    expect(aoa[6]).toEqual(["Item", "Qty", "Cost"]);
+    expect(ws["!autofilter"].ref).toBe("A7:C9");
   });
 });
