@@ -4,15 +4,17 @@ import { CollaborativePurchaseOrder } from "../../models/CollaborativePurchaseOr
 import { Godown } from "../../models/InventoryModels.js";
 import { eventItems, orderEvent } from "../../ordering/orderEvents.js";
 import { fail } from "../../shared/httpErrors.js";
+import { isSuperAdmin } from "../../utils/roles.js";
 import {
   isRejected, keepApprovedLines, lineKey, liveLines, normalizeCollaborativeItems, pickLines, productOf,
 } from "./orderContributionRules.js";
 
-const reviewableOrder = async (orderId, message = "This order can no longer be changed") => {
+// `alsoToBuy`: the super admin's Change items and Remove kitchen also work on an approved order, until it is bought (2026-11-24).
+const reviewableOrder = async (orderId, message = "This order can no longer be changed", { alsoToBuy = false } = {}) => {
   if (!mongoose.isValidObjectId(orderId)) throw fail(404, "Collaborative purchase order not found");
   const order = await CollaborativePurchaseOrder.findById(orderId);
   if (!order) throw fail(404, "Collaborative purchase order not found");
-  if (!["open", "closed"].includes(order.status)) throw fail(409, message, "ORDER_CLOSED");
+  if (!["open", "closed", ...(alsoToBuy ? ["approved"] : [])].includes(order.status)) throw fail(409, message, "ORDER_CLOSED");
   return order;
 };
 
@@ -68,11 +70,46 @@ const changedEventItems = (beforeLines, afterLines) => {
   return changes;
 };
 
+/**
+ * Purchasing › To buy (Anand, 2026-11-24): the super admin rewrites a kitchen's list before the order is bought: quantities up or
+ * down, items removed or added. Every line kept or added is approved (the order already is); removed lines drop off; lines turned
+ * down earlier stay as they were and cannot be asked for again. The kitchen is shown what changed, as in Planning.
+ */
+const replaceToBuyItems = async (order, share, items, actor) => {
+  if (share.rejectedAt) throw fail(409, "This kitchen was removed from the order and can no longer be changed", "SHARE_REJECTED");
+  const rejected = share.items.filter(isRejected);
+  const rejectedByKey = new Map(rejected.map((line) => [lineKey(line), line]));
+  // The editor sends turned-down lines back untouched; those are not new asks.
+  const wanted = items.filter((line) => Number(rejectedByKey.get(lineKey(line))?.qtyBaseUnit) !== Number(line.qtyBaseUnit));
+  const rejectedProducts = new Set(rejected.map(productOf));
+  if (wanted.some((line) => rejectedProducts.has(productOf(line)))) {
+    throw fail(409, "An item turned down for this kitchen cannot be added back on this order", "LINE_REJECTED");
+  }
+  if (wanted.length === 0) throw fail(400, "Keep at least one item; to take the kitchen off the order, remove the kitchen");
+  const current = new Map(liveLines(share).map((line) => [lineKey(line), line]));
+  await assertKitchenCanUse({ role: "user" }, wanted.map(productOf).filter((id) => ![...current.values()].some((line) => productOf(line) === id)));
+  const stamp = { approvedAt: new Date(), approvedBy: actor.sub };
+  const next = wanted.map((line) => {
+    const was = current.get(lineKey(line));
+    return was ? { ...line, approvedAt: was.approvedAt || stamp.approvedAt, approvedBy: was.approvedBy || stamp.approvedBy } : { ...line, ...stamp };
+  });
+  const all = [...next, ...rejected.map((line) => (line.toObject ? line.toObject() : line))];
+  if (sameLines(share.items, all)) return { order, changed: false };
+  const previous = snapshotOf(share.items);
+  share.items = all;
+  share.updatedAt = new Date();
+  noteAdminChange(share, previous, actor);
+  order.events.push(orderEvent(actor, "items_changed", { godownId: share.godownId, items: changedEventItems(previous, share.items) }));
+  await order.save();
+  return { order, changed: true };
+};
+
 export const replaceKitchenItems = async ({ orderId, godownId, input, actor }) => {
   const items = normalizeCollaborativeItems(input.items);
   if (!items) throw fail(400, "Add at least one item with a valid quantity");
-  const order = await reviewableOrder(orderId, "Items can only be changed until the order is approved");
+  const order = await reviewableOrder(orderId, "Items can only be changed until the order is bought", { alsoToBuy: true });
   const share = shareOf(order, godownId);
+  if (order.status === "approved") return replaceToBuyItems(order, share, items, actor);
   if (share.approvedAt) throw fail(409, "This kitchen's items have been approved and can no longer be changed", "SHARE_APPROVED");
   // A rejection is final: an edit would put live items back on the share, and Approve all would then buy them.
   if (share.rejectedAt) throw fail(409, "This kitchen's items have been rejected and can no longer be changed", "SHARE_REJECTED");
@@ -184,6 +221,25 @@ export const approveCollaborativeOrder = async ({ orderId, input, actor }) => {
   return order;
 };
 
+/**
+ * Purchasing › To buy (Anand, 2026-11-24): the super admin takes a whole kitchen off the order before it is bought, with a reason the
+ * kitchen sees. Single items are removed with Change items instead. The last kitchen cannot be removed: cancel the order then.
+ */
+const removeToBuyKitchen = async (order, share, items, stamp, actor) => {
+  if (!isSuperAdmin(actor.role)) throw fail(403, "Only the super admin can remove a kitchen once the order is approved");
+  if (items !== undefined) throw fail(400, "On an approved order, remove single items with Change items");
+  const live = liveLines(share);
+  if (live.length === 0) throw fail(409, "This kitchen has no items left on the order", "NO_ITEMS_TO_REJECT");
+  if (!order.contributions.some((other) => other !== share && liveLines(other).length > 0)) {
+    throw fail(409, "This is the only kitchen left on the order; cancel the order instead", "LAST_KITCHEN");
+  }
+  live.forEach((line) => Object.assign(line, stamp));
+  Object.assign(share, stamp);
+  order.events.push(orderEvent(actor, "rejected", { godownId: share.godownId, items: eventItems(live), note: stamp.rejectionReason }));
+  await order.save();
+  return order;
+};
+
 export const rejectCollaborativeOrderItems = async ({ orderId, input, actor }) => {
   const { godownId, items } = input || {};
   if (!godownId || !mongoose.isValidObjectId(godownId)) throw fail(400, "Choose a kitchen on this order");
@@ -191,11 +247,12 @@ export const rejectCollaborativeOrderItems = async ({ orderId, input, actor }) =
   const reason = String(input.reason || "").trim();
   if (!reason) throw fail(400, "Give a reason the kitchen will see", "REASON_REQUIRED");
   if (reason.length > 500) throw fail(400, "Reason must be 500 characters or fewer");
-  const order = await reviewableOrder(orderId);
+  const order = await reviewableOrder(orderId, "This order can no longer be changed", { alsoToBuy: true });
   const share = shareOf(order, godownId);
   if (share.rejectedAt) throw fail(409, "This kitchen's items have already been rejected", "SHARE_REJECTED");
-  if (share.approvedAt) throw fail(409, "This kitchen's items have been approved", "SHARE_APPROVED");
   const stamp = { rejectedAt: new Date(), rejectedBy: actor.sub, rejectionReason: reason };
+  if (order.status === "approved") return removeToBuyKitchen(order, share, items, stamp, actor);
+  if (share.approvedAt) throw fail(409, "This kitchen's items have been approved", "SHARE_APPROVED");
   if (!items) {
     const rest = share.items.filter((line) => !line.approvedAt && !isRejected(line));
     if (rest.length === 0) throw fail(409, "Every item of this kitchen has already been decided; there is nothing to reject", "NO_ITEMS_TO_REJECT");

@@ -75,7 +75,7 @@ test("changing it back, or the kitchen editing its own items, leaves nothing to 
   assert.equal(shareOf(own.body, ctx.kitchenA).adminChange, null);
 });
 
-test("allowed while open or closed, refused once approved, for approved lines and for products kitchens cannot order", async () => {
+test("allowed while open, closed or approved (To buy, 2026-11-24), refused for approved lines in Planning and for products kitchens cannot order", async () => {
   const order = await openOrder();
   assert.equal((await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "closed" })).status, 200);
   assert.equal((await edit(ctx.owner, order, ctx.kitchenB, [{ stockItemId: ctx.rice._id, qtyBaseUnit: 3 }])).status, 200);
@@ -91,9 +91,9 @@ test("allowed while open or closed, refused once approved, for approved lines an
   assert.equal((await edit(ctx.owner, order, ctx.kitchenA, [{ stockItemId: ctx.rice._id, qtyBaseUnit: 10 }, { stockItemId: ctx.dal._id, qtyBaseUnit: 6 }])).status, 200);
 
   assert.equal((await call(ctx.admin, "post", `/${order._id}/approve`).send({})).status, 200);
-  const late = await edit(ctx.owner, order, ctx.kitchenB, [{ stockItemId: ctx.rice._id, qtyBaseUnit: 1 }]);
-  assert.equal(late.status, 409);
-  assert.equal(late.body.code, "ORDER_CLOSED");
+  // Approved = Purchasing › To buy: the super admin may still change items (refused once bought: collaborativeToBuyEdits.test.js).
+  const toBuy = await edit(ctx.owner, order, ctx.kitchenB, [{ stockItemId: ctx.rice._id, qtyBaseUnit: 1 }]);
+  assert.equal(toBuy.status, 200, JSON.stringify(toBuy.body));
 });
 
 test("only a super-admin may change a kitchen's items, and only for a kitchen on the order", async () => {

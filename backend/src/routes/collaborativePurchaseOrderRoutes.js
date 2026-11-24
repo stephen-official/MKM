@@ -74,8 +74,9 @@ collaborativePurchaseOrderRoutes.delete("/:id/contributions/me", kitchenOnly, ro
 }));
 
 /**
- * Super-admin: replace one kitchen's items until the order is approved (Anand, 2026-11-03). Approved lines stay as they
- * are. The kitchen is shown what changed (adminChange.before → items) until it taps OK.
+ * Super-admin: replace one kitchen's items until the order is bought (Anand, 2026-11-03; To buy 2026-11-24). In Planning approved
+ * lines stay as they are; on To buy every line can change and all stay approved. The kitchen is shown what changed
+ * (adminChange.before → items) until it taps OK.
  */
 collaborativePurchaseOrderRoutes.put("/:id/kitchens/:godownId/items", authorize(["super_admin"]), route(async (req, res) => {
     await closeExpiredOrders();
@@ -124,6 +125,7 @@ collaborativePurchaseOrderRoutes.post("/:id/approve", adminOnly, route(async (re
  * share not yet approved and locks the share; { godownId, items: [{ stockItemId, packId? }] (packId "base" = the loose line only), reason } rejects just
  * those lines. A decision is final: approved lines cannot be rejected nor rejected ones approved, and a kitchen that
  * still needs a rejected item asks for it on a new order. The whole order is cancelled through PATCH /:id/status.
+ * On To buy (approved, 2026-11-24) only the super admin may reject, and only a whole kitchen, never the last one (LAST_KITCHEN).
  */
 collaborativePurchaseOrderRoutes.post("/:id/reject", adminOnly, route(async (req, res) => {
     await closeExpiredOrders();

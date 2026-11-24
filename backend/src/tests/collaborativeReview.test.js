@@ -184,12 +184,11 @@ test("other kitchens do not see a kitchen's rejection reasons", async () => {
   assert.ok(theirs.items.every((item) => item.rejectionReason === undefined));
 });
 
-test("rejecting is only possible while the order is still being reviewed", async () => {
+test("once approved, an admin can no longer reject (only the super admin removes a kitchen on To buy, 2026-11-24)", async () => {
   const order = await kitchenOrder();
   await call(ctx.admin, "post", `/${order._id}/approve`).send({});
   const res = await reject(order, { godownId: ctx.kitchenA._id, reason: "Late" });
-  assert.equal(res.status, 409);
-  assert.equal(res.body.code, "ORDER_CLOSED");
+  assert.equal(res.status, 403);
 });
 
 // ---------- Rejected lines through approval, dispatch and receipt ----------
