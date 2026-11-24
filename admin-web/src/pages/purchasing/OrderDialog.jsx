@@ -411,7 +411,7 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
       ) : editing ? (
         // No cross at the top right while changing items (Anand, 2026-11-20): ✕ Cancel at the bottom goes back to the order.
         <Modal wide title={`Change items · ${editing.godownId?.name || "Kitchen"}`} onClose={() => !busy && setEditing(null)} dismissible={!busy}>
-          <KitchenItemsEditor embedded kitchenName={editing.godownId?.name || "Kitchen"} orderName={orderName(order)} share={editing} products={products} busy={busy}
+          <KitchenItemsEditor embedded toBuy={order.status === "approved"} kitchenName={editing.godownId?.name || "Kitchen"} orderName={orderName(order)} share={editing} products={products} busy={busy}
             onClose={() => setEditing(null)}
             onSave={async (next) => {
               const kitchen = editing.godownId?.name || "The kitchen";
@@ -501,7 +501,10 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
                 const kitchenId = idOf(share.godownId);
                 const kitchen = share.godownId?.name || "Kitchen";
                 const shareStep = shareStage(order, share);
-                const canEditItems = superAdmin && canApprove(order) && !share.approvedAt && !share.rejectedAt;
+                const canEditItems = superAdmin && !share.rejectedAt && (canApprove(order) ? !share.approvedAt : order.status === "approved");
+                // To buy (Anand, 2026-11-24): the super admin takes a whole kitchen off the order, never the last one left.
+                const liveKitchens = order.contributions.filter((other) => !other.rejectedAt && other.items.some((line) => !line.rejectedAt)).length;
+                const canRemoveKitchen = superAdmin && order.status === "approved" && !share.rejectedAt && share.items.some((line) => !line.rejectedAt);
                 return (
                   <div key={share._id || kitchenId} className="kg-row po-share">
                     <div className="po-share__head">
@@ -511,10 +514,16 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
                         {purchasingTab(order) === "distribution" && <> <Badge variant={STAGE_VARIANT[shareStep]}>{shareStep}</Badge></>}
                         {share.adminChange && <small className="po-share__note">Changed by you · kitchen has not looked yet</small>}
                         {share.note && <small className="po-share__note">Note: {share.note}</small>}
-                        {share.rejectedAt && <small className="po-share__note">Rest not approved: {share.rejectionReason}</small>}
+                        {share.rejectedAt && <small className="po-share__note">{share.approvedAt ? "Removed from the order" : "Rest not approved"}: {share.rejectionReason}</small>}
                       </div>
                       <div className="po-actions">
                         {canEditItems && <Icon variant="ghost" icon={Edit3} tip="Change items" disabled={busy} onClick={() => setEditing(share)} />}
+                        {canRemoveKitchen && (
+                          <Icon variant="ghost" icon={Ban} disabled={busy || liveKitchens < 2}
+                            tip={liveKitchens < 2 ? "The only kitchen left: cancel the order instead" : "Remove kitchen"}
+                            onClick={() => askReason("reject", { godownId: kitchenId }, `Remove ${kitchen} from this order?`, "Remove", `${kitchen} removed from the order`,
+                              `${kitchen} will not get any of these items. It sees the reason you give.`)} />
+                        )}
                         {canRejectShare(order, share) && (
                           <Icon variant="ghost" icon={Ban} tip="Reject kitchen" disabled={busy}
                             onClick={() => askReason("reject", { godownId: kitchenId }, `Reject ${kitchen}'s remaining items?`, "Reject", `${kitchen} rejected`)} />

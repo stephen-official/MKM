@@ -12,9 +12,13 @@ import { changeCount, editableLines, linesPayload, linesReady } from "./planning
  * "Change items · <kitchen>" above it), with ✕ Cancel and ✓ Save as round icons centred at the bottom.
  * `adding` (Anand, 2026-11-20, embedded only): starts empty and adds items for a kitchen, approved straight away; `children`
  * (the kitchen picker) sit above the rows, and `canSave` holds Save back until a kitchen is chosen.
+ * `toBuy` (Anand, 2026-11-24, Purchasing › To buy): every item can change though all are approved (they stay approved); items
+ * turned down earlier are left out, as they cannot come back.
  */
-export function KitchenItemsEditor({ kitchenName, orderName, share, products, busy, onSave, onClose, embedded = false, adding = false, canSave = true, children }) {
-  const [rows, setRows] = useState(() => editableLines(share));
+export function KitchenItemsEditor({ kitchenName, orderName, share, products, busy, onSave, onClose, embedded = false, adding = false, toBuy = false, canSave = true, children }) {
+  const [rows, setRows] = useState(() => (toBuy
+    ? editableLines({ ...share, items: (share?.items || []).filter((line) => !line.rejectedAt) }).map((row) => ({ ...row, approved: false }))
+    : editableLines(share)));
   const changes = changeCount(rows);
   const ready = linesReady(rows);
   const keptCount = rows.filter((row) => !row.removed).length;
@@ -25,9 +29,9 @@ export function KitchenItemsEditor({ kitchenName, orderName, share, products, bu
     await onSave(linesPayload(rows));
   };
 
-  let hint = adding ? "Approved straight away. The kitchen sees what you added." : "The kitchen will see these changes.";
+  let hint = adding ? "Approved straight away. The kitchen sees what you added." : toBuy ? "Everything stays approved. The kitchen will see these changes." : "The kitchen will see these changes.";
   if (adding && keptCount === 0) hint = "Search for a product to add it.";
-  else if (keptCount === 0) hint = "A kitchen keeps at least one item. Undo a removal to save.";
+  else if (keptCount === 0) hint = toBuy ? "A kitchen keeps at least one item. To take it off the order, use Remove kitchen." : "A kitchen keeps at least one item. Undo a removal to save.";
   else if (!ready) hint = "Every item needs an amount above 0.";
   else if (changes === 0) hint = "Nothing changed yet.";
 
