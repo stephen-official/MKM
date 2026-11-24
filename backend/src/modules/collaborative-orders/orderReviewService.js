@@ -235,7 +235,8 @@ const removeToBuyKitchen = async (order, share, items, stamp, actor) => {
   }
   live.forEach((line) => Object.assign(line, stamp));
   Object.assign(share, stamp);
-  order.events.push(orderEvent(actor, "rejected", { godownId: share.godownId, items: eventItems(live), note: stamp.rejectionReason }));
+  // fromStatus "approved" tells this removal apart from a Planning rejection (WhatsApp: "taken off the order").
+  order.events.push(orderEvent(actor, "rejected", { godownId: share.godownId, items: eventItems(live), note: stamp.rejectionReason, fromStatus: "approved" }));
   await order.save();
   return order;
 };

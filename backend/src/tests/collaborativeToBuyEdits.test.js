@@ -79,6 +79,8 @@ test("the super admin removes a whole kitchen with a reason, never single items 
   assert.equal(removed.rejectionReason, "Bought locally");
   assert.ok(removed.items.every((line) => line.rejectedAt));
   assert.equal(res.body.status, "approved");
+  const removal = res.body.events.at(-1);
+  assert.deepEqual([removal.action, removal.fromStatus, removal.note], ["rejected", "approved", "Bought locally"]);
   assert.equal((await changeA(ctx.owner, res.body, [{ stockItemId: ctx.rice._id, qtyBaseUnit: 1 }])).status, 200, "the other kitchen can still be changed");
   assert.equal((await call(ctx.owner, "put", `/${order._id}/kitchens/${ctx.kitchenB._id}/items`).send({ items: [{ stockItemId: ctx.rice._id, qtyBaseUnit: 1 }] })).body.code, "SHARE_REJECTED");
   assert.equal((await call(ctx.owner, "post", `/${order._id}/reject`).send({ godownId: ctx.kitchenA._id, reason: "x" })).body.code, "LAST_KITCHEN");
