@@ -217,7 +217,7 @@ describe("order history", () => {
     expect(eventText(event("status_changed", { fromStatus: "open", toStatus: "closed" }))).toBe("Closed the order to new items");
     expect(eventText(event("status_changed", { fromStatus: "approved", toStatus: "ordered", note: "Supplier Sri Lakshmi Traders" }))).toBe("Marked as purchased: Supplier Sri Lakshmi Traders");
     expect(eventText(event("status_changed", { fromStatus: "approved", toStatus: "ordered" }))).toBe("Marked as purchased");
-    expect(eventText(event("status_changed", { fromStatus: "open", toStatus: "cancelled", note: "Supplier closed" }))).toBe("Cancelled the order: Supplier closed");
+    expect(eventText(event("status_changed", { fromStatus: "open", toStatus: "cancelled", note: "Supplier closed" }))).toBe("Rejected the order: Supplier closed", "cancelled while open = rejected in Planning (2026-11-24)");
   });
 
   it("names who did it", () => {
@@ -266,4 +266,10 @@ it("the arrival check and price approval read as themselves in the history", () 
   expect(eventText({ action: "purchase_updated", note: "Checked what arrived (1 item): all came" })).toBe("Checked what arrived: all came");
   expect(eventText({ action: "purchase_updated", note: "Prices approved" })).toBe("Prices approved");
   expect(eventText({ action: "purchase_updated", note: "Invoice INV-7" })).toBe("Purchase details: Invoice INV-7");
+});
+
+it("history says when a kitchen was taken off a To buy order, or an order was rejected in Planning (2026-11-24)", () => {
+  expect(eventText({ action: "rejected", fromStatus: "approved", godownId: { name: "Main" }, note: "Bought locally" })).toBe("Took Main off the order: Bought locally");
+  expect(eventText({ action: "status_changed", toStatus: "cancelled", fromStatus: "open", note: "Not needed" })).toBe("Rejected the order: Not needed");
+  expect(eventText({ action: "status_changed", toStatus: "cancelled", fromStatus: "approved" })).toBe("Cancelled the order");
 });

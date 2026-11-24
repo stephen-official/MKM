@@ -126,3 +126,20 @@ describe("reminder to receive (Distribution › On the way)", () => {
     expect(receiveReminder(shipped, "kC", "te")).toBe('హలో Annex, డెలివరీ రిమైండర్:\n🚚 Annex కి పంపాం\n• పప్పు – 3 కిలో\n\n📲 సరుకులు అందాక, కిచెన్ యాప్‌లో (Orders) "Receive items" నొక్కండి.');
   });
 });
+
+describe("To buy removals and Planning rejections (2026-11-24)", () => {
+  it("a kitchen taken off a To buy order reads as removed, with the reason", () => {
+    const removal = { ...by, action: "rejected", fromStatus: "approved", godownId: main, note: "Bought locally", items: [{ stockItemId: dal, qtyBaseUnit: 4 }] };
+    expect(groupMessage(order, { events: [removal] })).toBe("Hello Main, order update:\n❌ Main taken off the order\n💬 Reason: Bought locally");
+    expect(groupMessage(order, { events: [removal] }, "te")).toBe("హలో Main, ఆర్డర్ అప్‌డేట్:\n❌ Main ని ఆర్డర్ నుండి తీసేశాం\n💬 కారణం: Bought locally");
+  });
+
+  it("an order rejected in Planning reads as rejected; cancelled after approval stays cancelled", () => {
+    const cancel = (fromStatus) => groupMessage(order, { events: [{ ...by, action: "status_changed", toStatus: "cancelled", fromStatus, note: "Not needed" }] });
+    expect(cancel("closed")).toBe("Hello Kitchens, order update:\n🚫 Order rejected\n💬 Reason: Not needed");
+    expect(cancel("open")).toContain("🚫 Order rejected");
+    expect(cancel("approved")).toContain("🚫 Order cancelled");
+    expect(statusWord({ ...order, status: "cancelled", cancelledFrom: "open" })).toBe("Rejected");
+    expect(statusWord({ ...order, status: "cancelled", cancelledFrom: "open" }, "te")).toBe("తిరస్కరించబడింది");
+  });
+});

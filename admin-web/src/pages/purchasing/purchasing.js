@@ -506,14 +506,14 @@ export const updateHint = (event) => {
   const note = String(event?.note || "");
   switch (event?.action) {
     case "approved": return event.godownId ? "Tells the group whose items were approved." : "Tells the group the whole order is approved and ordering is closed.";
-    case "rejected": return "Tells the group what was turned down for a kitchen, and why.";
+    case "rejected": return event.fromStatus === "approved" ? "Tells the group a kitchen was taken off the order, and why." : "Tells the group what was turned down for a kitchen, and why.";
     case "quantity_changed": return note ? "Tells the group a kitchen gets less, and why." : "Tells the group a kitchen's amount was changed.";
     case "items_changed": return "Tells the group what changed in a kitchen's list.";
     case "closing_time_changed": return "Tells the group the new closing time for the order.";
     case "status_changed":
       if (event.toStatus === "closed") return "Tells the group ordering is closed; no more items can be added.";
       if (event.toStatus === "ordered") return "Tells the group the order is bought from the suppliers.";
-      if (event.toStatus === "cancelled") return "Tells the group the order is cancelled, and why.";
+      if (event.toStatus === "cancelled") return ["open", "closed"].includes(event.fromStatus) ? "Tells the group the order was rejected, and why." : "Tells the group the order is cancelled, and why.";
       return "Tells the group where the order stands now.";
     case "dispatched": return "Tells the group these items are on their way to the kitchen.";
     case "completed": return "Tells the group the order is finished, and what did not arrive.";
@@ -533,14 +533,14 @@ export const updatePurpose = (event) => {
   switch (event?.action) {
     case "raised": return "New order for a kitchen";
     case "approved": return event.godownId ? "Approved for a kitchen" : "Whole order approved";
-    case "rejected": return "Not approved for a kitchen";
+    case "rejected": return event.fromStatus === "approved" ? "Kitchen taken off the order" : "Not approved for a kitchen";
     case "quantity_changed": return note ? "Kitchen gets less" : "Amount changed";
     case "items_changed": return "Kitchen's items changed";
     case "closing_time_changed": return "Closing time moved";
     case "status_changed":
       if (event.toStatus === "closed") return "Ordering closed";
       if (event.toStatus === "ordered") return "Order purchased";
-      if (event.toStatus === "cancelled") return "Order cancelled";
+      if (event.toStatus === "cancelled") return ["open", "closed"].includes(event.fromStatus) ? "Order rejected" : "Order cancelled";
       return "Order update";
     case "dispatched": return "Items sent to a kitchen";
     case "completed": return "Order finished";

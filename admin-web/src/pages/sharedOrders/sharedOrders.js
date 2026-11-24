@@ -140,7 +140,7 @@ export const eventText = (event) => {
     case "edited": return `${kitchen} changed its items${items ? `: ${items}` : ""}`;
     case "left": return `${kitchen} left the order`;
     case "approved": return event.godownId ? `Approved ${items || "the items"} for ${kitchen}` : "Approved the whole order";
-    case "rejected": return withNote(`Rejected ${items || "the items"} for ${kitchen}`, event.note);
+    case "rejected": return event.fromStatus === "approved" ? withNote(`Took ${kitchen} off the order`, event.note) : withNote(`Rejected ${items || "the items"} for ${kitchen}`, event.note);
     case "quantity_changed": {
       const item = event.items?.[0];
       return withNote(`Changed ${names([item])} for ${kitchen} from ${amountOf(item?.fromQtyBaseUnit, item)} to ${amountOf(item?.qtyBaseUnit, item)}`, event.note);
@@ -160,6 +160,7 @@ export const eventText = (event) => {
     }
     case "status_changed":
       if (event.actorRole === "system" && event.toStatus === "closed") return "Ordering closed";
+      if (event.toStatus === "cancelled" && ["open", "closed"].includes(event.fromStatus)) return withNote("Rejected the order", event.note);
       return withNote(STATUS_TEXT[event.toStatus] || `Moved from ${event.fromStatus} to ${event.toStatus}`, event.note);
     case "dispatched": return `Dispatched ${items} to ${kitchen}`;
     case "received": return `${kitchen} received ${items}`;

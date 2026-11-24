@@ -37,8 +37,9 @@ export const WORDS = {
     less: (k) => `⚠️ Less for ${k} (supplier sent less)`, notComing: (k) => `❌ Not coming to ${k}`, sent: (k) => `🚚 Sent to ${k}`,
     cancelled: "🚫 Order cancelled", restCancelled: "🚫 Rest of the order cancelled", completed: "✔️ Order closed (some items didn't come)",
     settled: (k) => `✅ Problem sorted for ${k}`,
+    removedKitchen: (k) => `❌ ${k} taken off the order`, rejectedOrder: "🚫 Order rejected",
     remindHello: (who) => `Hello ${who}, delivery reminder:`, remindTap: "📲 When it reaches you, please tap \"Receive items\" in the kitchen app (Orders).",
-    statusWords: { taking: "Taking items", approved: "Approved", bought: "Bought", sending: "Being sent", delivered: "Delivered", cancelled: "Cancelled" },
+    statusWords: { taking: "Taking items", approved: "Approved", bought: "Bought", sending: "Being sent", delivered: "Delivered", cancelled: "Cancelled", rejected: "Rejected" },
     reasons: {},
   },
   te: {
@@ -52,8 +53,9 @@ export const WORDS = {
     less: (k) => `⚠️ ${k} కి తక్కువ వస్తుంది (సప్లయర్ తక్కువ పంపారు)`, notComing: (k) => `❌ ఇవి ${k} కి రావు`, sent: (k) => `🚚 ${k} కి పంపాం`,
     cancelled: "🚫 ఆర్డర్ రద్దు చేశాం", restCancelled: "🚫 మిగిలిన ఆర్డర్ రద్దు చేశాం", completed: "✔️ ఆర్డర్ ముగించాం (కొన్ని సరుకులు రాలేదు)",
     settled: (k) => `✅ ${k} సమస్య పరిష్కరించాం`,
+    removedKitchen: (k) => `❌ ${k} ని ఆర్డర్ నుండి తీసేశాం`, rejectedOrder: "🚫 ఆర్డర్ తిరస్కరించాం",
     remindHello: (who) => `హలో ${who}, డెలివరీ రిమైండర్:`, remindTap: "📲 సరుకులు అందాక, కిచెన్ యాప్‌లో (Orders) \"Receive items\" నొక్కండి.",
-    statusWords: { taking: "ఆర్డర్ తెరిచి ఉంది", approved: "ఆమోదం అయింది", bought: "సరుకులు కొన్నాం", sending: "కిచెన్లకు పంపుతున్నాం", delivered: "కిచెన్లకు అందాయి", cancelled: "రద్దు అయింది" },
+    statusWords: { taking: "ఆర్డర్ తెరిచి ఉంది", approved: "ఆమోదం అయింది", bought: "సరుకులు కొన్నాం", sending: "కిచెన్లకు పంపుతున్నాం", delivered: "కిచెన్లకు అందాయి", cancelled: "రద్దు అయింది", rejected: "తిరస్కరించబడింది" },
     // Reasons the app writes itself, in Telugu (A15); anything typed stays as typed.
     reasons: { "the supplier sent less": "సప్లయర్ తక్కువ పంపారు", "the supplier did not send it": "సప్లయర్ పంపలేదు" },
   },
@@ -69,6 +71,7 @@ export const statusWord = (order, language = "en", now = new Date()) => {
   if (isBought(order) || word === "toReceive") return words.bought;
   if (word === "delivered") return words.delivered;
   if (word === "cancelled") return words.cancelled;
+  if (word === "rejected") return words.rejected;
   return words.sending;
 };
 
@@ -98,6 +101,8 @@ export const updateSection = (event, order, language = "en", { withKitchens = tr
       return { lines: [...w.approvedAll, ...(blocks.length ? ["", blocks.join("\n\n")] : [])], delivery: true };
     }
     case "rejected": {
+      // Taken off a To buy order by the super admin (2026-11-24): the kitchen and the reason, no bullets.
+      if (event.fromStatus === "approved") return { lines: [w.removedKitchen(kitchen), ...(note ? [w.reason(note)] : [])], delivery: false };
       // A whole kitchen turned down: no bullets (its kitchen carries the same rejection time).
       const share = (order?.contributions || []).find((s) => refId(s.godownId) === refId(event.godownId));
       const whole = Boolean(share?.rejectedAt) && Math.abs(new Date(share.rejectedAt) - new Date(event.at)) < 5000;
@@ -118,7 +123,11 @@ export const updateSection = (event, order, language = "en", { withKitchens = tr
     case "status_changed":
       if (event.toStatus === "closed") return { lines: [...w.closed], delivery: true };
       if (event.toStatus === "ordered") return { lines: [w.bought(supplierNames(order) || "the suppliers")], delivery: true };
-      if (event.toStatus === "cancelled") return { lines: [event.fromStatus === "ordered" ? w.restCancelled : w.cancelled, ...(note ? [w.reason(note)] : [])], delivery: false };
+      if (event.toStatus === "cancelled") {
+        // Rejected in Planning (open or waiting for approval) reads as rejected, like Planning › Rejected (2026-11-24).
+        const first = event.fromStatus === "ordered" ? w.restCancelled : ["open", "closed"].includes(event.fromStatus) ? w.rejectedOrder : w.cancelled;
+        return { lines: [first, ...(note ? [w.reason(note)] : [])], delivery: false };
+      }
       return null;
     case "dispatched": return { lines: [w.sent(kitchen), ...bullets(items)], delivery: false };
     case "completed": return { lines: [w.completed, ...(note ? [w.note(note)] : [])], delivery: false };

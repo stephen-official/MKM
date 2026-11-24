@@ -374,3 +374,13 @@ describe("Notify card purpose", () => {
     expect(updatePurpose({ action: "purchase_updated", note: "Checked what arrived: 1 item came short" })).toBe("Items came short");
   });
 });
+
+describe("Notify card words for To buy removals and Planning rejections (2026-11-24)", () => {
+  it("names them for what they are", () => {
+    expect(updatePurpose({ action: "rejected", fromStatus: "approved" })).toBe("Kitchen taken off the order");
+    expect(updatePurpose({ action: "rejected" })).toBe("Not approved for a kitchen");
+    expect(updatePurpose({ action: "status_changed", toStatus: "cancelled", fromStatus: "closed" })).toBe("Order rejected");
+    expect(updatePurpose({ action: "status_changed", toStatus: "cancelled", fromStatus: "approved" })).toBe("Order cancelled");
+    expect(updateHint({ action: "rejected", fromStatus: "approved" })).toBe("Tells the group a kitchen was taken off the order, and why.");
+  });
+});
