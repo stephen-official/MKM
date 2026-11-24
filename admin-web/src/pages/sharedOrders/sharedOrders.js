@@ -101,35 +101,6 @@ export const lineLabel = (line) => {
 /** Who raised the order: the office on a kitchen's behalf, or the kitchen itself (orders from before this was recorded). */
 export const sourceLabel = (order) => (order?.source === "admin" ? "Raised by admin" : "Requested by kitchen");
 
-const packsOf = (product) => (product?.soldInPacks ? (product.packs || []).filter((pack) => Number(pack.size) > 0) : []);
-
-/** The units a product can be ordered in on the "Raise order" form: its base unit, then each of its packs. */
-export const unitChoices = (product) => {
-  const symbol = product?.unit?.symbol || "";
-  return [
-    { value: "base", label: symbol || "unit" },
-    ...packsOf(product).map((pack) => ({ value: String(pack._id), label: symbol ? `${pack.name} (${Number(pack.size)} ${symbol})` : pack.name })),
-  ];
-};
-
-/** The form's rows ({ productId, qty, packId }) → API order lines in the base unit, with the pack snapshot when one is chosen. */
-export const orderItems = (products, rows) => rows.flatMap((row) => {
-  const amount = Number(row.qty);
-  const product = products.find((candidate) => String(candidate._id) === String(row.productId));
-  if (!product || !(amount > 0)) return [];
-  const pack = packsOf(product).find((candidate) => String(candidate._id) === String(row.packId));
-  return pack
-    ? [{ stockItemId: product._id, qtyBaseUnit: amount * Number(pack.size), packId: pack._id, packName: pack.name, packSize: Number(pack.size), packQuantity: amount }]
-    : [{ stockItemId: product._id, qtyBaseUnit: amount }];
-});
-
-/** Every visible form row must name a real product and carry a positive quantity. */
-export const orderRowsReady = (products, rows) => Array.isArray(rows) && rows.length > 0 && rows.every((row) => {
-  const product = products.find((candidate) => String(candidate._id) === String(row.productId));
-  if (!product || !(Number(row.qty) > 0)) return false;
-  return row.packId === "base" || packsOf(product).some((pack) => String(pack._id) === String(row.packId));
-});
-
 /** While the order is being reviewed, the admin can change the quantity of any line that is not rejected (which approves it). */
 export const canAdjustLine = (order, line) => canApprove(order) && !isRejected(line);
 

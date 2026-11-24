@@ -12,7 +12,6 @@ import { kitchenNamesOf, matchesSearch } from "../store/storeOrders.js";
 import { lineLabel } from "../sharedOrders/sharedOrders.js";
 import { allItems, dayText, timeLeft } from "../planning/planning.js";
 import { NewOrderDialog } from "../planning/NewOrderDialog.jsx";
-import { RaiseOrderDialog } from "../sharedOrders/RaiseOrderDialog.jsx";
 import { OrderDialog } from "./OrderDialog.jsx";
 import { WhatsAppComposer } from "./WhatsAppComposer.jsx";
 import { WhatsAppIcon } from "../kitchens/WhatsAppIcon.jsx";
@@ -68,7 +67,6 @@ export function PurchasingPage({ tab, superAdmin = false }) {
   const [openId, setOpenId] = useState(null);
   const [starting, setStarting] = useState(false); // Planning's New order popup
   const [composing, setComposing] = useState(false); // WhatsApp update popup (Anand, 2026-11-21): any order, past ones too, from any tab
-  const [raising, setRaising] = useState(false); // Orders' Raise order popup
   const [busy, setBusy] = useState(false);
   const [products, setProducts] = useState([]); // for New order, a super-admin changing a kitchen's items, and Add items
   const requestRef = useRef(0);
@@ -257,7 +255,6 @@ export function PurchasingPage({ tab, superAdmin = false }) {
               <WhatsAppIcon size={20} />
             </Button>
             {tab === "planning" && <Button className="icon-tip" aria-label="New order" data-tip="New order" onClick={() => setStarting(true)}><Plus size={20} aria-hidden="true" /></Button>}
-            {tab === "orders" && <Button className="icon-tip" aria-label="Raise an order for a kitchen" data-tip="Raise an order for a kitchen" onClick={() => setRaising(true)}><Plus size={20} aria-hidden="true" /></Button>}
           </>
         )}>
         <StatusWords label="Show orders" tabs={words.map((entry) => ({ ...entry, count: loading && orders.length === 0 ? undefined : counts[entry.value] }))} value={word} onChange={setWord}>
@@ -281,7 +278,6 @@ export function PurchasingPage({ tab, superAdmin = false }) {
       {openOrder && <OrderDialog key={openOrder._id} order={openOrder} now={now} superAdmin={superAdmin} products={products} lastUsed={lastSupplierByProduct(orders, openOrder._id)} onChanged={load} onClose={() => setOpenId(null)} />}
       {composing && <WhatsAppComposer orders={orders} onClose={() => setComposing(false)} />}
       {starting && <NewOrderDialog products={products} busy={busy} onStart={startOrder} onClose={() => setStarting(false)} />}
-      {raising && <RaiseOrderDialog onClose={() => setRaising(false)} onCreated={async (created) => { setRaising(false); await load(); setOpenId(created._id); }} />}
       {dialog}
     </div>
   );

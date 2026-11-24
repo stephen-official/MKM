@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canAdjustLine, dispatchActionLabel, editableQuantity, eventActor, eventText, requestedLabel, allSharesApproved, canSetPurchaseDetails, canApprove, canCancel, canComplete, isClosedLine, owedLines, owedText, canDispatch, canDispatchAll, canDispatchLine, canMarkOrdered, canRejectLine, canRejectShare, closesInText, hasLiveItems, lineDelivery, orderItems, orderRowsReady, orderStage, shareStage, lineLabel, sourceLabel, unitChoices } from "./sharedOrders.js";
+import { canAdjustLine, dispatchActionLabel, editableQuantity, eventActor, eventText, requestedLabel, allSharesApproved, canSetPurchaseDetails, canApprove, canCancel, canComplete, isClosedLine, owedLines, owedText, canDispatch, canDispatchAll, canDispatchLine, canMarkOrdered, canRejectLine, canRejectShare, closesInText, hasLiveItems, lineDelivery, orderStage, shareStage, lineLabel, sourceLabel } from "./sharedOrders.js";
 
 const now = new Date("2026-10-18T04:30:00.000Z");
 const at = (hours) => new Date(now.getTime() + hours * 3_600_000).toISOString();
@@ -161,35 +161,6 @@ describe("raising an order for a kitchen", () => {
     expect(sourceLabel({ source: "admin" })).toBe("Raised by admin");
     expect(sourceLabel({ source: "kitchen" })).toBe("Requested by kitchen");
     expect(sourceLabel({})).toBe("Requested by kitchen", "orders from before the field are kitchen requests");
-  });
-
-  it("turns the form's rows into order lines in the base unit, with the pack when one is chosen", () => {
-    const rice = { _id: "r", unit: { symbol: "kg" }, soldInPacks: true, packs: [{ _id: "bag", name: "25 kg bag", size: 25 }] };
-    const oil = { _id: "o", unit: { symbol: "L" }, soldInPacks: false, packs: [] };
-    expect(orderItems([rice, oil], [
-      { productId: "r", qty: "2", packId: "bag" },
-      { productId: "o", qty: "3.5", packId: "base" },
-      { productId: "r", qty: "", packId: "base" },
-      { productId: "missing", qty: "4", packId: "base" },
-    ])).toEqual([
-      { stockItemId: "r", qtyBaseUnit: 50, packId: "bag", packName: "25 kg bag", packSize: 25, packQuantity: 2 },
-      { stockItemId: "o", qtyBaseUnit: 3.5 },
-    ]);
-  });
-
-  it("lists a product's units: the base unit, then its packs", () => {
-    const rice = { unit: { symbol: "kg" }, soldInPacks: true, packs: [{ _id: "bag", name: "25 kg bag", size: 25 }, { _id: "x", name: "Broken", size: 0 }] };
-    expect(unitChoices(rice)).toEqual([{ value: "base", label: "kg" }, { value: "bag", label: "25 kg bag (25 kg)" }]);
-    expect(unitChoices({ unit: { symbol: "L" }, soldInPacks: false, packs: [{ _id: "p", name: "Tin", size: 15 }] })).toEqual([{ value: "base", label: "L" }]);
-  });
-
-  it("requires every visible order row to be complete", () => {
-    const rice = { _id: "r", soldInPacks: true, packs: [{ _id: "bag", name: "Bag", size: 25 }] };
-    const oil = { _id: "o", soldInPacks: false, packs: [] };
-    expect(orderRowsReady([rice, oil], [{ productId: "r", qty: "2", packId: "bag" }])).toBe(true);
-    expect(orderRowsReady([rice, oil], [{ productId: "r", qty: "2", packId: "bag" }, { productId: "o", qty: "", packId: "base" }])).toBe(false);
-    expect(orderRowsReady([rice], [{ productId: "r", qty: "2", packId: "missing" }])).toBe(false);
-    expect(orderRowsReady([rice], [{ productId: "", qty: "2", packId: "base" }])).toBe(false);
   });
 });
 
