@@ -164,6 +164,9 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
   display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 20px;
   padding: var(--page-top-space) var(--page-gutter) 8px;
   background: transparent; border-bottom: 0;
+  /* The status words' hover hints (components/statusWords.css) are up to 260px wide even while hidden, and on a phone the ones near
+     the right edge pushed the whole page sideways (2026-11-24). Shown hints keep 16px inside the window, so clipping cuts none. */
+  overflow-x: clip;
 }
 .page-bar__title { min-width: 0; }
 .page-title { margin: 2px 0 4px; font-size: 24px; font-weight: 300; line-height: 1.15; letter-spacing: -0.01em; color: var(--ink-2); }
@@ -283,6 +286,8 @@ button:disabled { opacity: 0.55; cursor: not-allowed; }
 /* A workspace marked `tabsRight` (navItems) puts its tab strip on the right, above the page's own buttons. */
 .workflow-workspace__nav--right { justify-content: flex-end; }
 .workflow-workspace__nav--right .tabs { width: fit-content; max-width: 100%; }
+/* Narrow phones: tighter tabs so Planning · Purchasing · Distribution fit without the last one being cut off (2026-11-24). */
+@media (max-width: 420px) { .workflow-workspace__nav .tabs__tab { padding: 0 8px; letter-spacing: .04em; } }
 /* Wider than a phone, the tabs sit on the heading's line (top right); the heading is nudged down to the middle of the tab strip.
    On phones the tab strip stays above the heading. */
 @media (min-width: 701px) {
