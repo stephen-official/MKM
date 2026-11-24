@@ -183,6 +183,13 @@
 /* Two columns only (the kitchen's send icon moved under its name): Items takes the room, not the 1% a last column gets. */
 .po-dist__grid td:first-child { width: 30%; }
 .po-dist__grid td:last-child { width: auto; }
+/* Phone cards (Anand, 2026-11-24): the items cell's label was the four column words glued together ("ITEMQTYSTATUSSEND"),
+   so it goes and the item list takes the card's full width; the kitchen's 30% width (desktop) no longer squeezes its name. */
+@media (max-width: 640px) {
+  .po-dist__grid.table--cards td:first-child, .po-dist__grid.table--cards td:last-child { width: 100%; }
+  .po-dist__grid.table--cards td:last-child { grid-template-columns: 1fr; }
+  .po-dist__grid.table--cards td:last-child::before { content: none; }
+}
 /* Item · Qty · Status over each kitchen's item list, on the same grid as the rows below. */
 .po-dist__head { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto 40px; gap: 2px 16px; }
 .po-dist__head > span:nth-child(3) { min-width: 84px; text-align: right; }
