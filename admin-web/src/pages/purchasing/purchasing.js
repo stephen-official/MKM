@@ -11,9 +11,11 @@ import { BUSINESS_TZ, todayInBusinessTz } from "../../businessTime.js";
 
 export const PURCHASING_WORDS = Object.freeze({
   planning: [
-    { value: "all", label: "All", tone: "blue", hint: "Every order still being gathered or waiting for your approval." },
+    { value: "all", label: "All", tone: "blue", hint: "Every order on Planning: still being gathered, waiting for your approval, or rejected (those last)." },
     { value: "open", label: "Open to join", tone: "green", hint: "Kitchens can still add their items until the order closes." },
     { value: "closed", label: "Needs approval", tone: "amber", hint: "Ordering has closed. Check the items and approve the order (or cancel it)." },
+    // Orders turned down before approval stay on Planning (Anand, 2026-11-24); cancelled after approval stay on Distribution.
+    { value: "rejected", label: "Rejected", tone: "red", hint: "Orders rejected before approval. The card shows the reason you gave." },
   ],
   orders: [
     { value: "toBuy", label: "To buy", tone: "amber", hint: "Approved orders. Choose a supplier for each item, download each supplier's sheet, and mark the order as purchased." },
@@ -26,7 +28,7 @@ export const PURCHASING_WORDS = Object.freeze({
     { value: "delivered", label: "Delivered", tone: "green", hint: "Every kitchen has received its items." },
     // Delivered before Problem (Anand, 2026-11-21).
     { value: "problem", label: "Problem", tone: "red", hint: "A kitchen reported a problem with its delivery. Settle it under Issues › Delivery problems." },
-    { value: "cancelled", label: "Cancelled", tone: "grey", hint: "Orders that were called off. The card shows the reason when one was given." },
+    { value: "cancelled", label: "Cancelled", tone: "grey", hint: "Orders called off after approval. The card shows the reason when one was given. Orders rejected before approval are under Planning › Rejected." },
     { value: "all", label: "All", tone: "blue", hint: "Every order here: yet to receive, to send, on the way, with a problem, delivered or cancelled." },
   ],
 });
@@ -46,8 +48,11 @@ export const awaitsArrival = (order) => order?.status === "ordered" && !order.co
   && (order.contributions || []).every((share) => !share.dispatchedAt && !share.deliveredAt
     && (share.items || []).every((line) => line.rejectedAt || !(line.dispatchedAt || line.deliveredAt)));
 
+/** Cancelled while still open or waiting for approval, i.e. rejected in Planning (cancelledFrom comes from the API). */
+export const isRejectedInPlanning = (order) => order?.status === "cancelled" && ["open", "closed"].includes(order?.cancelledFrom);
+
 export const purchasingTab = (order) => {
-  if (order?.status === "open" || order?.status === "closed") return "planning";
+  if (order?.status === "open" || order?.status === "closed" || isRejectedInPlanning(order)) return "planning";
   if (order?.status === "approved" || isBought(order)) return "orders";
   return "distribution";
 };
@@ -59,7 +64,7 @@ export const purchasingWord = (order, now = new Date()) => {
     case "open": return "open";
     case "closed": return "closed";
     case "approved": return "toBuy";
-    case "cancelled": return "cancelled";
+    case "cancelled": return isRejectedInPlanning(order) ? "rejected" : "cancelled";
     default: {
       if (isBought(order)) return "bought";
       if (awaitsArrival(order)) return "toReceive";
@@ -96,6 +101,10 @@ const lastIfMissing = (x, y) => (Number.isNaN(x) || Number.isNaN(y) ? Number.isN
  * approval before those still open, then the soonest needed-by (no date last), then the soonest to close.
  */
 export const planningOrder = (now = new Date()) => (a, b) => {
+  // Rejected orders last, the most recently rejected first.
+  const [ra, rb] = [purchasingWord(a, now) === "rejected", purchasingWord(b, now) === "rejected"];
+  if (ra !== rb) return ra ? 1 : -1;
+  if (ra) return timeOf(b?.updatedAt) - timeOf(a?.updatedAt) || 0;
   const rank = (order) => [order?.emergency ? 0 : 1, isLate(order, now) ? 0 : 1, purchasingWord(order, now) === "closed" ? 0 : 1];
   const [x, y] = [rank(a), rank(b)];
   for (let i = 0; i < x.length; i += 1) if (x[i] !== y[i]) return x[i] - y[i];
@@ -126,6 +135,7 @@ export const planningAction = (order, now = new Date()) => {
   if (word === "toBuy") return { text: "Choose the suppliers and send each one its sheet", act: true };
   if (word === "bought") return { text: "Check the prices and approve them", act: true };
   if (word === "closed") return { text: "Check the items and approve", act: true };
+  if (word === "rejected") return { text: order?.cancellationReason ? `Rejected: ${order.cancellationReason}` : "Rejected", act: false };
   return { text: `Kitchens are still adding items · ${timeLeft(order?.closesAt, now)}`, act: false };
 };
 

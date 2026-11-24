@@ -17,6 +17,12 @@ describe("purchasing tabs", () => {
     expect(purchasingTab(order("ordered", [share([line(sent)]), share([line()])]))).toBe("distribution");
     expect(purchasingTab(order("ordered", undefined, { completedAt: "2026-11-18T00:00:00Z" }))).toBe("distribution");
     expect(purchasingTab(order("cancelled"))).toBe("distribution");
+    // Rejected before approval stays on Planning; cancelled after approval goes to Distribution (Anand, 2026-11-24).
+    expect(purchasingTab(order("cancelled", undefined, { cancelledFrom: "open" }))).toBe("planning");
+    expect(purchasingTab(order("cancelled", undefined, { cancelledFrom: "closed" }))).toBe("planning");
+    expect(purchasingWord(order("cancelled", undefined, { cancelledFrom: "closed" }), now)).toBe("rejected");
+    expect(purchasingTab(order("cancelled", undefined, { cancelledFrom: "approved" }))).toBe("distribution");
+    expect(purchasingWord(order("cancelled", undefined, { cancelledFrom: "ordered" }), now)).toBe("cancelled");
   });
 
   it("names the word a placed order falls under", () => {
@@ -48,7 +54,7 @@ describe("purchasing tabs", () => {
 
   it("counts each word of a tab and lists the orders under one word", () => {
     const orders = [order("open", undefined, { _id: "a" }), order("closed", undefined, { _id: "b" }), order("closed", undefined, { _id: "c" }), order("approved", undefined, { _id: "d" })];
-    expect(wordCounts(orders, "planning", now)).toEqual({ all: 3, open: 1, closed: 2 });
+    expect(wordCounts(orders, "planning", now)).toEqual({ all: 3, open: 1, closed: 2, rejected: 0 });
     expect(wordCounts(orders, "orders", now)).toEqual({ all: 1, toBuy: 1, bought: 0 });
     expect(ordersUnder(orders, "planning", "closed", now).map((o) => o._id)).toEqual(["b", "c"]);
     expect(ordersUnder(orders, "planning", "all", now).map((o) => o._id)).toEqual(["a", "b", "c"]);
@@ -74,6 +80,15 @@ describe("planning cards", () => {
     ];
     expect([...orders].sort(planningOrder(now)).map((o) => o.id)).toEqual(["urgent", "late", "closed-soon", "closed-later", "no-date", "open-soon"]);
   });
+  it("puts rejected orders last, the most recently rejected first", () => {
+    const orders = [
+      plan("old-reject", "cancelled", { cancelledFrom: "open", updatedAt: "2026-11-10T00:00:00Z", emergency: true }),
+      plan("open", "open", { neededBy: "2026-11-19T06:00:00Z", closesAt: "2026-11-18T12:00:00Z" }),
+      plan("new-reject", "cancelled", { cancelledFrom: "closed", updatedAt: "2026-11-17T00:00:00Z" }),
+      plan("closed", "closed", { neededBy: "2026-11-20T06:00:00Z" }),
+    ];
+    expect([...orders].sort(planningOrder(now)).map((o) => o.id)).toEqual(["closed", "open", "new-reject", "old-reject"]);
+  });
   it("lists kitchens by how many items they added, three at most", () => {
     const kitchen = (name, n) => share(Array.from({ length: n }, () => line()), { godownId: { name } });
     expect(kitchenLines({ contributions: [kitchen("A", 1), kitchen("B", 4), kitchen("C", 2), kitchen("D", 2)] })).toEqual({
@@ -85,6 +100,7 @@ describe("planning cards", () => {
     expect(planningAction(plan("y", "open", { closesAt: "2026-11-18T11:00:00Z" }), now)).toEqual({ text: "Kitchens are still adding items · 5 h left", act: false });
     expect(planningAction(plan("z", "approved"), now)).toEqual({ text: "Choose the suppliers and send each one its sheet", act: true });
     expect(planningAction(plan("b", "ordered"), now)).toEqual({ text: "Check the prices and approve them", act: true });
+    expect(planningAction(plan("r", "cancelled", { cancelledFrom: "open", cancellationReason: "Not needed" }), now)).toEqual({ text: "Rejected: Not needed", act: false });
   });
 });
 
