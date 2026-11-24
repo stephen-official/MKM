@@ -123,3 +123,16 @@ test("cancel after ordering is refused for a line on the way or when everything 
   await call(ctx.cookA, "post", `/${order._id}/receive`).send({ items: [{ stockItemId: ctx.dal._id, photos, expiryDate: "2030-01-31", storage: "room" }] });
   assert.equal((await call(ctx.admin, "patch", `/${order._id}/status`).send({ status: "cancelled", reason: "x" })).body.code, "NOTHING_OWED");
 });
+
+test("a cancelled order says which step it was cancelled from, in the list summary and in full (Planning › Rejected)", async () => {
+  const rejected = (await call(ctx.cookA, "post", "/").send({ neededIn: "1w", items: [{ stockItemId: ctx.rice._id, qtyBaseUnit: 4 }] })).body;
+  await call(ctx.admin, "patch", `/${rejected._id}/status`).send({ status: "cancelled", reason: "Not needed" });
+  const later = await riceArrived();
+  await call(ctx.admin, "patch", `/${later._id}/status`).send({ status: "cancelled", reason: "Supplier closed" });
+  const list = (await call(ctx.admin, "get", "/").query({ view: "summary", limit: 100 })).body.items;
+  const fromOf = (id) => list.find((order) => order._id === String(id))?.cancelledFrom;
+  assert.equal(fromOf(rejected._id), "open");
+  assert.equal(fromOf(later._id), "ordered");
+  assert.equal(list.find((order) => order.status !== "cancelled")?.cancelledFrom, undefined);
+  assert.equal((await call(ctx.admin, "get", `/${rejected._id}`)).body.cancelledFrom, "open");
+});

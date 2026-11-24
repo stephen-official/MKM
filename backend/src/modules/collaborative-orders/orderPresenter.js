@@ -36,6 +36,8 @@ export const presentOrder = (order, viewer, { includeHistory = true } = {}) => {
     kitchenCount: value.contributions?.length || 0,
     combinedItems: [...totals.values()],
     events: includeHistory ? visibleEvents(value.events, viewer) : undefined,
+    // The status a cancelled order was cancelled from: open/closed = rejected in Planning, later = cancelled after approval.
+    cancelledFrom: value.status === "cancelled" ? value.cancelledFrom ?? [...(value.events || [])].reverse().find((event) => event.toStatus === "cancelled")?.fromStatus ?? null : undefined,
   };
   // Kitchens never see prices (CLAUDE.md product rules).
   return isKitchenRole(viewer?.role) ? hideOtherKitchenDetails({ ...full, supplierId: undefined, prices: undefined }, viewer) : full;

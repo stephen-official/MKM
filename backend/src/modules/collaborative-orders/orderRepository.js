@@ -38,5 +38,12 @@ export const listOrders = async ({ filter, page, limit, includeHistory = true })
     includeHistory ? populateOrderDetails(query) : populateOrderSummary(query.select("-events")),
     CollaborativePurchaseOrder.countDocuments(filter),
   ]);
-  return { orders, total };
+  if (includeHistory) return { orders, total };
+  // The summary leaves the history out, so a cancelled order's step (rejected in Planning or cancelled later) is read from its
+  // cancel entry alone (Anand, 2026-11-24: Planning › Rejected).
+  const cancelledIds = orders.filter((order) => order.status === "cancelled").map((order) => order._id);
+  if (!cancelledIds.length) return { orders, total };
+  const cancels = await CollaborativePurchaseOrder.find({ _id: { $in: cancelledIds } }, { events: { $elemMatch: { toStatus: "cancelled" } } }).lean();
+  const from = new Map(cancels.map((entry) => [String(entry._id), entry.events?.[0]?.fromStatus || null]));
+  return { orders: orders.map((order) => (from.has(String(order._id)) ? { ...order.toObject(), cancelledFrom: from.get(String(order._id)) } : order)), total };
 };
