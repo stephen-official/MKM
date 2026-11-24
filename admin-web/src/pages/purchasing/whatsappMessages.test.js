@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupMessage, shortDay, statusWord } from "./whatsappMessages.js";
+import { awaitingReceipt, groupMessage, receiveReminder, shortDay, statusWord } from "./whatsappMessages.js";
 
 // Anand's reworked message sheet (2026-11-21), rows A01–A19, in English and Telugu.
 const kg = { symbol: "kg" };
@@ -98,5 +98,31 @@ describe("Telugu names and units", () => {
   });
   it("has no signature line", () => {
     expect(groupMessage(order, { events: [{ ...by, action: "approved", godownId: null }] })).not.toContain("Ravi");
+  });
+});
+
+describe("reminder to receive (Distribution › On the way)", () => {
+  const sent = "2026-11-22T05:00:00Z";
+  const shipped = {
+    status: "ordered",
+    contributions: [
+      { godownId: junior, items: [{ stockItemId: rice, qtyBaseUnit: 20, dispatchedAt: sent }, { stockItemId: dal, qtyBaseUnit: 2 }] },
+      { godownId: main, items: [{ stockItemId: dal, qtyBaseUnit: 4, dispatchedAt: sent, deliveredAt: sent }] },
+      { godownId: { _id: "kC", name: "Annex" }, dispatchedAt: sent, items: [{ stockItemId: { ...dal, nameTe: "పప్పు" }, qtyBaseUnit: 3 }] },
+    ],
+  };
+
+  it("lists only the kitchens with items sent and not received, and only those items", () => {
+    expect(awaitingReceipt(shipped).map(({ share, lines }) => [share.godownId.name, lines.length])).toEqual([["Junior", 1], ["Annex", 1]]);
+  });
+
+  it("greets one kitchen by name", () => {
+    expect(receiveReminder(shipped, "kA")).toBe('Hello Junior, delivery reminder:\n🚚 Sent to Junior\n• Rice – 20 kg\n\n📲 When it reaches you, please tap "Receive items" in the kitchen app (Orders).');
+    expect(receiveReminder(shipped, "kB")).toBe("", "Main has received everything");
+  });
+
+  it("reminds every waiting kitchen at once, in Telugu too", () => {
+    expect(receiveReminder(shipped)).toBe('Hello Kitchens, delivery reminder:\n🚚 Sent to Junior\n• Rice – 20 kg\n\n🚚 Sent to Annex\n• Dal – 3 kg\n\n📲 When it reaches you, please tap "Receive items" in the kitchen app (Orders).');
+    expect(receiveReminder(shipped, "kC", "te")).toBe('హలో Annex, డెలివరీ రిమైండర్:\n🚚 Annex కి పంపాం\n• పప్పు – 3 కిలో\n\n📲 సరుకులు అందాక, కిచెన్ యాప్‌లో (Orders) "Receive items" నొక్కండి.');
   });
 });

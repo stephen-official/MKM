@@ -2,6 +2,7 @@
 // (whatsapp-messages-reworked.csv, rows A01–A19) and its rules column. One greeting, then a section per update in the order they
 // happened, one 📅 Delivery line and one "– {by}" at the end; with an order summary, the status comes after the updates.
 import { isBought, purchasingWord } from "./purchasing.js";
+import { lineDelivery } from "../sharedOrders/sharedOrders.js";
 
 const refId = (ref) => String(ref?._id || ref || "");
 const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
@@ -36,6 +37,7 @@ export const WORDS = {
     less: (k) => `⚠️ Less for ${k} (supplier sent less)`, notComing: (k) => `❌ Not coming to ${k}`, sent: (k) => `🚚 Sent to ${k}`,
     cancelled: "🚫 Order cancelled", restCancelled: "🚫 Rest of the order cancelled", completed: "✔️ Order closed (some items didn't come)",
     settled: (k) => `✅ Problem sorted for ${k}`,
+    remindHello: (who) => `Hello ${who}, delivery reminder:`, remindTap: "📲 When it reaches you, please tap \"Receive items\" in the kitchen app (Orders).",
     statusWords: { taking: "Taking items", approved: "Approved", bought: "Bought", sending: "Being sent", delivered: "Delivered", cancelled: "Cancelled" },
     reasons: {},
   },
@@ -50,6 +52,7 @@ export const WORDS = {
     less: (k) => `⚠️ ${k} కి తక్కువ వస్తుంది (సప్లయర్ తక్కువ పంపారు)`, notComing: (k) => `❌ ఇవి ${k} కి రావు`, sent: (k) => `🚚 ${k} కి పంపాం`,
     cancelled: "🚫 ఆర్డర్ రద్దు చేశాం", restCancelled: "🚫 మిగిలిన ఆర్డర్ రద్దు చేశాం", completed: "✔️ ఆర్డర్ ముగించాం (కొన్ని సరుకులు రాలేదు)",
     settled: (k) => `✅ ${k} సమస్య పరిష్కరించాం`,
+    remindHello: (who) => `హలో ${who}, డెలివరీ రిమైండర్:`, remindTap: "📲 సరుకులు అందాక, కిచెన్ యాప్‌లో (Orders) \"Receive items\" నొక్కండి.",
     statusWords: { taking: "ఆర్డర్ తెరిచి ఉంది", approved: "ఆమోదం అయింది", bought: "సరుకులు కొన్నాం", sending: "కిచెన్లకు పంపుతున్నాం", delivered: "కిచెన్లకు అందాయి", cancelled: "రద్దు అయింది" },
     // Reasons the app writes itself, in Telugu (A15); anything typed stays as typed.
     reasons: { "the supplier sent less": "సప్లయర్ తక్కువ పంపారు", "the supplier did not send it": "సప్లయర్ పంపలేదు" },
@@ -164,4 +167,23 @@ export const groupMessage = (order, { summary = false, events = [] } = {}, langu
       ? ["", w.status(statusWord(order, language, now)), ...(delivery ? [delivery] : []), "", summaryBlocks(order).join("\n\n")]
       : needsDelivery && delivery ? [delivery] : []),
   ].join("\n");
+};
+
+/** The kitchens that were sent items and have not tapped Receive yet, each with those items (On the way). */
+export const awaitingReceipt = (order) => (order?.contributions || [])
+  .map((share) => ({ share, lines: (share.items || []).filter((line) => lineDelivery(line, share) === "On the way") }))
+  .filter((entry) => entry.lines.length > 0);
+
+/**
+ * Reminder to kitchens that forgot to receive (Anand, 2026-11-24, Distribution › On the way): what was sent to each and a nudge to
+ * tap "Receive items". `kitchenId` = one kitchen (greeted by name); none = every kitchen still waiting ("Kitchens").
+ */
+export const receiveReminder = (order, kitchenId = null, language = "en") => {
+  lang = language === "te" ? "te" : "en";
+  const w = WORDS[lang];
+  const waiting = awaitingReceipt(order).filter(({ share }) => !kitchenId || refId(share.godownId) === String(kitchenId));
+  if (!waiting.length) return "";
+  const who = kitchenId ? waiting[0].share.godownId?.name || "Kitchen" : w.kitchens;
+  const blocks = waiting.map(({ share, lines }) => [w.sent(share.godownId?.name || "Kitchen"), ...bullets(lines)].join("\n"));
+  return [w.remindHello(who), blocks.join("\n\n"), "", w.remindTap].join("\n");
 };

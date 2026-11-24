@@ -2,6 +2,7 @@ import { Truck } from "lucide-react";
 import { Button, DataTable } from "../../components/ui/index.jsx";
 import { canDispatch, canDispatchLine, lineDelivery, lineLabel, requestedLabel } from "../sharedOrders/sharedOrders.js";
 import { dispatchSummary } from "./purchasing.js";
+import { WhatsAppIcon } from "../kitchens/WhatsAppIcon.jsx";
 
 const idOf = (ref) => String(ref?._id || ref || "");
 const qty = (value) => Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 3 });
@@ -22,7 +23,7 @@ function SendIcon({ tip, ...rest }) {
  * send icon per item and per kitchen (Dispatch all stays in the footer). Then "Sent so far": every item totalled over the
  * kitchens. No supplier details here. The kitchen's send icon sits under its name. The sending itself stays in OrderDialog (onSendLine, onSendKitchen).
  */
-export function DistributionKitchens({ order, busy, onSendLine, onSendKitchen }) {
+export function DistributionKitchens({ order, busy, onSendLine, onSendKitchen, onRemind }) {
   const summary = dispatchSummary(order);
   return (
     <>
@@ -39,14 +40,21 @@ export function DistributionKitchens({ order, busy, onSendLine, onSendKitchen })
           <tbody>
             {order.contributions.map((share) => {
               const kitchen = share.godownId?.name || "Kitchen";
+              const waiting = onRemind && share.items.some((line) => lineDelivery(line, share) === "On the way");
               return (
                 <tr key={share._id || idOf(share.godownId)}>
                   <td>
                     <strong>{kitchen}</strong>
                     {/* The kitchen's send button sits under its name (Anand, 2026-11-21). */}
-                    {canDispatch(order, share) && (
+                    {(canDispatch(order, share) || waiting) && (
                       <div className="po-dist__kitchen-send">
-                        <SendIcon tip={`Send all to ${kitchen}`} disabled={busy} onClick={() => onSendKitchen(share)} />
+                        {canDispatch(order, share) && <SendIcon tip={`Send all to ${kitchen}`} disabled={busy} onClick={() => onSendKitchen(share)} />}
+                        {/* Sent but not received yet: remind the kitchen on WhatsApp to tap Receive items (Anand, 2026-11-24). */}
+                        {waiting && (
+                          <Button variant="ghost" className="icon-tip icon-tip--up plan-icon wa-open" aria-label={`Remind ${kitchen} to receive`} data-tip={`Remind ${kitchen} to receive`} onClick={() => onRemind(share)}>
+                            <WhatsAppIcon size={16} />
+                          </Button>
+                        )}
                       </div>
                     )}
                   </td>

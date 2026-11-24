@@ -14,11 +14,14 @@ import { KitchenItemsEditor } from "../planning/KitchenItemsEditor.jsx";
 import { ClosingTimeDialog } from "../planning/ClosingTimeDialog.jsx";
 import { NotifyStack } from "./NotifyStack.jsx";
 import { WhatsAppComposer } from "./WhatsAppComposer.jsx";
-import { addPendingUpdates, arrivalPlan, awaitsArrival, defaultDeliverBy, dropPendingUpdates, isBought, notifyWorthy, pendingUpdates, orderName, priceTotal as totalAt, purchasingTab, rupees, startingPrices, startingSuppliers } from "./purchasing.js";
+import { addPendingUpdates, arrivalPlan, awaitsArrival, defaultDeliverBy, dropPendingUpdates, isBought, notifyWorthy, pendingUpdates, orderName, whatsappShareUrl, priceTotal as totalAt, purchasingTab, rupees, startingPrices, startingSuppliers } from "./purchasing.js";
 import { PlanningKitchens } from "./PlanningKitchens.jsx";
 import { SupplierSheets } from "./SupplierSheets.jsx";
 import { ArrivalCheck } from "./ArrivalCheck.jsx";
 import { DistributionKitchens } from "./DistributionKitchens.jsx";
+import { WhatsAppIcon } from "../kitchens/WhatsAppIcon.jsx";
+import { awaitingReceipt, receiveReminder } from "./whatsappMessages.js";
+import { savedLanguage } from "../../whatsappLanguage.js";
 
 const BASE = "/procurement/collaborative-purchase-orders";
 const errorMessage = (error, fallback) => error?.response?.data?.message || error?.response?.data?.error || fallback;
@@ -333,6 +336,13 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
     </>
   );
 
+  // Reminders open WhatsApp with the message ready, no number: the admin picks the kitchen's chat or group, like every Notify.
+  const waitingKitchens = order.status === "cancelled" ? 0 : awaitingReceipt(order).length;
+  const remind = (kitchenId) => {
+    const text = receiveReminder(order, kitchenId, savedLanguage());
+    if (text) window.open(whatsappShareUrl(text), "_blank", "noopener,noreferrer");
+  };
+
   const footer = canApprove(order) ? planningFooter : canMarkOrdered(order) ? buyingFooter : pricing ? pricingFooter : receiving ? receivingFooter : (
     <>
       {canCancel(order) && (
@@ -343,6 +353,8 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
             : askReason("status", { status: "cancelled" }, "Cancel this order?", "Cancel order", "Order cancelled"))} />
       )}
       <Icon up variant="ghost" icon={X} tip="Close" onClick={onClose} />
+      {/* On the way: one WhatsApp reminder to every kitchen that has not tapped Receive items yet (Anand, 2026-11-24). */}
+      {waitingKitchens > 0 && <Icon up variant="ghost" className="wa-open" icon={WhatsAppIcon} tip={waitingKitchens > 1 ? `Remind all ${waitingKitchens} kitchens to receive` : "Remind the kitchen to receive"} onClick={() => remind(null)} />}
       {approvable && (allSharesApproved(order) ? (
         <Icon up icon={CheckCheck} tip="Close & finish approval" disabled={busy} onClick={() => act("approve", {}, "Order closed and approved", {
           title: "Close and finish approval?", message: "Every kitchen has been reviewed. No other kitchen can join or change this order after this.", confirmLabel: "Close & finish approval", confirmIcon: CheckCheck,
@@ -468,6 +480,7 @@ export function OrderDialog({ order, now, superAdmin, products, lastUsed = {}, o
               onAdd={canAddItems ? () => setAdding({ godownId: "" }) : undefined} />
           ) : distributing ? (
             <DistributionKitchens order={order} busy={busy}
+              onRemind={(share) => remind(idOf(share.godownId))}
               onSendLine={(share, line) => {
                 const name = line.stockItemId?.name || "Item";
                 act("dispatch", { godownId: idOf(share.godownId), items: [{ stockItemId: idOf(line.stockItemId), packId: line.packId || "base" }] }, `${name} sent to ${share.godownId?.name || "the kitchen"}`);
