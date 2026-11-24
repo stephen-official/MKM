@@ -19,6 +19,7 @@ const capped = (title, columns, rows, total, extraNote = null) => {
 export const pdfBlocks = ({ meta, kpis, sections }) => {
   const blocks = [
     { type: "title", text: "Executive Report" },
+    ...(meta.deliverTo ? [{ type: "meta", text: meta.deliverTo }] : []),
     { type: "meta", text: `${meta.kitchen.name}${meta.kitchen.active === false ? " (inactive)" : ""} · ${meta.from} to ${meta.to} (inclusive)` },
     { type: "meta", text: `Generated ${formatGeneratedAt(meta.generatedAt, meta.timezone)} · Timezone ${meta.timezone} · Amounts in INR` },
     { type: "note", text: meta.notes.historicalStock },

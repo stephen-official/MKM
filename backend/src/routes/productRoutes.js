@@ -17,6 +17,7 @@ import { spellingHints } from "../catalog/spellcheck.js";
 import { PACK_SLOTS, createProductWorkbook, headersMatch, isBlankRow, isNotesRow, rowToProduct } from "../catalog/productWorkbook.js";
 import { ensureOtherGroup, sortGroups } from "../catalog/groups.js";
 import { renderProductsPdf } from "../catalog/productPdf.js";
+import { readDeliverTo } from "../exports/deliverTo.js";
 import { logActivity } from "../modules/activity/activityLogger.js";
 import { productChangeSummary } from "../modules/activity/activityText.js";
 
@@ -139,7 +140,7 @@ productRoutes.get("/export/pdf", adminOnly, asyncRoute(async (_req, res) => {
     const docs = await StockItem.find().populate("unitId", "name symbol").populate("stockGroupId", "name").lean();
     const products = docs.map((doc) => serializeProduct(doc))
       .sort((a, b) => String(a.group?.name || "").localeCompare(String(b.group?.name || "")) || a.name.localeCompare(b.name));
-    const pdf = await renderProductsPdf(products);
+    const pdf = await renderProductsPdf(products, { deliverTo: await readDeliverTo() });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${downloadName("Products", "pdf")}"`);
     res.send(pdf);

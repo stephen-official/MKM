@@ -10,6 +10,7 @@ import {
   Request,
   Transfer
 } from "../models/FlowModels.js";
+import { readDeliverTo } from "../exports/deliverTo.js";
 
 export const reportRoutes = express.Router();
 const adminOnly = authorize(["admin"]);
@@ -117,6 +118,8 @@ reportRoutes.get("/:entity/export/excel/:id", adminOnly, asyncRoute(async (req, 
     const sheet = workbook.addWorksheet("Report Detail");
 
     sheet.addRow(["REPORT SUMMARY"]).font = { bold: true, size: 14 };
+    const deliverTo = await readDeliverTo(); // the saved delivery address (exports/deliverTo.js)
+    if (deliverTo) sheet.addRow([deliverTo]);
     sheet.addRow(["Entity Type", req.params.entity.toUpperCase()]);
     sheet.addRow(["Document No", row.indentNo || row.orderNo || row.transferNo || row.distributionNo || row.consumptionNo || row._id]);
     sheet.addRow(["Created By", row.createdBy?.name || row.userId?.name || "N/A"]);
@@ -191,7 +194,10 @@ reportRoutes.get("/:entity/export/excel", adminOnly, asyncRoute(async (req, res)
       });
     });
 
-    sheet.getRow(1).font = { bold: true };
+    // The saved delivery address on top (exports/deliverTo.js); the headings move down one row.
+    const deliverTo = await readDeliverTo();
+    if (deliverTo) sheet.insertRow(1, [deliverTo]);
+    sheet.getRow(deliverTo ? 2 : 1).font = { bold: true };
 
     const fileName = `${entity}_bulk_${startDate || 'start'}_to_${endDate || 'end'}.xlsx`;
 

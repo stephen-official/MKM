@@ -17,6 +17,7 @@ import {
 } from "../models/InventoryModels.js";
 import { collaborativeReceiptMovements } from "../ordering/ledgerMovements.js";
 import { adjustmentMovements } from "../modules/stock-adjustments/stockAdjustmentService.js";
+import { readDeliverTo } from "../exports/deliverTo.js";
 
 
 // ============================================================
@@ -1431,8 +1432,12 @@ for (const transfer of transferDocs) {
     // HEADER STYLE
     // --------------------------------------------------------
 
+    // The delivery address on top when one is saved (exports/deliverTo.js); the headings move down one row.
+    const deliverTo = await readDeliverTo();
+    if (deliverTo) sheet.insertRow(1, [deliverTo]);
+
     const header =
-      sheet.getRow(1);
+      sheet.getRow(deliverTo ? 2 : 1);
 
 
     header.font = {

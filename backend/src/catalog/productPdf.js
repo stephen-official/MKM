@@ -55,7 +55,7 @@ export const productPdfRow = (p) => {
   ];
 };
 
-export const renderProductsPdf = (products, { generatedAt = new Date().toISOString(), timezone = "Asia/Kolkata" } = {}) => new Promise((resolve, reject) => {
+export const renderProductsPdf = (products, { generatedAt = new Date().toISOString(), timezone = "Asia/Kolkata", deliverTo = "" } = {}) => new Promise((resolve, reject) => {
   const doc = new PDFDocument({ size: "A4", layout: "landscape", autoFirstPage: false, bufferPages: true, margins: { top: 0, left: 0, right: 0, bottom: 0 }, info: { Title: "Products · Montessori Kitchen Management" } });
   const chunks = [];
   doc.on("data", (c) => chunks.push(c));
@@ -136,6 +136,10 @@ export const renderProductsPdf = (products, { generatedAt = new Date().toISOStri
   doc.font("Inter").fontSize(9).fillColor(C.muted)
     .text(`${products.length} products in ${groups.size} ${groups.size === 1 ? "group" : "groups"} · prices are kept in the app only`, left, doc.y + 28, { lineBreak: false });
   doc.y += 18;
+  if (deliverTo) { // the saved delivery address, one line under the count (exports/deliverTo.js)
+    doc.font("Inter-Medium").fontSize(9).fillColor(C.ink).text(deliverTo, left, doc.y - 5, { width, height: 12, ellipsis: true, lineBreak: false });
+    doc.y += 16;
+  }
   const guideTop = doc.y;
   const half = Math.ceil(PDF_COLUMNS.length / 2);
   const guideH = 38 + half * 13;

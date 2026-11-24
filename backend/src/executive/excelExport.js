@@ -45,6 +45,7 @@ export const buildExcelWorkbook = (report, { listLimit = 5000 } = {}) => {
   // Summary: column 5 holds the KPI id so totals can be checked mechanically.
   const s = sheets.Summary;
   s.addRow(["Executive Report"]).font = { bold: true, size: 14 };
+  if (meta.deliverTo) s.addRow([meta.deliverTo]);
   s.addRow(["Kitchen", meta.kitchen.name + (meta.kitchen.active === false ? " (inactive)" : "")]);
   s.addRow(["Period", `${meta.from} to ${meta.to} (inclusive)`]);
   s.addRow(["Generated at", formatGeneratedAt(meta.generatedAt, meta.timezone)]);

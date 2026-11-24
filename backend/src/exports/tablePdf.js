@@ -4,7 +4,7 @@ import { contentDisposition, formatGeneratedAt } from "../executive/exportCommon
 
 // The generic "Export as PDF" for any admin list. The browser describes the table once (title, filters, columns, rows; see
 // admin-web/src/tableExport.js buildPdfRequest) and this draws it: A4 (landscape when there are more than 6 columns), title,
-// "Exported ...", filters, row count, a striped table whose header repeats on every page, and "Page N of M". Inter has the
+// "Deliver to: …" (the saved delivery address, exports/deliverTo.js), "Exported ...", filters, row count, a striped table whose header repeats on every page, and "Page N of M". Inter has the
 // rupee sign. Keep MAX_PDF_ROWS in step with admin-web tableExport.js.
 const asset = (path) => fileURLToPath(new URL(`../assets/${path}`, import.meta.url));
 const FONTS = { regular: asset("fonts/Inter-Regular.ttf"), medium: asset("fonts/Inter-Medium.ttf"), semibold: asset("fonts/Inter-SemiBold.ttf") };
@@ -54,7 +54,7 @@ export const tablePdfFileName = (title, now = new Date()) => {
 };
 export { contentDisposition };
 
-export const renderTablePdf = ({ title, exportedAt, filters, columns, rows }) => new Promise((resolve, reject) => {
+export const renderTablePdf = ({ title, deliverTo = "", exportedAt, filters, columns, rows }) => new Promise((resolve, reject) => {
   const landscape = columns.length > 6;
   const doc = new PDFDocument({ size: "A4", layout: landscape ? "landscape" : "portrait", bufferPages: true, margins: { top: 36, left: 36, right: 36, bottom: 44 }, info: { Title: `${title} · Montessori Kitchen Management` } });
   const chunks = [];
@@ -78,6 +78,7 @@ export const renderTablePdf = ({ title, exportedAt, filters, columns, rows }) =>
 
   doc.font("Inter-SemiBold").fontSize(18).fillColor(C.ink).text(title, left, doc.y, { width });
   doc.moveDown(0.2);
+  if (deliverTo) doc.font("Inter-Medium").fontSize(9.5).fillColor(C.ink).text(deliverTo, { width });
   doc.font("Inter").fontSize(8.5).fillColor(C.muted);
   doc.text(`Exported ${formatGeneratedAt(exportedAt.toISOString(), "Asia/Kolkata")}`, { width });
   const filterLine = filters.length ? filters.map((f) => `${f.label}: ${f.value}`).join(" · ") : "None. Every row is included.";

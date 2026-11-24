@@ -1,6 +1,7 @@
 import { buildExecutiveReport } from "./buildReport.js";
 import { EXPORT_LIMITS } from "./context.js";
 import { parseReportParams } from "./params.js";
+import { readDeliverTo } from "../exports/deliverTo.js";
 
 export const EXPORT_TIMEOUT_MS = 30_000;
 export const EXPORT_MAX_TIME_MS = 25_000;
@@ -48,7 +49,7 @@ export const withTimeout = (promise, ms) => {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 };
 
-/** Same calculation as /summary, with export page sizes; fails rather than export partial data. */
+/** Same calculation as /summary, with export page sizes, plus the delivery line; fails rather than export partial data. */
 export const buildExportReport = async (query, { now = new Date() } = {}) => {
   const params = parseReportParams(query, { now });
   params.pages = { health: 1, unpriced: 1, comparison: 1 };
@@ -59,5 +60,6 @@ export const buildExportReport = async (query, { now = new Date() } = {}) => {
   if (report.failures.length) {
     throw Object.assign(new Error("Part of the report could not be generated, so nothing was exported."), { status: 500, code: "EXPORT_INCOMPLETE" });
   }
-  return report;
+  // "Deliver to: …" (the saved delivery address) for the top of the Excel and the PDF, emailed ones too; "" when none is saved.
+  return { ...report, meta: { ...report.meta, deliverTo: await readDeliverTo() } };
 };
